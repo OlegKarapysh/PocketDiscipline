@@ -16,3 +16,30 @@
   color: var(--mat-sys-on-surface-variant);
   margin: 0;
 }
+
+.storage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: t.space(3);
+
+  button {
+    min-height: t.$touch-target;
+    max-width: 100%;
+  }
+}
+
+.storage-status {
+  display: flex;
+  align-items: flex-start;
+  gap: t.space(2);
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.kept {
+  @include t.icon-size(sm);
+  flex: none;
+  color: var(--pd-sys-success);
+}

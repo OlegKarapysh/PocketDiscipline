@@ -1,5 +1,26 @@
 <app-section-card heading="Backup">
   <p class="note">Saves all your data to one file you can keep elsewhere. The file is not encrypted.</p>
+  @if (persistence(); as state) {
+    @if (state !== 'unsupported') {
+      <div class="storage">
+        <p class="storage-status" role="status">
+          @if (state === 'persistent') {
+            <mat-icon class="kept">verified_user</mat-icon>
+            Your browser keeps this data and won't clear it to free up space.
+          } @else {
+            Your browser may clear this data when space runs low or the app goes unused. Installing the app or exporting
+            regularly protects it.
+          }
+        </p>
+        @if (state === 'not-persistent') {
+          <button matButton="tonal" type="button" [disabled]="requesting()" (click)="keepData()">
+            <mat-icon>shield</mat-icon>
+            Keep my data
+          </button>
+        }
+      </div>
+    }
+  }
   @if (lastBackup(); as age) {
     <p class="last-backup">
       Last backup:
