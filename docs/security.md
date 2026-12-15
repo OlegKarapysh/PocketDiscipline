@@ -13,6 +13,14 @@ recreate a database to recover from an error. Destructive user actions must be e
 Keep related writes atomic, imports safe to retry, and failures free of partial changes. Test migrations
 against populated earlier schemas and verify that existing records and relationships survive.
 
+A browser may evict the database under storage pressure, and Safari deletes a site's script-written
+storage after seven days of Safari use without interaction on it, unless it runs as a Home Screen web
+app. The app asks for persistent storage (`StoragePersistenceService`): at startup in Chromium and
+WebKit browsers, which decide without a prompt, and only from the Backup card's "Keep my data" tap in
+Firefox and unknown engines, which may ask the user. The browser may refuse. The Backup card shows
+whether the data is kept and says nothing where the Storage API is missing. Either way an export is
+the only copy off the device.
+
 ## Personal data and imports
 
 - Keep real bank statements, Telegram exports, database dumps, and personal records out of commits,
