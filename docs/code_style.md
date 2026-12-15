@@ -258,6 +258,12 @@ on screen. It must not be an answer the database could give.
   pushing the page down.
 - The component's spec holds the stream back with a `Subject` and asserts that no empty state, zero
   or "None" renders before the first emission.
+- A failed read is not empty either. A service lets the error through: no `catchError` that turns
+  it into `[]`, `0` or a zero-filled summary, and no `catch` that only logs and rethrows. The
+  component that displays the data catches it once, inside its `switchMap`, tells the user through
+  `SnackBarService` and yields `undefined`. A failed user action is reported the same way.
+  `console.error` is left for background work with nobody to tell (a reminder, a migration, a
+  notification).
 
 **Status: swept 2026-10-30.** Every `toSignal` over a Dexie read starts `undefined`. The two other
 initial values are not Dexie reads: `bottom-nav.ts` (the router's URL) and `layout.ts` (a
@@ -345,8 +351,10 @@ Do not extract when: the literal is self-evident at the call site (`0`, `2`, `''
 is used once in one file; or it is mock data in a spec.
 
 **Status: swept.** 262 module-level `SCREAMING_CASE` constants outside specs went down to 68, every one
-shared, opaque or a domain rule. Dexie's `'rw'` and `'granted'` are inlined, `DATE_LOCALE_CA` has one
-home in `core/constants/`, and snackbar durations live only in `SnackBarService`.
+shared, opaque or a domain rule. Dexie's `'rw'` and `'granted'` are inlined, and snackbar durations
+live only in `SnackBarService`. `DATE_LOCALE_CA` is gone: the local `YYYY-MM-DD` day key has one home,
+`toDateKey()` in `core/dates/date-key.ts`. Use it rather than formatting a date by hand or through a
+locale.
 
 **Anti-examples.** All four of these were live before the sweep:
 

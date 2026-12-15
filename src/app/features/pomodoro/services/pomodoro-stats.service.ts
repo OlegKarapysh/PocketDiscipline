@@ -1,10 +1,9 @@
 import { Service, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { from, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { from } from 'rxjs';
 import { liveQuery } from 'dexie';
 import { DbService } from '../../../database/db.service';
-import { DATE_LOCALE_CA } from '../../../core/constants/date-locale.const';
+import { toDateKey } from '../../../core/dates/date-key';
 import { EngagementType } from '../../../core/models/engagement-type.enum';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
@@ -17,12 +16,7 @@ export class PomodoroStatsService {
   private readonly db = inject(DbService);
 
   getPeriodSummary(startDate: string, endDate: string): Observable<PomodoroPeriodSummary> {
-    return from(liveQuery(async () => this.summarise(startDate, endDate, await this.completedSessions()))).pipe(
-      catchError((error: unknown) => {
-        console.error('PomodoroStatsService.getPeriodSummary stream error:', error);
-        return of(this.summarise(startDate, endDate, []));
-      }),
-    );
+    return from(liveQuery(async () => this.summarise(startDate, endDate, await this.completedSessions())));
   }
 
   // Read through the status index rather than by startTime: a session whose time ran out while the app
@@ -36,7 +30,7 @@ export class PomodoroStatsService {
   private summarise(startDate: string, endDate: string, sessions: readonly PomodoroSession[]): PomodoroPeriodSummary {
     const sessionsByDate = new Map<string, PomodoroSession[]>();
     for (const session of sessions) {
-      const date = new Date(session.endTime ?? session.startTime).toLocaleDateString(DATE_LOCALE_CA);
+      const date = toDateKey(new Date(session.endTime ?? session.startTime));
       const onDate = sessionsByDate.get(date);
       if (onDate) {
         onDate.push(session);

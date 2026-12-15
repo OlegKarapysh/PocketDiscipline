@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EarningsStats } from './earnings-stats';
 import { ClockService } from '../../../../core/services/clock.service';
+import { toDateKey } from '../../../../core/dates/date-key';
 import type { MonthlyEarningsSummary } from '../../models/monthly-earnings-summary.model';
 
 describe('EarningsStats', () => {
@@ -22,7 +23,7 @@ describe('EarningsStats', () => {
   };
 
   beforeEach(async () => {
-    today.set(new Date().toLocaleDateString('en-CA'));
+    today.set(toDateKey(new Date()));
     await TestBed.configureTestingModule({
       imports: [EarningsStats],
       providers: [{ provide: ClockService, useValue: { today } }],
