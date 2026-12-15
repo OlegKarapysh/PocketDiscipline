@@ -5,12 +5,14 @@ import { Observable } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { EventBusService } from './core/services/event-bus.service';
+import { StoragePersistenceService } from './core/services/storage-persistence.service';
 import { DailyScoreReminderService } from './features/daily-scores/services/daily-score-reminder.service';
 import { QuickSpendDialog } from './features/rewards/components/quick-spend-dialog/quick-spend-dialog';
 
 describe('App', () => {
   let reminderSubscriptions: number;
   let dialog: { open: ReturnType<typeof vi.fn> };
+  let storagePersistence: { protect: ReturnType<typeof vi.fn> };
 
   const start = () => {
     const fixture = TestBed.createComponent(App);
@@ -21,6 +23,7 @@ describe('App', () => {
   beforeEach(async () => {
     reminderSubscriptions = 0;
     dialog = { open: vi.fn() };
+    storagePersistence = { protect: vi.fn().mockResolvedValue(undefined) };
     const reminder$ = new Observable<boolean>(() => {
       reminderSubscriptions++;
     });
@@ -31,6 +34,7 @@ describe('App', () => {
         provideRouter([]),
         { provide: DailyScoreReminderService, useValue: { scheduleDailyReminder: () => reminder$ } },
         { provide: MatDialog, useValue: dialog },
+        { provide: StoragePersistenceService, useValue: storagePersistence },
       ],
     }).compileComponents();
   });
@@ -47,6 +51,14 @@ describe('App', () => {
     start();
 
     expect(reminderSubscriptions).toBe(1);
+  });
+
+  it('should protect stored data from eviction on startup', () => {
+    expect(storagePersistence.protect).not.toHaveBeenCalled();
+
+    start();
+
+    expect(storagePersistence.protect).toHaveBeenCalledTimes(1);
   });
 
   it('should open Quick spend when it is requested from anywhere in the app', async () => {
