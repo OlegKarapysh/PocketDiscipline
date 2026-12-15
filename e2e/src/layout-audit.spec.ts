@@ -15,6 +15,7 @@ import {
 import { openDialog } from './dialog';
 import { backupFixture } from '../../src/app/features/backup/testing/backup.fixture';
 import { importFile } from './backup-import.fixture';
+import { toDateKey } from '../../src/app/core/dates/date-key';
 
 // The layout audit: every screen, at every supported width, filled with the worst content the forms
 // allow, must keep all of its text inside its box and must not scroll sideways.
@@ -776,7 +777,7 @@ const POMODORO_DAYS = 30;
 function worstCaseRows(): Rows {
   // The page's clock is fixed at NOW, so these are the app's "now" and "today" too.
   const now = NOW.getTime();
-  const today = NOW.toLocaleDateString('en-CA');
+  const today = toDateKey(NOW);
 
   const pomodoroSessions = Array.from({ length: POMODORO_DAYS * POMODOROS_TODAY }, (_, i) => {
     const daysAgo = Math.floor(i / POMODOROS_TODAY);

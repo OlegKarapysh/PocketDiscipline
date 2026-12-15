@@ -13,6 +13,7 @@ import { BackupCard } from './backup-card';
 import { ClockService } from '../../../../core/services/clock.service';
 import { UserService } from '../../../../core/services/user.service';
 import type { User } from '../../../../core/models/user.model';
+import { toDateKey } from '../../../../core/dates/date-key';
 
 describe('BackupCard', () => {
   let db: DbService;
@@ -201,7 +202,7 @@ describe('BackupCard', () => {
   });
 
   it('treats epoch 0 as a valid timestamp rather than Never', async () => {
-    today.set(new Date(0).toLocaleDateString('en-CA'));
+    today.set(toDateKey(new Date(0)));
     await db.users.update(1, { lastExportedAt: 0 });
     await vi.waitFor(() => {
       fixture.detectChanges();
