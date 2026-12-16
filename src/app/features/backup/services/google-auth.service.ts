@@ -9,6 +9,8 @@ type TokenClient = ReturnType<GoogleOAuth2['initTokenClient']>;
 
 // Renew a minute early, so a token never expires between the check and the request that uses it.
 const EXPIRY_MARGIN_S = 60;
+// Bound disconnect when GIS never answers a revoke call (blocked or dropped network).
+const REVOKE_TIMEOUT_MS = 10_000;
 
 @Service()
 export class GoogleAuthService {
@@ -59,22 +61,18 @@ export class GoogleAuthService {
       this.settle = { resolve, reject };
     });
     const pending = this.pending;
-    const client = this.tokenClient();
-    if (client) {
-      this.request(client, hint);
+    if (this.oauth2()) {
+      this.startRequest(hint);
     } else {
       // On the first connect the script loads after the tap, so the browser may block the window: the
       // caller then gets `blocked` and asks for another tap.
-      this.load().then(
-        () => {
-          const loaded = this.tokenClient();
-          if (loaded) this.request(loaded, hint);
-          else this.finish(new DriveError('failed'));
-        },
-        (error: unknown) => {
+      this.load()
+        .then(() => {
+          this.startRequest(hint);
+        })
+        .catch((error: unknown) => {
           this.finish(error instanceof DriveError ? error : new DriveError('offline'));
-        },
-      );
+        });
     }
     return pending;
   }
@@ -89,12 +87,22 @@ export class GoogleAuthService {
     const oauth2 = this.oauth2();
     if (!oauth2) return Promise.resolve(false);
     return new Promise<boolean>((resolve) => {
+      let settled = false;
+      const done = (successful: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(successful);
+      };
+      const timer = setTimeout(() => {
+        done(false);
+      }, REVOKE_TIMEOUT_MS);
       try {
         oauth2.revoke(accessToken, (response) => {
-          resolve(response.successful);
+          done(response?.successful === true);
         });
       } catch {
-        resolve(false);
+        done(false);
       }
     });
   }
@@ -107,6 +115,7 @@ export class GoogleAuthService {
     this.client ??= this.oauth2()?.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
       scope: DRIVE_FILE_SCOPE,
+      include_granted_scopes: false,
       callback: (response) => {
         this.receive(response);
       },
@@ -119,8 +128,13 @@ export class GoogleAuthService {
     return this.client;
   }
 
-  private request(client: TokenClient, hint?: string): void {
+  private startRequest(hint?: string): void {
     try {
+      const client = this.tokenClient();
+      if (!client) {
+        this.finish(new DriveError('failed'));
+        return;
+      }
       client.requestAccessToken(hint ? { prompt: '', login_hint: hint } : { prompt: 'select_account' });
     } catch {
       this.finish(new DriveError('failed'));
@@ -128,12 +142,16 @@ export class GoogleAuthService {
   }
 
   private receive(response: GoogleTokenResponse): void {
+    if (!this.settle) return;
     const accessToken = response.access_token;
     if (response.error || !accessToken || !this.oauth2()?.hasGrantedAllScopes(response, DRIVE_FILE_SCOPE)) {
       this.finish(new DriveError('denied'));
       return;
     }
-    this.held = { accessToken, expiresAt: Date.now() + (Number(response.expires_in) - EXPIRY_MARGIN_S) * 1000 };
+    const expiresIn = Number(response.expires_in);
+    if (Number.isFinite(expiresIn) && expiresIn > EXPIRY_MARGIN_S) {
+      this.held = { accessToken, expiresAt: Date.now() + (expiresIn - EXPIRY_MARGIN_S) * 1000 };
+    }
     this.finish(undefined, accessToken);
   }
 

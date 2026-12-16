@@ -89,10 +89,14 @@ describe('GoogleAuthService', () => {
       expect(await failure(loading)).toBe('offline');
     });
 
-    it('creates the token client with the client ID and only the drive.file scope', async () => {
+    it('creates the token client with the client ID, only the drive.file scope, and no extra granted scopes', async () => {
       await loaded();
       void service.token();
-      expect(config).toMatchObject({ client_id: GOOGLE_CLIENT_ID, scope: DRIVE_FILE_SCOPE });
+      expect(config).toMatchObject({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: DRIVE_FILE_SCOPE,
+        include_granted_scopes: false,
+      });
     });
   });
 
@@ -207,12 +211,56 @@ describe('GoogleAuthService', () => {
       );
       expect(values.join(' ')).not.toContain('secret-token-value');
     });
+
+    it('rejects as failed and recovers when initTokenClient throws after loading', async () => {
+      vi.mocked(oauth2.initTokenClient).mockImplementationOnce(() => {
+        throw new Error('Missing required parameter client_id');
+      });
+      const first = service.token();
+      finishLoading();
+      expect(await failure(first)).toBe('failed');
+      const second = service.token();
+      expect(requests).toHaveLength(1);
+      grant('token-2');
+      await expect(second).resolves.toBe('token-2');
+    });
+
+    it('rejects as failed and recovers when initTokenClient throws synchronously', async () => {
+      await loaded();
+      vi.mocked(oauth2.initTokenClient).mockImplementationOnce(() => {
+        throw new Error('Invalid client');
+      });
+      expect(await failure(service.token())).toBe('failed');
+      const retry = service.token();
+      expect(requests).toHaveLength(1);
+      grant('token-2');
+      await expect(retry).resolves.toBe('token-2');
+    });
+
+    it('rejects as offline when loading the script fails during token()', async () => {
+      const token = service.token();
+      scripts()[0].dispatchEvent(new Event('error'));
+      expect(await failure(token)).toBe('offline');
+    });
+
+    it('ignores unsolicited callbacks and does not cache non-finite expiry', async () => {
+      await loaded();
+      const first = service.token();
+      grant('token-1', Number.POSITIVE_INFINITY);
+      await expect(first).resolves.toBe('token-1');
+      // Unsolicited callback while no request is pending must not populate cache.
+      grant('unsolicited-token', 3600);
+      const second = service.token();
+      expect(requests).toHaveLength(2);
+      grant('token-2', 3600);
+      await expect(second).resolves.toBe('token-2');
+    });
   });
 
   describe('revoking', () => {
     it.each([true, false])('reports whether Google confirmed: %s', async (successful) => {
       await loaded();
-      oauth2.revoke.mockImplementation((_token: string, done: (response: { successful: boolean }) => void) => {
+      oauth2.revoke.mockImplementation((_token: string, done: (response?: { successful?: boolean }) => void) => {
         done({ successful });
       });
       await expect(service.revoke('token-1')).resolves.toBe(successful);
@@ -221,6 +269,28 @@ describe('GoogleAuthService', () => {
 
     it('reports not revoked when the library is not loaded', async () => {
       await expect(service.revoke('token-1')).resolves.toBe(false);
+    });
+
+    it('reports not revoked when GIS throws or passes no response', async () => {
+      await loaded();
+      oauth2.revoke.mockImplementationOnce(() => {
+        throw new Error('blocked');
+      });
+      await expect(service.revoke('token-1')).resolves.toBe(false);
+
+      oauth2.revoke.mockImplementationOnce((_token: string, done: (response?: { successful?: boolean }) => void) => {
+        done(undefined);
+      });
+      await expect(service.revoke('token-1')).resolves.toBe(false);
+    });
+
+    it('reports not revoked when GIS never invokes the revoke callback', async () => {
+      vi.useFakeTimers();
+      await loaded();
+      oauth2.revoke.mockImplementation(() => undefined);
+      const revoking = service.revoke('token-1');
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(revoking).resolves.toBe(false);
     });
   });
 });
