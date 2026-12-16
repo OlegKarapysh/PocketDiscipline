@@ -4,6 +4,7 @@ import {
   DRIVE_CONNECTION_STORAGE_KEY,
   DRIVE_EXPORTED_AT_PROPERTY,
   DRIVE_FILE_SCOPE,
+  DRIVE_FOLDER_MIME_TYPE,
   DRIVE_FOLDER_NAME,
   DRIVE_FOLDER_PROPERTY,
   GIS_SCRIPT_URL,
@@ -13,7 +14,6 @@ import {
 // served through page.route. Tests drive it through the returned GoogleFake. Nothing here reaches the
 // real Google, and the app has no switch for it: the fake answers the same URLs Google would.
 
-const FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder';
 const FAKE_GIS_ENDPOINT = 'https://accounts.google.com/fake-gis/';
 
 /** What the fake Google window does on the next token request. */
@@ -56,6 +56,7 @@ export class GoogleFake {
   private readonly holds = new Map<DriveStep, Promise<void>>();
   private readonly releases = new Set<() => void>();
   private readonly sessions = new Map<string, Omit<FakeFile, 'id' | 'createdTime' | 'trashed' | 'content'>>();
+  private uninstalled = false;
   private lastToken = '';
   private nextId = 1;
   private clock = Date.parse('2026-01-01T00:00:00.000Z');
@@ -125,7 +126,7 @@ export class GoogleFake {
 
   /** The user trashed the backup folder, and with it every backup inside. */
   trashFolder(): void {
-    for (const file of this.files.values()) if (file.mimeType === FOLDER_MIME_TYPE) file.trashed = true;
+    for (const file of this.files.values()) if (file.mimeType === DRIVE_FOLDER_MIME_TYPE) file.trashed = true;
   }
 
   rename(id: string, name: string): void {
@@ -153,7 +154,7 @@ export class GoogleFake {
 
   /** The folders the app can see, oldest first. */
   folders(): FakeFile[] {
-    return [...this.files.values()].filter((file) => this.visible(file) && file.mimeType === FOLDER_MIME_TYPE);
+    return [...this.files.values()].filter((file) => this.visible(file) && file.mimeType === DRIVE_FOLDER_MIME_TYPE);
   }
 
   async install(page: Page): Promise<void> {
@@ -165,8 +166,9 @@ export class GoogleFake {
     await page.route('https://www.googleapis.com/**', (route) => this.answerDrive(route));
   }
 
-  /** Takes the fake off the page and lets held requests go, for a page that goes on without Google. */
+  /** Takes the fake off the page and aborts held requests, for a page that goes on without Google. */
   async uninstall(page: Page): Promise<void> {
+    this.uninstalled = true;
     page.off('request', this.record);
     for (const release of [...this.releases]) release();
     await page.unroute(GIS_SCRIPT_URL);
@@ -211,6 +213,10 @@ export class GoogleFake {
     if (!this.validTokens.has(authorization.replace(/^Bearer /, '')))
       return json(route, { error: { code: 401, errors: [{ reason: 'authError' }] } }, 401);
     await this.holds.get(step);
+    if (this.uninstalled) {
+      await route.abort('aborted').catch(() => undefined);
+      return;
+    }
     const failure = this.failures.get(step)?.shift();
     if (failure === 'abort') return route.abort('connectionreset');
     if (failure)
@@ -278,7 +284,7 @@ export class GoogleFake {
     return [...this.files.values()].filter(
       (file) =>
         this.visible(file) &&
-        file.mimeType !== FOLDER_MIME_TYPE &&
+        file.mimeType !== DRIVE_FOLDER_MIME_TYPE &&
         (!tagged || file.appProperties[DRIVE_BACKUP_PROPERTY] === '1') &&
         (parent === undefined || file.parents.includes(parent)),
     );
@@ -297,7 +303,14 @@ export class GoogleFake {
     name = DRIVE_FOLDER_NAME,
     appProperties: Record<string, string> = { [DRIVE_FOLDER_PROPERTY]: '1' },
   ): FakeFile {
-    return this.add({ name, mimeType: FOLDER_MIME_TYPE, parents: [], appProperties, createdByApp: true, content: '' });
+    return this.add({
+      name,
+      mimeType: DRIVE_FOLDER_MIME_TYPE,
+      parents: [],
+      appProperties,
+      createdByApp: true,
+      content: '',
+    });
   }
 
   private add(file: Omit<FakeFile, 'id' | 'createdTime' | 'trashed'>): FakeFile {

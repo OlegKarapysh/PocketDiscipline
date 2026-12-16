@@ -187,6 +187,37 @@ describe('DriveBackupService', () => {
       expect(content).not.toContain(connection.email);
       expect(content).not.toContain(DRIVE_CONNECTION_STORAGE_KEY);
     });
+
+    it('verifies a newly issued token belongs to the connected account and forces account choice on retry', async () => {
+      drive.about.mockResolvedValueOnce({ email: 'other@example.com', displayName: 'Other' });
+      await expect(service.backUp()).rejects.toMatchObject({ kind: 'access' });
+      expect(auth.dropToken).toHaveBeenCalled();
+      expect(drive.upload).not.toHaveBeenCalled();
+
+      auth.token.mockResolvedValueOnce('token-2');
+      drive.about.mockResolvedValueOnce({ email: connection.email, displayName: connection.displayName });
+      await service.backUp();
+      expect(auth.token).toHaveBeenLastCalledWith(undefined);
+      expect(drive.upload).toHaveBeenCalledWith('token-2', expect.any(File), expect.any(String), 'folder-1');
+
+      // Reusing an already-verified token makes no extra about() request.
+      drive.about.mockClear();
+      auth.token.mockResolvedValueOnce('token-2');
+      await service.backUp();
+      expect(drive.about).not.toHaveBeenCalled();
+    });
+
+    it('tracks the active operation and rejects concurrent backup or disconnect calls', async () => {
+      const stored = deferred<string>();
+      drive.upload.mockReturnValue(stored.promise);
+      const backingUp = service.backUp();
+      expect(service.activeOperation()).toBe('backup');
+      await expect(service.backUp()).rejects.toMatchObject({ kind: 'busy' });
+      await expect(service.disconnect()).rejects.toMatchObject({ kind: 'busy' });
+      stored.resolve('file-1');
+      await backingUp;
+      expect(service.activeOperation()).toBeUndefined();
+    });
   });
 
   describe('restoring', () => {
@@ -218,6 +249,14 @@ describe('DriveBackupService', () => {
       drive.listBackups.mockRejectedValue(new DriveError('access', 401));
       await expect(service.listBackups()).rejects.toMatchObject({ kind: 'access' });
       expect(auth.dropToken).toHaveBeenCalled();
+    });
+
+    it('rejects listing or fetching when Google returns a token for another account', async () => {
+      drive.about.mockResolvedValue({ email: 'other@example.com', displayName: 'Other' });
+      await expect(service.listBackups()).rejects.toMatchObject({ kind: 'access' });
+      await expect(service.fetchBackup(entry)).rejects.toMatchObject({ kind: 'access' });
+      expect(drive.listBackups).not.toHaveBeenCalled();
+      expect(drive.download).not.toHaveBeenCalled();
     });
   });
 
@@ -253,7 +292,27 @@ describe('DriveBackupService', () => {
 
     it('never touches the files in Drive', async () => {
       await service.disconnect();
-      for (const method of Object.values(drive)) expect(method).not.toHaveBeenCalled();
+      expect(drive.findFolder).not.toHaveBeenCalled();
+      expect(drive.createFolder).not.toHaveBeenCalled();
+      expect(drive.upload).not.toHaveBeenCalled();
+      expect(drive.listBackups).not.toHaveBeenCalled();
+      expect(drive.download).not.toHaveBeenCalled();
+    });
+
+    it('still disconnects locally without revoking when the token throws synchronously or belongs to another account', async () => {
+      auth.token.mockImplementationOnce(() => {
+        throw new Error('GIS threw');
+      });
+      await expect(service.disconnect()).resolves.toEqual({ revoked: false });
+      expect(auth.dropToken).toHaveBeenCalled();
+      expect(service.connection()).toBeUndefined();
+
+      connect();
+      auth.revoke.mockClear();
+      drive.about.mockResolvedValueOnce({ email: 'other@example.com', displayName: 'Other' });
+      await expect(service.disconnect()).resolves.toEqual({ revoked: false });
+      expect(auth.revoke).not.toHaveBeenCalled();
+      expect(service.connection()).toBeUndefined();
     });
   });
 });
