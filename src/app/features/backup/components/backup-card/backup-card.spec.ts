@@ -27,7 +27,7 @@ describe('BackupCard', () => {
   let today: ReturnType<typeof signal<string>>;
   const element = () => fixture.nativeElement as HTMLElement;
   const text = () => element().textContent.replace(/\s+/g, ' ');
-  const buttons = () => Array.from(element().querySelectorAll('button'));
+  const buttons = () => Array.from(element().querySelectorAll<HTMLButtonElement>('app-backup-export-actions button'));
   const primary = () => buttons()[0];
   const download = () => buttons()[1];
   const settle = async () => {
@@ -64,6 +64,7 @@ describe('BackupCard', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    Reflect.deleteProperty(navigator, 'storage');
   });
 
   it('shares the backup and returns to Export data', async () => {
@@ -241,5 +242,87 @@ describe('BackupCard', () => {
     today.set('2026-01-05');
     fixture.detectChanges();
     expect(text()).toContain('Last backup: yesterday');
+  });
+
+  describe('whether the browser keeps the data', () => {
+    let storage: { persisted: ReturnType<typeof vi.fn>; persist: ReturnType<typeof vi.fn> };
+    const keepButton = () =>
+      Array.from(element().querySelectorAll('button')).find((button) => button.textContent.includes('Keep my data'));
+    const open = async (persisted: boolean | Promise<boolean>) => {
+      storage = { persisted: vi.fn(() => Promise.resolve(persisted)), persist: vi.fn() };
+      Object.defineProperty(navigator, 'storage', { configurable: true, value: storage });
+      fixture.destroy();
+      fixture = TestBed.createComponent(BackupCard);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('says the data is kept when it is', async () => {
+      await open(true);
+      expect(text()).toContain("Your browser keeps this data and won't clear it to free up space.");
+      expect(keepButton()).toBeUndefined();
+    });
+
+    it('explains the risk and offers to ask when the data is not kept', async () => {
+      await open(false);
+      expect(text()).toContain('Your browser may clear this data');
+      expect(text()).toContain('Installing the app or exporting regularly protects it.');
+      expect(keepButton()?.disabled).toBe(false);
+    });
+
+    it('asks only on tap and shows the data as kept once the browser agrees', async () => {
+      await open(false);
+      expect(storage.persist).not.toHaveBeenCalled();
+      storage.persist.mockResolvedValue(true);
+
+      keepButton()?.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(text()).toContain('Your browser keeps this data');
+      });
+
+      expect(storage.persist).toHaveBeenCalled();
+      expect(keepButton()).toBeUndefined();
+    });
+
+    it('keeps the offer and says so when the browser declines', async () => {
+      await open(false);
+      storage.persist.mockResolvedValue(false);
+
+      keepButton()?.click();
+      await vi.waitFor(() => {
+        expect(snackBar.show).toHaveBeenCalledWith("Your browser didn't agree. Export regularly to keep a copy.");
+      });
+      fixture.detectChanges();
+
+      expect(text()).toContain('Your browser may clear this data');
+      expect(keepButton()?.disabled).toBe(false);
+    });
+
+    it('ignores a second tap while the browser is still deciding', async () => {
+      await open(false);
+      storage.persist.mockReturnValue(new Promise<boolean>(() => undefined));
+
+      keepButton()?.click();
+      fixture.detectChanges();
+      expect(keepButton()?.disabled).toBe(true);
+      keepButton()?.click();
+
+      expect(storage.persist).toHaveBeenCalledTimes(1);
+    });
+
+    it('says nothing about it where the browser cannot tell', async () => {
+      await open(Promise.reject(new DOMException('Denied', 'SecurityError')));
+      expect(text()).not.toContain('Your browser');
+      expect(keepButton()).toBeUndefined();
+      expect(text()).toContain('Saves all your data to one file');
+    });
+
+    it('says nothing about it until the browser has answered', async () => {
+      await open(new Promise<boolean>(() => undefined));
+      expect(text()).not.toContain('Your browser');
+      expect(keepButton()).toBeUndefined();
+    });
   });
 });

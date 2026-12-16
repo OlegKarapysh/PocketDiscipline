@@ -572,6 +572,36 @@ const SCREENS: Screen[] = [
       await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
     },
   },
+  ...(
+    [
+      ['kept', true],
+      ['not kept', false],
+      ['unknown', undefined],
+    ] as const
+  ).map(([state, persisted]): Screen => ({
+    name: `settings: storage ${state}`,
+    path: 'settings',
+    ready: '.settings-link',
+    open: async (page) => {
+      await page.evaluate((value) => {
+        Object.defineProperty(navigator, 'storage', {
+          configurable: true,
+          value:
+            value === undefined
+              ? undefined
+              : { persisted: () => Promise.resolve(value), persist: () => Promise.resolve(value) },
+        });
+      }, persisted);
+      // The Backup card reads the state whenever it opens: leave Settings in-app and come back.
+      await page.locator('.settings-link').first().click();
+      await expect(page.locator('app-data-import-page')).toBeVisible();
+      await page.goBack();
+      await expect(page.locator('app-backup-card')).toBeVisible();
+      const status = page.locator('app-backup-card [role="status"]');
+      if (persisted === undefined) await expect(status).toHaveCount(0);
+      else await expect(status).toContainText(persisted ? 'keeps this data' : 'may clear this data');
+    },
+  })),
   {
     name: 'settings: invalid pomodoro rewards',
     path: 'settings',
