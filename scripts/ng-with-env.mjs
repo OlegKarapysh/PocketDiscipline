@@ -26,20 +26,13 @@ function readEnvValue(filePath, key) {
   for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith('#')) continue;
-    const body = line.startsWith('export ') ? line.slice(7).trim() : line;
+    const body = line.replace(/^export\s+/, '');
     const eq = body.indexOf('=');
     if (eq === -1) continue;
     if (body.slice(0, eq).trim() !== key) continue;
-    let value = body.slice(eq + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"') && value.length >= 2) ||
-      (value.startsWith("'") && value.endsWith("'") && value.length >= 2)
-    ) {
-      value = value.slice(1, -1);
-    } else {
-      value = value.replace(/\s+#.*$/, '').trim();
-    }
-    found = value;
+    const rawValue = body.slice(eq + 1).trim();
+    const quoted = /^(?:"([^"]*)"|'([^']*)')(?:\s+#.*)?$/.exec(rawValue);
+    found = quoted ? (quoted[1] ?? quoted[2] ?? '') : rawValue.replace(/\s+#.*$/, '').trim();
   }
   return found;
 }
@@ -65,7 +58,16 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
+child.on('error', (error) => {
+  console.error(error);
+  process.exit(1);
+});
+
 child.on('exit', (code, signal) => {
-  if (signal) process.kill(process.pid, signal);
+  if (signal) {
+    process.removeAllListeners(signal);
+    process.kill(process.pid, signal);
+    return;
+  }
   process.exit(code ?? 1);
 });
