@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
 import { DRIVE_CONNECTION_STORAGE_KEY } from '../constants/google-drive.const';
@@ -16,6 +16,7 @@ describe('DriveConnectionService', () => {
     db = await openEmptyDb();
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
   });
 
@@ -58,5 +59,23 @@ describe('DriveConnectionService', () => {
       displayName: '',
       connectedAt: 5,
     });
+  });
+
+  it('stays usable and clears in-memory state when browser storage throws', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    const service = TestBed.inject(DriveConnectionService);
+    expect(service.connection()).toBeUndefined();
+    service.save(connection);
+    expect(service.connection()).toEqual(connection);
+    service.clear();
+    expect(service.connection()).toBeUndefined();
   });
 });

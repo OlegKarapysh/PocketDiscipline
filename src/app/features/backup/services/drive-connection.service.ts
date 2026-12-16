@@ -5,7 +5,7 @@ import type { DriveConnection } from '../models/drive-connection.model';
 
 @Service()
 export class DriveConnectionService {
-  private readonly storage = (inject(DOCUMENT).defaultView ?? window).localStorage;
+  private readonly document = inject(DOCUMENT);
   private readonly value = signal(this.read());
 
   /** The Google account this device backs up to, or undefined when Drive is not connected here. */
@@ -13,19 +13,41 @@ export class DriveConnectionService {
 
   /** Remembers the connection on this device, outside the database, so backups never carry it. */
   save(connection: DriveConnection): void {
-    this.storage.setItem(DRIVE_CONNECTION_STORAGE_KEY, JSON.stringify(connection));
+    try {
+      this.storage()?.setItem(DRIVE_CONNECTION_STORAGE_KEY, JSON.stringify(connection));
+    } catch {
+      // Restricted or full storage keeps the connection for the current session without failing DI or connect.
+    }
     this.value.set(connection);
   }
 
   /** Forgets the connection on this device. */
   clear(): void {
-    this.storage.removeItem(DRIVE_CONNECTION_STORAGE_KEY);
+    try {
+      this.storage()?.removeItem(DRIVE_CONNECTION_STORAGE_KEY);
+    } catch {
+      // Always clear in-memory state even if storage removal is blocked (FR-016).
+    }
     this.value.set(undefined);
+  }
+
+  private storage(): Storage | undefined {
+    try {
+      return (this.document.defaultView ?? window).localStorage;
+    } catch {
+      return undefined;
+    }
   }
 
   // A value that does not parse or has no email is removed, so it cannot linger as a half connection.
   private read(): DriveConnection | undefined {
-    const raw = this.storage.getItem(DRIVE_CONNECTION_STORAGE_KEY);
+    const storage = this.storage();
+    let raw: string | null;
+    try {
+      raw = storage?.getItem(DRIVE_CONNECTION_STORAGE_KEY) ?? null;
+    } catch {
+      return undefined;
+    }
     if (raw === null) return undefined;
     let parsed: unknown;
     try {
@@ -43,7 +65,11 @@ export class DriveConnectionService {
         };
       }
     }
-    this.storage.removeItem(DRIVE_CONNECTION_STORAGE_KEY);
+    try {
+      storage?.removeItem(DRIVE_CONNECTION_STORAGE_KEY);
+    } catch {
+      // Ignore cleanup failures when storage is restricted.
+    }
     return undefined;
   }
 }
