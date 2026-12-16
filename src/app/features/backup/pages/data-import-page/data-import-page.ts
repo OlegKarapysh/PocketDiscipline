@@ -19,6 +19,7 @@ import { Amount } from '../../../../shared/components/amount/amount';
 import { ConfirmService } from '../../../../shared/services/confirm.service';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 import { BackupExportActions } from '../../components/backup-export-actions/backup-export-actions';
+import { DriveBackupList } from '../../components/drive-backup-list/drive-backup-list';
 
 @Component({
   selector: 'app-data-import-page',
@@ -31,6 +32,7 @@ import { BackupExportActions } from '../../components/backup-export-actions/back
     SectionCard,
     Amount,
     BackupExportActions,
+    DriveBackupList,
   ],
   templateUrl: './data-import-page.html',
   styleUrl: './data-import-page.scss',
@@ -48,8 +50,12 @@ export class DataImportPage {
   readonly filename = signal('');
   private readonly baseline = signal<DeviceSnapshot | undefined>(undefined);
   readonly safetyBusy = signal(false);
+  readonly driveBusy = signal(false);
   readonly busy = computed(
-    () => this.safetyBusy() || ['checking', 'confirming', 'replacing', 'success'].includes(this.state()),
+    () =>
+      this.safetyBusy() ||
+      this.driveBusy() ||
+      ['checking', 'confirming', 'replacing', 'success'].includes(this.state()),
   );
   readonly comparison = computed<BackupComparison | undefined>(() => {
     const prepared = this.prepared();
@@ -70,11 +76,15 @@ export class DataImportPage {
     };
   });
 
-  async selectFile(input: HTMLInputElement): Promise<void> {
+  async pickFile(input: HTMLInputElement): Promise<void> {
     const file = input.files?.[0];
     input.value = '';
+    if (file) await this.selectFile(file);
+  }
+
+  /** Checks a backup from the picker or from Google Drive; a later selection supersedes an earlier one. */
+  async selectFile(file: File): Promise<void> {
     if (this.safetyBusy() || ['confirming', 'replacing', 'success'].includes(this.state())) return;
-    if (!file) return;
     const generation = ++this.generation;
     this.prepared.set(undefined);
     this.baseline.set(undefined);
