@@ -42,8 +42,11 @@ Google Drive backup (spec 017) is the app's first feature that sends personal da
 - The access token is held in memory only, never in the database, browser storage, a backup, a log or an
   error message. A reload loses it. The connected account (`pocket-discipline.drive-connection`, see
   [schema.md](schema.md)) is the only thing kept on the device, and it holds no secret.
-- The OAuth client ID in `google-drive.const.ts` is a public identifier, not a secret. There is no client
-  secret: the app uses Google Identity Services' browser token model and has no backend.
+- The OAuth client ID is injected at build time via `--define` (from `.env.local` locally, or the
+  `GOOGLE_CLIENT_ID` GitHub Actions repository variable in `validate.yml`, which fails a Pages deploy
+  build if it is unset) rather than committed to source control. It still ships in the compiled browser
+  bundle as a public identifier, not a secret: there is no client secret, because the app uses Google
+  Identity Services' browser token model and has no backend.
 - Uploads are the plain backup file, readable by anyone the user shares the Drive folder with, until
   passphrase encryption (spec 016) ships.
 - If a Content Security Policy is added, it must allow `script-src https://accounts.google.com/gsi/client`,

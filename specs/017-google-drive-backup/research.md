@@ -200,23 +200,42 @@ report "online" on a captive network; the request then fails and §10's "Upload 
   without connecting). There is no production switch.
 - **Manual**: one check against a real Google test account, in [quickstart.md](./quickstart.md) section 5.
 
-## 13. Google Cloud setup and the deployed origin
+## 13. Google Cloud setup, client ID injection, and the deployed origin
 
 **Decision**: One Google Cloud project with the Drive API enabled, an OAuth consent screen in **Testing** mode
 listing the owner's account as a test user, and an OAuth client of type **Web application** whose authorised
 JavaScript origins are `https://olegkarapysh.github.io` (GitHub Pages, from `deploy.yml` and `build:pages`) and
-`http://localhost:4200`. The client ID is public (not a secret, per `docs/security.md`) and lives in
-`src/app/features/backup/constants/google-drive.const.ts`.
+`http://localhost:4200`. Rather than committing the client ID to source control, inject it at build time via
+Angular CLI `--define`:
+
+- **Production (GitHub Pages)**: store `GOOGLE_CLIENT_ID` as a GitHub Actions Repository Variable
+  (`vars.GOOGLE_CLIENT_ID`) and pass it to `npm run build:pages` in `.github/workflows/validate.yml`. When
+  `inputs.upload-pages-artifact` is `true` (the `deploy.yml` path) and `GOOGLE_CLIENT_ID` is unset or blank, fail
+  the build — automatically enforcing the deploy gate. Pull-request runs (`ci.yml`, `upload-pages-artifact: false`)
+  still build and run `@smoke` against the fake with zero configuration.
+- **Local development**: put `GOOGLE_CLIENT_ID=...` in `.env.local` at the repository root (already ignored by
+  `.env*` in `.gitignore`). An explicit `GOOGLE_CLIENT_ID` environment variable takes precedence over `.env.local`.
+- **Angular 22 wiring (zero new packages)**: verified against `@angular/build` 22.2.1 schemas — both
+  `@angular/build:application` (`ng build`) and `@angular/build:dev-server` (`ng serve`) support `define` /
+  `--define` natively, while `@angular/build:unit-test` does not. A small Node wrapper (`scripts/ng-with-env.mjs`)
+  reads `GOOGLE_CLIENT_ID` from `process.env` or `.env.local` and invokes `ng` with
+  `--define __GOOGLE_CLIENT_ID__=<JSON-quoted string>`. `src/app/features/backup/constants/google-drive.const.ts`
+  declares `declare const __GOOGLE_CLIENT_ID__: string | undefined;` and exports
+  `typeof __GOOGLE_CLIENT_ID__ === 'string' ? __GOOGLE_CLIENT_ID__ : ''`, so `tsc`, Vitest, and Playwright fakes
+  work with zero local config.
 
 **Notes**:
 
+- The client ID still ships in the compiled browser bundle — Google Identity Services requires it on the client,
+  and it is a public identifier rather than a secret (`docs/security.md`). Keeping it out of git keeps the repo
+  clean across forks/environments and lets CI enforce that Pages never deploys without a configured client ID.
 - Origins have no path, so any other GitHub Pages site under `olegkarapysh.github.io` could also use this client
   ID. It can only obtain tokens for users who consent to it on Google's screen, but the screen would show the
   PocketDiscipline name. Acceptable for a single-user app; a custom domain removes it.
 - Testing mode limits connections to listed test users. Opening the app to others requires Google's app
   verification (branding only, since `drive.file` is non-sensitive).
-- Creating the project and client is the owner's task (it creates accounts and accepts Google's terms); the
-  implementation waits for the client ID or uses a placeholder that e2e does not need.
+- Creating the project and client is the owner's task (it creates accounts and accepts Google's terms); automated
+  tests need no `.env.local` and no repository variable because the fallback is `''` and Google is faked.
 
 ## 14. Content Security Policy and the service worker
 

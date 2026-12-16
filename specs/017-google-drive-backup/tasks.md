@@ -16,16 +16,16 @@ Write behaviour tests before the behaviour and watch them fail. Generate every n
 **Goal**: Settle what Google's docs leave open and have a client ID before building on it.
 
 - [X] T001 Run `npm ci`, connect the `angular-cli` MCP server, call `list_projects` and `get_best_practices` for `angular.json`, and read `docs/code_style.md`, `docs/design_system.md`, `docs/security.md` and the `pocketdiscipline-ui` skill (`.agents/skills/pocketdiscipline-ui/SKILL.md`).
-- [X] T002 Ask the owner for the OAuth Web client ID from the Google Cloud setup in specs/017-google-drive-backup/quickstart.md §2. An agent does not create the project or accept Google's terms. Until it exists, T004 uses a clearly named placeholder and only the faked tests run. The feature is not merged or deployed while the placeholder is in place (plan "Merge gate").
+- [X] T002 Ask the owner to create the OAuth Web client ID from the Google Cloud setup in specs/017-google-drive-backup/quickstart.md §2 and configure it via `.env.local` (locally) and the `GOOGLE_CLIENT_ID` GitHub Actions repository variable (for Pages). An agent does not create the project or accept Google's terms. Until it is configured, `GOOGLE_CLIENT_ID` falls back to `''` and only the faked tests run. `.github/workflows/validate.yml` fails a Pages deploy build if the variable is unset (plan "Merge gate").
 - [ ] T003 Run the spike S1–S8 in specs/017-google-drive-backup/quickstart.md §1 from a scratchpad page served on `http://localhost:4200`, and record each result in specs/017-google-drive-backup/research.md under §1, §2, §3 and §10. Stop and settle the next step with the owner before T011 or T013 if S1 fails (the multipart fallback in specs/017-google-drive-backup/contracts/drive-files.md caps uploads at 5 MB; if the owner accepts it, switch that contract and add the limit to the spec's edge cases), if S2 fails (re-plan the upload), or if S3 fails (an aborted upload leaves a file; cleaning it up would delete files, which FR-013 forbids). If S4 fails, stop and re-plan US2 with the owner.
 
-**Checkpoint**: Upload method, cross-device visibility and error values are confirmed; the client ID exists or a placeholder is agreed.
+**Checkpoint**: Upload method, cross-device visibility and error values are confirmed; the client ID is configured in `.env.local` / GitHub Actions or left empty for faked runs.
 
 ## Phase 2: Foundational prerequisites
 
 **Goal**: Constants, models, the device connection, online state, the Google seams and the e2e fake that every story uses.
 
-- [X] T004 Create src/app/features/backup/constants/google-drive.const.ts with `GOOGLE_CLIENT_ID`, `GIS_SCRIPT_URL`, `DRIVE_FILE_SCOPE`, the folder name, the `appProperties` keys (`pdBackup`, `pdBackupFolder`, `exportedAt`) and the storage key `pocket-discipline.drive-connection`. Export only names shared across files; values per specs/017-google-drive-backup/contracts/google-access.md and drive-files.md.
+- [X] T004 Create src/app/features/backup/constants/google-drive.const.ts with `GOOGLE_CLIENT_ID` (read from build-time `--define __GOOGLE_CLIENT_ID__`, falling back to `''` when undefined), `GIS_SCRIPT_URL`, `DRIVE_FILE_SCOPE`, the folder name, the `appProperties` keys (`pdBackup`, `pdBackupFolder`, `exportedAt`) and the storage key `pocket-discipline.drive-connection`. Export only names shared across files; values per specs/017-google-drive-backup/contracts/google-access.md and drive-files.md.
 - [X] T005 [P] Create the models, one type per file: src/app/features/backup/models/drive-connection.model.ts, drive-backup-entry.model.ts, drive-error.model.ts (`DriveError extends Error` with `kind`) and drive-action-state.type.ts, per specs/017-google-drive-backup/data-model.md.
 - [X] T006 [P] Write src/app/features/backup/services/online-status.service.spec.ts, then generate `OnlineStatusService` and implement src/app/features/backup/services/online-status.service.ts: an `online` signal from `navigator.onLine` and the window `online`/`offline` events (research §11).
 - [X] T007 Write src/app/features/backup/services/drive-connection.service.spec.ts after T004/T005: absent key → `undefined`; a valid value is read on start-up; `save()` and `clear()` update the signal and storage; malformed JSON or a missing email is treated as absent and removed; nothing is written to Dexie (assert every table is unchanged).
@@ -99,13 +99,14 @@ Write behaviour tests before the behaviour and watch them fail. Generate every n
 ## Phase 6: Polish and cross-cutting verification
 
 - [X] T035 [P] Add a "Browser storage outside the database" note to docs/schema.md naming `pocket-discipline.drive-connection`, stating that it is a device setting that backups do not carry, restores do not change and a purge does not clear. Point the "What is backed up" assumption in specs/014-data-export/spec.md to that note.
-- [X] T036 [P] Add a "Google Drive" section to docs/security.md: personal data leaves the device only after the user connects and taps; only `drive.file` is requested; the token stays in memory; the client ID is public; uploads are plain until spec 016; and the CSP allowances from specs/017-google-drive-backup/research.md §14 apply if a CSP is added.
+- [X] T036 [P] Add a "Google Drive" section to docs/security.md: personal data leaves the device only after the user connects and taps; only `drive.file` is requested; the token stays in memory; the client ID is injected at build time (`.env.local` / GitHub Actions repository variable, failing Pages deploys if unset) and remains a public identifier in the built bundle; uploads are plain until spec 016; and the CSP allowances from specs/017-google-drive-backup/research.md §14 apply if a CSP is added.
 - [X] T037 Mutation-check the new tests as `docs/code_style.md` "A test must be able to fail" requires. Temporarily (a) record `lastExportedAt` before the upload resolves, (b) load the GIS script at start-up, (c) list backups by folder instead of by tag, (d) write the token to `localStorage`. Confirm a unit or e2e test fails for each, then revert.
 - [X] T038 Run `LAYOUT_AUDIT_SCREENSHOTS=1 npx playwright test layout-audit` and inspect the seven Drive entries at 360px and 1280px, light and dark: the long email and file names wrap, buttons keep their touch size, and nothing is clipped vertically. Fix only through tokens and shared components.
 - [X] T039 Run the gates and fix every failure at its cause: `npm run lint` (no suppression directives; `check-ui` baseline not grown), `npm run typecheck`, `npm test -- --watch=false`, the full `npm run e2e`, then `npm run e2e:smoke`.
-- [ ] T040 With the real client ID from T002, run specs/017-google-drive-backup/quickstart.md §5 against the test account with synthetic data, including the second device and the SC-001 timing, and record the results in quickstart.md. If the client ID is still missing, leave this task open and say so in the handoff.
+- [ ] T040 With the real client ID configured in `.env.local` / GitHub Actions (T002), run specs/017-google-drive-backup/quickstart.md §5 against the test account with synthetic data, including the second device and the SC-001 timing, and record the results in quickstart.md. If the client ID is still missing, leave this task open and say so in the handoff.
+- [X] T041 Wire build-time injection of `GOOGLE_CLIENT_ID` with zero new packages: create `scripts/ng-with-env.mjs` (reads `process.env.GOOGLE_CLIENT_ID` or `.env.local` and passes `--define __GOOGLE_CLIENT_ID__=...` to Angular CLI), wire `start`, `build`, `build:pages` and `watch` in `package.json`, update `src/app/features/backup/constants/google-drive.const.ts` to read `__GOOGLE_CLIENT_ID__` with `''` fallback, update `.github/workflows/validate.yml` to inject `vars.GOOGLE_CLIENT_ID` and fail when `upload-pages-artifact` is `true` and unset, and update `docs/security.md`. Verify injected build output, `npm run lint`, `npm run typecheck`, unit tests, and E2E.
 
-**Checkpoint**: All gates pass; the real-account check is recorded or explicitly open. While T040 is open, the feature is not merged or deployed (plan "Merge gate").
+**Checkpoint**: All gates pass; the deploy workflow enforces `GOOGLE_CLIENT_ID`; the real-account check is recorded or explicitly open. While T040 is open, the feature is not merged or deployed (plan "Merge gate").
 
 ## Dependencies and execution order
 
@@ -139,7 +140,7 @@ Deliver in increments: spike and seams; back up; restore; disconnect; verificati
 | FR-014–015: restore list and spec 015 hand-off                      | T024–T031                               |
 | FR-016–017: disconnect, access removed                              | T009, T032–T034                         |
 | FR-018–019: offline, plain-word errors without content              | T006, T012, T016, T018, T020            |
-| FR-020 and AC-001–005: audit, slice, no packages, style, design, security | T001, T004–T013, T020–T023, T029–T031, T035–T039 |
+| FR-020 and AC-001–005: audit, slice, no packages, style, design, security | T001, T004–T013, T020–T023, T029–T031, T035–T039, T041 |
 | SC-001 timing                                                       | T003 (S8), T040                         |
 | SC-002 round trip                                                   | T027, T031                              |
 | SC-003 no Google contact                                            | T009, T018, T037                        |
@@ -147,4 +148,4 @@ Deliver in increments: spike and seams; back up; restore; disconnect; verificati
 | SC-005 narrow access                                                | T009, T040                              |
 | SC-006 layout                                                       | T023, T031, T038                        |
 
-**Task totals**: 40. Setup 3; foundation 11; US1 9; US2 8; US3 3; polish 6.
+**Task totals**: 41. Setup 3; foundation 11; US1 9; US2 8; US3 3; polish 7.

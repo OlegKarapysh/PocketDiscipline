@@ -40,8 +40,22 @@ These steps create a project and accept Google's terms, so the owner does them, 
    `.../auth/drive.file`.
 4. Create an **OAuth client ID** of type **Web application**. Authorised JavaScript origins:
    `https://olegkarapysh.github.io` and `http://localhost:4200`. No redirect URIs.
-5. Put the client ID in `GOOGLE_CLIENT_ID` in `src/app/features/backup/constants/google-drive.const.ts`. It is a
-   public identifier, not a secret.
+5. Configure `GOOGLE_CLIENT_ID` without committing it to git:
+   - **Local development**: create `.env.local` in the repository root (already ignored by `.env*` in `.gitignore`)
+     with:
+     ```dotenv
+     GOOGLE_CLIENT_ID=<your-client-id>.apps.googleusercontent.com
+     ```
+     `npm start`, `npm run build`, `npm run watch`, and `npm run build:pages` read it through
+     `scripts/ng-with-env.mjs` and pass `--define __GOOGLE_CLIENT_ID__=...` to Angular CLI. An explicit
+     `GOOGLE_CLIENT_ID` environment variable takes precedence over `.env.local`.
+   - **Production (GitHub Pages)**: in GitHub **Settings → Secrets and variables → Actions → Variables**, add a
+     repository variable named `GOOGLE_CLIENT_ID` with that same client ID. `.github/workflows/validate.yml`
+     injects it during `npm run build:pages` and fails the deploy build (`upload-pages-artifact: true`) if it is
+     unset.
+
+   The client ID still ships in the compiled browser bundle as a public identifier (not a secret), while keeping
+   it out of source control and enforcing the deploy gate automatically.
 
 A linked worktree serves on another port (`e2e/ports.ts`). Add that origin only if you test against real Google
 from it; the automated tests use the fake and need no origin.
@@ -101,7 +115,8 @@ wrap, buttons keep their touch size, and nothing is clipped vertically.
 
 ## 5. Manual check against real Google
 
-On the deployed app (or `npm start` at `http://localhost:4200`) with the test account and synthetic data:
+On the deployed app (with the `GOOGLE_CLIENT_ID` GitHub Actions repository variable configured) or `npm start` at
+`http://localhost:4200` (with `GOOGLE_CLIENT_ID=...` in `.env.local`), using the test account and synthetic data:
 
 1. Settings → "Connect Google Drive" → the consent screen names only access to files the app creates (SC-005).
 2. "Back up to Drive" → the "PocketDiscipline Backups" folder appears in My Drive with the file; open it in Drive

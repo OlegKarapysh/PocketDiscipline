@@ -50,7 +50,8 @@ files. Never put the token or the connection into Dexie, backups or logs. The ba
 
 **Scale/Scope**: Five new services, two new components, models and one constants file in `features/backup/`.
 Small edits to `BackupCard`, `DataImportPage`, `BackupExportService.createBackup()` (the file's `lastModified`
-carries the envelope's `exportedAt`), `docs/schema.md`, `docs/security.md` and spec 014's assumption text. One e2e fake, one e2e spec and new layout-audit entries.
+carries the envelope's `exportedAt`), `scripts/ng-with-env.mjs`, `package.json`, `.github/workflows/validate.yml`,
+`docs/schema.md`, `docs/security.md` and spec 014's assumption text. One e2e fake, one e2e spec and new layout-audit entries.
 
 ## Constitution Check
 
@@ -97,7 +98,7 @@ specs/017-google-drive-backup/
 ```text
 src/app/features/backup/
   constants/
-    google-drive.const.ts                 # client ID, scope, folder name, appProperties keys, storage key
+    google-drive.const.ts                 # build-time injected client ID (--define fallback ''), scope, folder name, appProperties keys, storage key
   models/
     drive-connection.model.ts             # { email, displayName, connectedAt }
     drive-backup-entry.model.ts           # { id, name, exportedAt, size }
@@ -116,9 +117,13 @@ src/app/features/backup/
     drive-backup-actions/   (.ts/.html/.scss/.spec.ts)  # connect / back up / restore link / disconnect
     drive-backup-list/      (.ts/.html/.scss/.spec.ts)  # restore list on the import page, emits a File
   pages/data-import-page/                           # adds the Drive list card; selectFile(input) → selectFile(file)
+.github/workflows/
+  validate.yml                                      # injects vars.GOOGLE_CLIENT_ID; fails deploy builds when unset
+scripts/
+  ng-with-env.mjs                                   # loads GOOGLE_CLIENT_ID (env or .env.local) and passes --define to ng
 docs/
   schema.md                                         # "Browser storage outside the database" note
-  security.md                                       # Google Drive: consent, scope, token, CSP note
+  security.md                                       # Google Drive: consent, scope, token, build-time client ID, CSP note
 specs/014-data-export/spec.md                       # assumption points to the new note
 e2e/src/
   google-drive.fake.ts                              # fake GIS script + in-memory Drive via page.route
@@ -158,8 +163,8 @@ visible to the same client on another device; and the exact quota and declined-c
 
 Documentation changes ship with the code: `docs/schema.md` names the `localStorage` key and states it is not
 part of backups; `docs/security.md` gains a "Google Drive" section (opt-in only, `drive.file` only, token in
-memory, CSP allowances if a CSP is added); spec 014's "nothing is kept in other browser storage" assumption
-points to that note.
+memory, build-time client ID injection via `.env.local` and GitHub Actions variable, CSP allowances if a CSP is
+added); spec 014's "nothing is kept in other browser storage" assumption points to that note.
 
 ## Delivery and Verification
 
@@ -178,6 +183,8 @@ Completion gates: `npm run lint`, `npm run typecheck`, `npm test -- --watch=fals
 and 1280px screenshots in light and dark, and run the manual real-account check (quickstart §5). These are
 implementation gates; this planning task has run none of them.
 
-**Merge gate**: every automated test runs against the fake, so they all pass with the placeholder client ID. The
-feature is not merged or deployed while `GOOGLE_CLIENT_ID` holds the placeholder, nor before the real-account
-check has run with the real ID.
+**Merge gate**: every automated test runs against the fake with the `''` fallback, so CI passes with zero local
+or repository config. Production deploys are automatically guarded by `.github/workflows/validate.yml`, which
+fails the build when `upload-pages-artifact` is `true` and the `GOOGLE_CLIENT_ID` repository variable is unset.
+The feature is not merged or deployed before the repository variable is configured and the real-account check
+(quickstart §5) has run with the real ID.

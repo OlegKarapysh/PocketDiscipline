@@ -7,11 +7,11 @@ Facts and their sources are in [research.md](../research.md) §1, §6, §7 and �
 
 `src/app/features/backup/constants/google-drive.const.ts`:
 
-| Name                  | Value                                                   |
-| --------------------- | ------------------------------------------------------- |
-| `GOOGLE_CLIENT_ID`    | the public Web-application client ID (research §13)     |
-| `GIS_SCRIPT_URL`      | `https://accounts.google.com/gsi/client`                |
-| `DRIVE_FILE_SCOPE`    | `https://www.googleapis.com/auth/drive.file`            |
+| Name                  | Value                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GOOGLE_CLIENT_ID`    | injected at build/serve time via `--define __GOOGLE_CLIENT_ID__=...` (`scripts/ng-with-env.mjs`, from `process.env.GOOGLE_CLIENT_ID` or `.env.local`), falling back to `''` when undefined (`tsc`, Vitest, unconfigured local runs) (research §13) |
+| `GIS_SCRIPT_URL`      | `https://accounts.google.com/gsi/client`                                                               |
+| `DRIVE_FILE_SCOPE`    | `https://www.googleapis.com/auth/drive.file`                                                           |
 
 ## Loading Google's script
 
