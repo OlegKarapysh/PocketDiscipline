@@ -242,7 +242,10 @@ describe('DataImportPage', () => {
     });
 
     it('counts a Drive download as busy, so nothing else starts meanwhile', async () => {
-      const { fixture, fetchBackup } = setup(account);
+      const { fixture, input, fetchBackup } = setup(account);
+      await fixture.componentInstance.pickFile(input);
+      fixture.detectChanges();
+      expect(button(fixture, 'Export current data')?.disabled).toBe(false);
       let finish!: (file: File) => void;
       fetchBackup.mockReturnValue(
         new Promise<File>((resolve) => {
@@ -253,6 +256,8 @@ describe('DataImportPage', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.busy()).toBe(true);
       expect(button(fixture, 'Choose backup')?.disabled).toBe(true);
+      expect(button(fixture, 'Export current data')?.disabled).toBe(true);
+      expect(button(fixture, 'Replace data')?.disabled).toBe(true);
       finish(new File(['{}'], 'drive-backup.txt'));
       await vi.waitFor(() => {
         expect(fixture.componentInstance.state()).toBe('review');

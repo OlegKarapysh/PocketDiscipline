@@ -133,6 +133,7 @@ describe('DriveBackupList', () => {
   it('hands the picked backup on as a file and reports busy while it downloads', async () => {
     create();
     await listed();
+    busy = [];
     const download = deferred<File>();
     driveBackup.fetchBackup.mockReturnValue(download.promise);
     rows()[1].click();
@@ -161,11 +162,15 @@ describe('DriveBackupList', () => {
     expect(driveBackup.fetchBackup).not.toHaveBeenCalled();
   });
 
-  it('disables the button offline and says why', () => {
+  it('disables the button offline, skips preloading until online, and says why', () => {
     online.set(false);
     create();
     expect(showButton()?.disabled).toBe(true);
+    expect(driveBackup.load).not.toHaveBeenCalled();
     expect(text()).toContain('Connect to the internet to use Google Drive.');
+    online.set(true);
+    fixture.detectChanges();
+    expect(driveBackup.load).toHaveBeenCalledTimes(1);
   });
 
   it('disables loaded backup rows when the device goes offline', async () => {
@@ -179,18 +184,67 @@ describe('DriveBackupList', () => {
     expect(driveBackup.fetchBackup).not.toHaveBeenCalled();
   });
 
-  it('says a backup deleted since the list loaded is gone, and lists again', async () => {
+  it('says a backup deleted since the list loaded is gone, keeps busy across reload, and lists again', async () => {
+    create();
+    await listed();
+    busy = [];
+    const reload = deferred<DriveBackupEntry[]>();
+    driveBackup.fetchBackup.mockRejectedValue(new DriveError('failed', 404));
+    driveBackup.listBackups.mockReturnValue(reload.promise);
+    rows()[1].click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(driveBackup.listBackups).toHaveBeenCalledTimes(2);
+    });
+    expect(busy).toEqual([true]);
+    reload.resolve([newest]);
+    await settle();
+    expect(alert()).toBe('That backup is no longer in Drive.');
+    expect(rows()).toHaveLength(1);
+    expect(picked).toEqual([]);
+    expect(busy).toEqual([true, false]);
+  });
+
+  it('clears stale rows when a reload after 404 fails', async () => {
     create();
     await listed();
     driveBackup.fetchBackup.mockRejectedValue(new DriveError('failed', 404));
-    driveBackup.listBackups.mockResolvedValue([newest]);
+    driveBackup.listBackups.mockRejectedValue(new DriveError('offline'));
     rows()[1].click();
     await settle();
     await settle();
-    expect(alert()).toBe('That backup is no longer in Drive.');
-    expect(driveBackup.listBackups).toHaveBeenCalledTimes(2);
-    expect(rows()).toHaveLength(1);
+    expect(alert()).toBe("Couldn't reach Google Drive. Check your connection and try again.");
+    expect(showButton()?.disabled).toBe(false);
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('keeps loaded rows and reports non-404 download failures (including oversized files)', async () => {
+    create();
+    await listed();
+    driveBackup.fetchBackup.mockRejectedValueOnce(new DriveError('too-large'));
+    rows()[0].click();
+    await settle();
+    expect(alert()).toBe('Choose a backup of 50 MiB or less.');
+    expect(rows()).toHaveLength(2);
     expect(picked).toEqual([]);
+
+    driveBackup.fetchBackup.mockRejectedValueOnce(new DriveError('cancelled'));
+    rows()[0].click();
+    await settle();
+    expect(alert()).toBeUndefined();
+    expect(rows()).toHaveLength(2);
+  });
+
+  it('reports busy while listing backups', async () => {
+    create();
+    const listing = deferred<DriveBackupEntry[]>();
+    driveBackup.listBackups.mockReturnValue(listing.promise);
+    showButton()?.click();
+    fixture.detectChanges();
+    expect(busy).toEqual([true]);
+    listing.resolve([newest]);
+    await settle();
+    expect(busy).toEqual([true, false]);
   });
 
   it('names a failed listing and offers to try again', async () => {

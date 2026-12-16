@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,6 +19,7 @@ const MESSAGES: Record<Exclude<DriveErrorKind, 'cancelled'>, string> = {
   access: 'Google needs you to confirm access again. Try again and allow access.',
   full: "Couldn't get your backups from Google Drive. Try again.",
   busy: 'Google Drive is busy. Try again in a minute.',
+  'too-large': 'Choose a backup of 50 MiB or less.',
   failed: "Couldn't get your backups from Google Drive. Try again.",
 };
 
@@ -46,7 +47,9 @@ export class DriveBackupList {
   readonly rowsLocked = computed(() => this.disabled() || this.working() || !this.online());
 
   constructor() {
-    if (this.connection()) void this.driveBackup.load().catch(() => undefined);
+    effect(() => {
+      if (this.connection() && this.online()) void this.driveBackup.load().catch(() => undefined);
+    });
   }
 
   show(): void {
@@ -62,33 +65,34 @@ export class DriveBackupList {
     this.fetchingId.set(entry.id);
     this.state.set('fetching');
     this.busy.emit(true);
-    let file: File;
     try {
-      file = await fetching;
-    } catch (error) {
+      const file = await fetching;
       if (this.destroyed()) return;
       this.fetchingId.set(undefined);
       this.state.set('loaded');
       this.busy.emit(false);
+      this.picked.emit(file);
+    } catch (error) {
+      if (this.destroyed()) return;
+      this.fetchingId.set(undefined);
       if (error instanceof DriveError && error.status === 404) {
+        this.entries.update((list) => list?.filter((candidate) => candidate.id !== entry.id));
         this.error.set('That backup is no longer in Drive.');
-        await this.list();
+        await this.list(false);
+        if (!this.destroyed()) this.busy.emit(false);
       } else {
+        this.state.set('loaded');
         this.report(error);
+        this.busy.emit(false);
       }
-      return;
     }
-    if (this.destroyed()) return;
-    this.fetchingId.set(undefined);
-    this.state.set('loaded');
-    this.busy.emit(false);
-    this.picked.emit(file);
   }
 
   // The service call comes first, so a Google window it needs opens inside the user's tap.
-  private async list(): Promise<void> {
+  private async list(emitBusy = true): Promise<void> {
     const listing = this.driveBackup.listBackups();
     this.state.set('loading');
+    if (emitBusy) this.busy.emit(true);
     try {
       const entries = await listing;
       if (this.destroyed()) return;
@@ -96,8 +100,14 @@ export class DriveBackupList {
       this.state.set('loaded');
     } catch (error) {
       if (this.destroyed()) return;
-      this.state.set(this.entries() === undefined ? 'idle' : 'loaded');
-      if (this.report(error)) this.state.set('error');
+      if (this.report(error)) {
+        this.entries.set(undefined);
+        this.state.set('error');
+      } else {
+        this.state.set(this.entries() === undefined ? 'idle' : 'loaded');
+      }
+    } finally {
+      if (emitBusy && !this.destroyed()) this.busy.emit(false);
     }
   }
 

@@ -27,8 +27,10 @@ export class BackupCard {
 
   readonly persistence = this.storagePersistence.state;
   readonly requesting = signal(false);
-  // Set by whichever of the export and Drive actions is working, so only one backup runs at a time (FR-010).
-  readonly busy = signal(false);
+  // Kept separate per action group so one child resetting cannot unlock the other mid-backup (FR-010).
+  readonly exportBusy = signal(false);
+  readonly driveBusy = signal(false);
+  readonly busy = computed(() => this.exportBusy() || this.driveBusy());
 
   private readonly user = toSignal(
     from(this.userService.user$).pipe(

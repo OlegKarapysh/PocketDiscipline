@@ -7,6 +7,7 @@ import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 import type { DriveConnection } from '../../models/drive-connection.model';
 import { DriveError } from '../../models/drive-error.model';
 import type { DriveErrorKind } from '../../models/drive-error-kind.type';
+import type { DriveOperation } from '../../models/drive-operation.type';
 import { DriveBackupService } from '../../services/drive-backup.service';
 import { OnlineStatusService } from '../../services/online-status.service';
 import { DriveBackupActions } from './drive-backup-actions';
@@ -15,9 +16,11 @@ describe('DriveBackupActions', () => {
   const account: DriveConnection = { email: 'ada@example.com', displayName: 'Ada', connectedAt: 1 };
   let fixture: ComponentFixture<DriveBackupActions>;
   let connection: ReturnType<typeof signal<DriveConnection | undefined>>;
+  let activeOperation: ReturnType<typeof signal<DriveOperation | undefined>>;
   let online: ReturnType<typeof signal<boolean>>;
   let driveBackup: {
     connection: typeof connection;
+    activeOperation: typeof activeOperation;
     load: ReturnType<typeof vi.fn<() => Promise<void>>>;
     connect: ReturnType<typeof vi.fn<() => Promise<void>>>;
     backUp: ReturnType<typeof vi.fn<() => Promise<void>>>;
@@ -55,9 +58,11 @@ describe('DriveBackupActions', () => {
 
   beforeEach(() => {
     connection = signal<DriveConnection | undefined>(undefined);
+    activeOperation = signal<DriveOperation | undefined>(undefined);
     online = signal(true);
     driveBackup = {
       connection,
+      activeOperation,
       load: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
       connect: vi.fn<() => Promise<void>>().mockImplementation(() => {
         connection.set(account);
@@ -249,10 +254,36 @@ describe('DriveBackupActions', () => {
       );
       expect(button('Back up to Drive')?.disabled).toBe(true);
       expect(restoreLink?.getAttribute('aria-disabled')).toBe('true');
+      expect(restoreLink?.getAttribute('href')).toBeNull();
+      expect(restoreLink?.getAttribute('role')).toBe('link');
       expect(button('Disconnect')?.disabled).toBe(true);
       expect(text()).toContain('Connect to the internet to use Google Drive.');
       button('Back up to Drive')?.click();
       expect(driveBackup.backUp).not.toHaveBeenCalled();
+    });
+
+    it('waits until the device is online before preloading Google’s script', () => {
+      fixture.destroy();
+      driveBackup.load.mockClear();
+      online.set(false);
+      create();
+      expect(driveBackup.load).not.toHaveBeenCalled();
+      online.set(true);
+      fixture.detectChanges();
+      expect(driveBackup.load).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows in-progress state and locks controls when mounted during an active backup', () => {
+      fixture.destroy();
+      activeOperation.set('backup');
+      create();
+      expect(element().querySelector('[role="status"]')?.textContent).toContain('Backing up to Google Drive…');
+      expect(button('Back up to Drive')?.disabled).toBe(true);
+      expect(busy).toEqual([true]);
+      activeOperation.set(undefined);
+      fixture.detectChanges();
+      expect(button('Back up to Drive')?.disabled).toBe(false);
+      expect(busy).toEqual([true, false]);
     });
 
     it('disables everything while the card is busy elsewhere', () => {

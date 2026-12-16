@@ -16,6 +16,7 @@ import { UserService } from '../../../../core/services/user.service';
 import type { User } from '../../../../core/models/user.model';
 import { toDateKey } from '../../../../core/dates/date-key';
 import type { DriveConnection } from '../../models/drive-connection.model';
+import type { DriveOperation } from '../../models/drive-operation.type';
 import { DriveBackupService } from '../../services/drive-backup.service';
 
 describe('BackupCard', () => {
@@ -29,8 +30,10 @@ describe('BackupCard', () => {
   let snackBar: { show: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let today: ReturnType<typeof signal<string>>;
   let driveConnection: ReturnType<typeof signal<DriveConnection | undefined>>;
+  let activeOperation: ReturnType<typeof signal<DriveOperation | undefined>>;
   let driveBackup: {
     connection: typeof driveConnection;
+    activeOperation: typeof activeOperation;
     load: ReturnType<typeof vi.fn>;
     connect: ReturnType<typeof vi.fn>;
     backUp: ReturnType<typeof vi.fn<() => Promise<void>>>;
@@ -59,8 +62,10 @@ describe('BackupCard', () => {
     snackBar = { show: vi.fn(), error: vi.fn() };
     today = signal('2026-01-04');
     driveConnection = signal<DriveConnection | undefined>(undefined);
+    activeOperation = signal<DriveOperation | undefined>(undefined);
     driveBackup = {
       connection: driveConnection,
+      activeOperation,
       load: vi.fn().mockResolvedValue(undefined),
       connect: vi.fn().mockResolvedValue(undefined),
       backUp: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
@@ -334,6 +339,48 @@ describe('BackupCard', () => {
         fixture.detectChanges();
         expect(text()).toContain('Last backup: today');
       });
+    });
+
+    it('keeps export disabled if a ready backup resets while a Drive backup is still running', async () => {
+      await reopen();
+      sharing.share.mockResolvedValueOnce('needs-tap');
+      primary().click();
+      await settle();
+      expect(primary().textContent).toContain('Share');
+
+      let finish!: () => void;
+      driveBackup.backUp.mockReturnValue(
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      driveButton('Back up to Drive')?.click();
+      fixture.detectChanges();
+      expect(buttons().every((button) => button.disabled)).toBe(true);
+
+      await db.users.update(1, { balance: 250 });
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(primary().textContent).toContain('Export data');
+      });
+      expect(buttons().every((button) => button.disabled)).toBe(true);
+
+      finish();
+      await settle();
+      expect(buttons().every((button) => button.disabled)).toBe(false);
+    });
+
+    it('keeps export disabled when reopening the card while a Drive backup is in flight', () => {
+      activeOperation.set('backup');
+      driveConnection.set({ email: 'ada@example.com', displayName: 'Ada', connectedAt: 1 });
+      fixture.destroy();
+      fixture = TestBed.createComponent(BackupCard);
+      fixture.detectChanges();
+      expect(buttons().every((button) => button.disabled)).toBe(true);
+
+      activeOperation.set(undefined);
+      fixture.detectChanges();
+      expect(buttons().every((button) => button.disabled)).toBe(false);
     });
   });
 

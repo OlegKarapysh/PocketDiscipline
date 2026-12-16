@@ -53,7 +53,7 @@
       <p>Export current data to undo a mistaken replacement later. Taking a safety backup is optional.</p>
       <app-backup-export-actions
         primaryLabel="Export current data"
-        [disabled]="state() !== 'review' || safetyBusy()"
+        [disabled]="state() !== 'review' || busy()"
         (busy)="exportBusy($event)"
       />
       <button mat-flat-button type="button" [disabled]="busy()" (click)="restore()">Replace data</button>

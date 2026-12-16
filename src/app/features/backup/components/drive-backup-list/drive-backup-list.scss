@@ -20,7 +20,7 @@ p {
 }
 
 button[matButton] {
-  justify-self: start;
+  align-self: flex-start;
   max-width: 100%;
   min-height: t.$touch-target;
 }
