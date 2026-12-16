@@ -16,6 +16,9 @@ import { openDialog } from './dialog';
 import { backupFixture } from '../../src/app/features/backup/testing/backup.fixture';
 import { importFile } from './backup-import.fixture';
 import { toDateKey } from '../../src/app/core/dates/date-key';
+import { DRIVE_CONNECTION_STORAGE_KEY } from '../../src/app/features/backup/constants/google-drive.const';
+import { installGoogleFake } from './google-drive.fake';
+import type { GoogleFake } from './google-drive.fake';
 
 // The layout audit: every screen, at every supported width, filled with the worst content the forms
 // allow, must keep all of its text inside its box and must not scroll sideways.
@@ -602,6 +605,29 @@ const SCREENS: Screen[] = [
       else await expect(status).toContainText(persisted ? 'keeps this data' : 'may clear this data');
     },
   })),
+  ...(
+    [
+      ['connected', undefined],
+      ['popup blocked', "Your browser blocked Google's window."],
+      ['error', 'Your Google Drive is full.'],
+      ['backing up', 'Backing up to Google Drive…'],
+    ] as const
+  ).map(([state, shown]): Screen => ({
+    name: `settings: google drive ${state}`,
+    path: 'settings',
+    ready: '.settings-link',
+    open: async (page) => {
+      await connectDrive(page, 'app-drive-backup-actions', (fake) => {
+        if (state === 'popup blocked') fake.nextTokens('popup_failed_to_open');
+        if (state === 'error') fake.failNext('start-upload', { status: 403, reason: 'storageQuotaExceeded' });
+        if (state === 'backing up') fake.hold('put');
+      });
+      if (state === 'connected') return;
+      await page.getByRole('button', { name: 'Back up to Drive' }).click();
+      await expect(page.locator('app-drive-backup-actions')).toContainText(shown);
+    },
+    close: disconnectDrive,
+  })),
   {
     name: 'settings: invalid pomodoro rewards',
     path: 'settings',
@@ -653,6 +679,26 @@ const SCREENS: Screen[] = [
       await expect(page.locator('app-confirm-dialog')).toBeVisible();
     },
   },
+  ...(['listed', 'downloading'] as const).map((state): Screen => ({
+    name: `data import: drive ${state === 'listed' ? 'backups listed' : 'backup downloading'}`,
+    path: 'settings/data-import',
+    ready: 'app-data-import-page .choose-button',
+    open: async (page) => {
+      await connectDrive(page, 'app-drive-backup-list', (fake) => {
+        for (let index = 0; index < DRIVE_BACKUPS; index++)
+          fake.seedBackup(`${word(116)}.txt`, '{}', {
+            exportedAt: new Date(NOW.getTime() - index * 86_400_000).toISOString(),
+          });
+        if (state === 'downloading') fake.hold('download');
+      });
+      await page.getByRole('button', { name: 'Show Drive backups' }).click();
+      await expect(page.locator('app-drive-backup-list button.row')).toHaveCount(DRIVE_BACKUPS);
+      if (state === 'listed') return;
+      await page.locator('app-drive-backup-list button.row').first().click();
+      await expect(page.locator('app-drive-backup-list')).toContainText('Downloading…');
+    },
+    close: disconnectDrive,
+  })),
   { name: 'jar import', path: 'settings/jar-import', ready: '.choose-button' },
   {
     name: 'jar import: rejected file',
@@ -710,6 +756,17 @@ const SCREENS: Screen[] = [
 // The lists again with nothing in them: an empty state is a layout of its own. Audited before the
 // worst case is seeded.
 const EMPTY_SCREENS: Screen[] = [
+  {
+    name: 'data import: no drive backups',
+    path: 'settings/data-import',
+    ready: 'app-data-import-page .choose-button',
+    open: async (page) => {
+      await connectDrive(page, 'app-drive-backup-list');
+      await page.getByRole('button', { name: 'Show Drive backups' }).click();
+      await expect(page.locator('app-drive-backup-list app-empty-state')).toBeVisible();
+    },
+    close: disconnectDrive,
+  },
   { name: 'dashboard: no earnings', path: 'dashboard', ready: '.empty-earnings-indicator' },
   { name: 'tasks: nothing yet', path: 'tasks', ready: 'app-empty-state' },
   {
@@ -988,6 +1045,35 @@ async function pickJarStatement(page: Page, name: string, text: string): Promise
   });
 }
 
+// The longest address Google allows in practice, as one unbroken word, and a month of daily backups
+// whose file names were renamed to one long word.
+const DRIVE_EMAIL = `${word(52)}@example.com`;
+const DRIVE_BACKUPS = 30;
+let driveFake: GoogleFake | undefined;
+
+// Connects the page to the fake Google Drive for one screen. The audit shares one page across screens,
+// so disconnectDrive() takes it all away again in the screen's close.
+async function connectDrive(page: Page, ready: string, prepare?: (fake: GoogleFake) => void): Promise<void> {
+  driveFake = await installGoogleFake(page, { email: DRIVE_EMAIL });
+  prepare?.(driveFake);
+  await page.evaluate(
+    ([key, value]) => {
+      localStorage.setItem(key, value);
+    },
+    [DRIVE_CONNECTION_STORAGE_KEY, JSON.stringify({ email: DRIVE_EMAIL, displayName: 'Synthetic', connectedAt: 1 })],
+  );
+  await page.reload();
+  await expect(page.locator(ready)).toContainText(DRIVE_EMAIL);
+}
+
+async function disconnectDrive(page: Page): Promise<void> {
+  await page.evaluate((key) => {
+    localStorage.removeItem(key);
+  }, DRIVE_CONNECTION_STORAGE_KEY);
+  await driveFake?.uninstall(page);
+  driveFake = undefined;
+}
+
 async function pickTelegramExport(page: Page, name: string, text: string): Promise<void> {
   await page.locator('app-telegram-import-page input[type="file"]').setInputFiles({
     name,
@@ -1133,7 +1219,10 @@ async function audit(page: Page, screen: Screen, width: number, testInfo: TestIn
   if (process.env['LAYOUT_AUDIT_SCREENSHOTS']) {
     const file = `${screen.name.replace(/[^a-z0-9]+/gi, '-')}.png`;
     await page.screenshot({ path: join(SCREENSHOT_DIR, String(width), file), fullPage: true });
-    if (screen.path === 'settings/data-import' && [360, 1280].includes(width)) {
+    if (
+      (screen.path === 'settings/data-import' || screen.name.includes('google drive')) &&
+      [360, 1280].includes(width)
+    ) {
       for (const theme of ['light', 'dark'] as const) {
         await page.evaluate((value) => {
           document.documentElement.dataset['theme'] = value;
