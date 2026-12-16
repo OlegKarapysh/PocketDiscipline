@@ -30,5 +30,7 @@
       {{ age.label }}
     </p>
   }
-  <app-backup-export-actions />
+  <app-backup-export-actions [disabled]="busy()" (busy)="busy.set($event)" />
+  <h3 class="subheading">Google Drive</h3>
+  <app-drive-backup-actions [disabled]="busy()" (busy)="busy.set($event)" />
 </app-section-card>

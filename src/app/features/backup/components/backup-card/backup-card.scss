@@ -17,6 +17,12 @@
   margin: 0;
 }
 
+.subheading {
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface);
+  margin: t.space(2) 0 0;
+}
+
 .storage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -1,4 +1,5 @@
 import { BackupExportActions } from '../backup-export-actions/backup-export-actions';
+import { DriveBackupActions } from '../drive-backup-actions/drive-backup-actions';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,7 +14,7 @@ import { SectionCard } from '../../../../shared/components/section-card/section-
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 
 @Component({
-  imports: [SectionCard, BackupExportActions, MatButtonModule, MatIconModule],
+  imports: [SectionCard, BackupExportActions, DriveBackupActions, MatButtonModule, MatIconModule],
   selector: 'app-backup-card',
   styleUrl: './backup-card.scss',
   templateUrl: './backup-card.html',
@@ -26,6 +27,8 @@ export class BackupCard {
 
   readonly persistence = this.storagePersistence.state;
   readonly requesting = signal(false);
+  // Set by whichever of the export and Drive actions is working, so only one backup runs at a time (FR-010).
+  readonly busy = signal(false);
 
   private readonly user = toSignal(
     from(this.userService.user$).pipe(

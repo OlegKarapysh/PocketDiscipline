@@ -1,0 +1,49 @@
+@if (connection(); as account) {
+  <p class="account">
+    Connected as <span class="email">{{ account.email }}</span>
+  </p>
+} @else {
+  <p class="note">
+    Back up to a “PocketDiscipline Backups” folder in your Google Drive. The files there are not encrypted.
+  </p>
+}
+@if (status(); as text) {
+  <div class="progress" role="status">
+    <mat-progress-spinner mode="indeterminate" [diameter]="24" [attr.aria-label]="text" />
+    {{ text }}
+  </div>
+}
+@if (state() === 'needs-tap') {
+  <p class="note">Your browser blocked Google's window.</p>
+  <div class="actions">
+    <button matButton="tonal" type="button" [disabled]="disabled() || !online()" (click)="continueWithGoogle()">
+      <mat-icon>open_in_new</mat-icon>
+      Continue with Google
+    </button>
+  </div>
+} @else {
+  <div class="actions" [attr.aria-busy]="inProgress()">
+    @if (connection()) {
+      <button matButton="tonal" type="button" [disabled]="locked()" (click)="backUp()">
+        <mat-icon>cloud_upload</mat-icon>
+        Back up to Drive
+      </button>
+      <a matButton routerLink="/settings/data-import" [disabled]="inProgress() || disabled()">
+        <mat-icon>cloud_download</mat-icon>
+        Restore from Drive
+      </a>
+      <button matButton type="button" [disabled]="locked()" (click)="disconnect()">Disconnect</button>
+    } @else {
+      <button matButton="tonal" type="button" [disabled]="locked()" (click)="connect()">
+        <mat-icon>add_to_drive</mat-icon>
+        Connect Google Drive
+      </button>
+    }
+  </div>
+}
+@if (!online() && !inProgress()) {
+  <p class="note">Connect to the internet to use Google Drive.</p>
+}
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
