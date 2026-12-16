@@ -91,10 +91,12 @@ An `Error` subclass with a `kind`, mapped from GIS and HTTP outcomes in
 | `access`    | HTTP 401: token expired or access removed on Google's side  | no              |
 | `full`      | Drive storage quota exceeded                                | yes             |
 | `busy`      | Rate limit, 429 or 5xx                                      | yes             |
+| `too-large` | Backup exceeds spec 015's 50 MiB limit                      | yes             |
 | `failed`    | Anything else                                               | yes             |
 
-`message` is the user-facing text from [contracts/drive-ui.md](./contracts/drive-ui.md). It never contains a
-token, a response body or backup content.
+`DriveError` carries `kind` and an optional HTTP `status`; each UI component maps `kind` to context-appropriate
+user-facing copy from [contracts/drive-ui.md](./contracts/drive-ui.md). `DriveError` never contains a token, a
+response body or backup content.
 
 ## Action state (`DriveActionState`)
 

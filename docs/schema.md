@@ -85,8 +85,9 @@ Daily tasks the import creates keep UUIDs. The import never changes `users.balan
 The balance can be set up once in Settings (`UserService.setUpBalance`): it replaces the balance and
 records `balanceSetUpAt`, and a second setup is refused. A purge reseeds the row without that field,
 so the setup is available again. The field has no index, so it needed no schema version.
-The backup slice (`features/backup/`, spec 014) writes `lastExportedAt` only after a successful share
-or download; a purge clears it. This optional field has no index and needs no schema version.
+The backup slice (`features/backup/`, specs 014 and 017) writes `lastExportedAt` only after a successful
+share, download, or confirmed Google Drive upload; a purge clears it. This optional field has no index and
+needs no schema version.
 
 ```typescript
 export interface User {

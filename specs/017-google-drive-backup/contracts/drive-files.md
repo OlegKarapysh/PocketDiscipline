@@ -37,6 +37,7 @@ Returns `{ email: user.emailAddress, displayName: user.displayName ?? '' }`. A m
 GET /drive/v3/files?q=<Q>&fields=files(id,createdTime)&orderBy=createdTime&pageSize=10&spaces=drive
 Q = mimeType = 'application/vnd.google-apps.folder'
     and appProperties has { key='pdBackupFolder' and value='1' }
+    and 'me' in owners
     and trashed = false
 ```
 
@@ -67,7 +68,7 @@ X-Upload-Content-Length: <file.size>
   "appProperties": { "pdBackup": "1", "exportedAt": "<exportedAt>" } }
 ```
 
-`200` with a `Location` header holding the session URI.
+`200` with a `Location` header holding the session URI (validated to stay on `https://www.googleapis.com/upload/...` before sending the Bearer token and file bytes).
 
 Step 2, send the whole file:
 
@@ -105,9 +106,7 @@ Follow `nextPageToken` until it is absent. Map each file to a `DriveBackupEntry`
 GET /drive/v3/files/<id>?alt=media
 ```
 
-Response body → `Blob` → `new File([blob], entry.name, { type: 'text/plain' })`. Spec 015's size bound and
-validation apply to it unchanged. A `404` (deleted since listing) is a `failed` error with the "no longer in
-Drive" message, and the list reloads.
+Response body is bounded to spec 015's 50 MiB limit (checking `entry.size`, `Content-Length`, and streamed bytes before building `new File(..., entry.name, { type: 'text/plain' })`, throwing `DriveError('too-large')` if exceeded). Spec 015's validation applies to the file unchanged. A `404` (deleted since listing) is a `failed` error with the "no longer in Drive" message, and the list reloads.
 
 ## Error mapping
 

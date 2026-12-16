@@ -7,8 +7,8 @@ come from [data-model.md](../data-model.md).
 ## Settings: `DriveBackupActions` inside the Backup card
 
 Placed in `BackupCard` below `app-backup-export-actions`, under a `title-small` subheading "Google Drive". The
-card owns one `busy` signal fed by both the export actions' `busy` output and the Drive actions' `busy` output;
-each gets `[disabled]="busy()"` from it (FR-010).
+card tracks each child's `busy` output separately and derives one `computed()` `busy` signal; each child gets
+`[disabled]="busy()"` from it (FR-010).
 
 ### Not connected
 
@@ -77,7 +77,7 @@ that reads `input.files[0]`.
 | `loaded`, non-empty  | One full-width row button per entry: export date and time (`DatePipe` `'medium'`) as the label, file name below in `body-small` / `on-surface-variant`, wrapping. Newest first. |
 | `loaded`, empty      | `app-empty-state` heading "No backups in Google Drive", text "Back up to Drive in Settings. A backup file you put in Drive yourself can be opened with Choose backup." |
 | `fetching`           | the picked row shows a spinner + "Downloading…"; all rows disabled                                      |
-| `error`              | `role="alert"` text from the Settings outcome table (with "Show Drive backups" as the retry), or "That backup is no longer in Drive." after a 404, followed by a reload of the list |
+| `error`              | `role="alert"` restore-specific text (without Settings' "use Download instead" suffix, plus `blocked` and `too-large` messages, with "Show Drive backups" as the retry), or "That backup is no longer in Drive." after a 404, followed by a reload of the list |
 | Offline              | button disabled; "Connect to the internet to use Google Drive."                                        |
 
 - Rows are disabled while the page is `busy()` (checking, confirming, replacing or safety-exporting), and the page
