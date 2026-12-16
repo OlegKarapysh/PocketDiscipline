@@ -1,7 +1,10 @@
-// The OAuth Web client ID from Google Cloud (specs/017-google-drive-backup/quickstart.md §2). It is a
-// public identifier, not a secret. The placeholder works only against the e2e fake: the feature is not
-// merged or deployed until the real ID replaces it.
-export const GOOGLE_CLIENT_ID = 'PLACEHOLDER-replace-with-the-oauth-web-client-id.apps.googleusercontent.com';
+// Injected at build/serve time via Angular CLI `--define=__GOOGLE_CLIENT_ID__=...` (loaded from
+// `process.env.GOOGLE_CLIENT_ID` or `.env.local` by `scripts/ng-with-env.mjs`). Falls back to ''
+// when undefined so `tsc`, Vitest (`@angular/build:unit-test` has no `define`), and Playwright fakes
+// work with zero local config.
+declare const __GOOGLE_CLIENT_ID__: string | undefined;
+
+export const GOOGLE_CLIENT_ID = typeof __GOOGLE_CLIENT_ID__ === 'string' ? __GOOGLE_CLIENT_ID__ : '';
 
 export const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 

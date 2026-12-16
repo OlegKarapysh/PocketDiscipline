@@ -66,8 +66,22 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Deploy gate (spec 017): refuse to build a GitHub Pages artifact without the OAuth client ID.
+      # PR runs leave upload-pages-artifact false and build with an empty fallback for the e2e fake.
+      - name: Require Google OAuth client ID for Pages deploy
+        if: inputs.upload-pages-artifact
+        env:
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: |
+          if [ -z "${GOOGLE_CLIENT_ID//[[:space:]]/}" ]; then
+            echo "::error::Repository variable GOOGLE_CLIENT_ID must be set before deploying to GitHub Pages."
+            exit 1
+          fi
+
       # Production build: fails on the bundle budgets in angular.json.
       - name: Build for GitHub Pages
+        env:
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
         run: npm run build:pages
 
       - name: Upload build
