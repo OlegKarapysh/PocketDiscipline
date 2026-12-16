@@ -66,6 +66,7 @@ test('restores on an isolated device while offline and preserves matching import
     input.data['pomodoroSessions'] = [{ ...session }];
     await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
     await page.getByRole('link', { name: 'Import data', exact: true }).click();
+    await expect(page.locator('app-data-import-page .choose-button')).toBeVisible();
     await context.setOffline(true);
     await page.locator('app-data-import-page input[type="file"]').setInputFiles(importFile(input));
     await page.getByRole('button', { name: 'Replace data', exact: true }).click();

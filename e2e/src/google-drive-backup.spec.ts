@@ -26,6 +26,10 @@ const ROUTES = [
 ];
 
 const toast = (page: Page) => page.locator('simple-snack-bar');
+const closeToast = async (page: Page) => {
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(toast(page)).toHaveCount(0);
+};
 const driveActions = (page: Page) => page.locator('app-drive-backup-actions');
 const storedConnection = (page: Page) =>
   page.evaluate((key) => localStorage.getItem(key), DRIVE_CONNECTION_STORAGE_KEY);
@@ -156,7 +160,7 @@ test.describe('Google Drive backup', () => {
       await expect(toast(page)).toContainText('Backed up to Google Drive.');
       const [first] = fake.backups();
       const firstContent = first.content;
-      await page.getByRole('button', { name: 'Close' }).click();
+      await closeToast(page);
       await backUp(page);
       await expect.poll(() => fake.backups().length).toBe(2);
       expect(fake.backups()[0]).toMatchObject({ id: first.id, content: firstContent });
@@ -169,7 +173,7 @@ test.describe('Google Drive backup', () => {
       await expect.poll(() => fake.backups().length).toBe(1);
       const trashed = fake.folders()[0].id;
       fake.trashFolder();
-      await page.getByRole('button', { name: 'Close' }).click();
+      await closeToast(page);
       await backUp(page);
       await expect.poll(() => fake.backups().length).toBe(1);
       expect(fake.folders()).toHaveLength(1);
@@ -213,11 +217,13 @@ test.describe('Google Drive backup', () => {
       await context.setOffline(true);
       await expect(driveActions(page)).toContainText('Connect to the internet to use Google Drive.');
       await expect(page.getByRole('button', { name: 'Back up to Drive' })).toBeDisabled();
+      await expect(page.getByRole('link', { name: 'Restore from Drive' })).toBeDisabled();
       await expect(page.getByRole('button', { name: 'Disconnect' })).toBeDisabled();
       await localDownload(page);
       await expect(page.getByText('Last backup: today')).toBeVisible();
       await context.setOffline(false);
       await expect(page.getByRole('button', { name: 'Back up to Drive' })).toBeEnabled();
+      await expect(page.getByRole('link', { name: 'Restore from Drive' })).toBeEnabled();
     });
   });
 
@@ -323,7 +329,7 @@ test.describe('Google Drive backup', () => {
       await openSettings(page);
       await backUp(page);
       await expect(toast(page)).toContainText('Backed up to Google Drive.');
-      await page.getByRole('button', { name: 'Close' }).click();
+      await closeToast(page);
     });
 
     test('withdraws access, forgets the account and leaves the backups in Drive', async ({ page }) => {
