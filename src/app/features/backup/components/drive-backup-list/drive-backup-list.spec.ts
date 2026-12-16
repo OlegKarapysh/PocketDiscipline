@@ -168,6 +168,17 @@ describe('DriveBackupList', () => {
     expect(text()).toContain('Connect to the internet to use Google Drive.');
   });
 
+  it('disables loaded backup rows when the device goes offline', async () => {
+    create();
+    await listed();
+    online.set(false);
+    fixture.detectChanges();
+    expect(rows().every((row) => row.disabled)).toBe(true);
+    expect(text()).toContain('Connect to the internet to use Google Drive.');
+    await fixture.componentInstance.pick(newest);
+    expect(driveBackup.fetchBackup).not.toHaveBeenCalled();
+  });
+
   it('says a backup deleted since the list loaded is gone, and lists again', async () => {
     create();
     await listed();

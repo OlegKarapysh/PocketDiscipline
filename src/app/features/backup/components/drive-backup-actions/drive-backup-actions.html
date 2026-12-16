@@ -28,7 +28,7 @@
         <mat-icon>cloud_upload</mat-icon>
         Back up to Drive
       </button>
-      <a matButton routerLink="/settings/data-import" [disabled]="inProgress() || disabled()">
+      <a matButton routerLink="/settings/data-import" [disabled]="locked()">
         <mat-icon>cloud_download</mat-icon>
         Restore from Drive
       </a>

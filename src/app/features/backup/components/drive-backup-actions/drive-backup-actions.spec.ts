@@ -244,7 +244,11 @@ describe('DriveBackupActions', () => {
     it('disables the Drive actions offline and says why', () => {
       online.set(false);
       fixture.detectChanges();
+      const restoreLink = Array.from(element().querySelectorAll('a')).find((anchor) =>
+        anchor.textContent.includes('Restore from Drive'),
+      );
       expect(button('Back up to Drive')?.disabled).toBe(true);
+      expect(restoreLink?.getAttribute('aria-disabled')).toBe('true');
       expect(button('Disconnect')?.disabled).toBe(true);
       expect(text()).toContain('Connect to the internet to use Google Drive.');
       button('Back up to Drive')?.click();

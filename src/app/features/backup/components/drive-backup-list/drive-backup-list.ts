@@ -43,7 +43,7 @@ export class DriveBackupList {
   readonly error = signal<string | undefined>(undefined);
   readonly working = computed(() => this.state() === 'loading' || this.state() === 'fetching');
   readonly canShow = computed(() => this.state() === 'idle' || this.state() === 'error');
-  readonly rowsLocked = computed(() => this.disabled() || this.working());
+  readonly rowsLocked = computed(() => this.disabled() || this.working() || !this.online());
 
   constructor() {
     if (this.connection()) void this.driveBackup.load().catch(() => undefined);
