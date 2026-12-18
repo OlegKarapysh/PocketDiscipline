@@ -134,6 +134,22 @@ describe('BackupExportService', () => {
     expect(file.type).toBe('text/plain');
   });
 
+  it('stamps the file with the export time written into its envelope', async () => {
+    vi.setSystemTime(new Date(2026, 0, 2, 9, 5, 7, 123));
+    // The clock moves on while the tables are read, so the file is built after the envelope's instant.
+    const users = db.tables.find((table) => table.name === 'users')!;
+    const readUsers = users.toArray.bind(users);
+    const read = vi.spyOn(users, 'toArray').mockImplementation(() => {
+      vi.setSystemTime(new Date(2026, 0, 2, 9, 6));
+      return readUsers();
+    });
+    const { file, envelope } = await contents();
+    expect(read).toHaveBeenCalled();
+    expect(Date.now()).toBe(new Date(2026, 0, 2, 9, 6).getTime());
+    expect(envelope.exportedAt).toBe(new Date(2026, 0, 2, 9, 5, 7, 123).toISOString());
+    expect(file.lastModified).toBe(Date.parse(envelope.exportedAt));
+  });
+
   it('never exports half of a concurrent transaction', async () => {
     const readUsers = db.users.toArray.bind(db.users);
     let writing!: Promise<unknown>;

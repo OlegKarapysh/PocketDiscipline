@@ -1,0 +1,87 @@
+@use '../../../../../styles/tokens' as t;
+
+// The card is the page grid's item; with no connection nothing takes a grid cell.
+:host {
+  display: contents;
+}
+
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.email {
+  color: var(--mat-sys-on-surface);
+}
+
+button[matButton] {
+  align-self: flex-start;
+  max-width: 100%;
+  min-height: t.$touch-target;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: t.space(3);
+  font: var(--mat-sys-body-medium);
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: t.space(2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: t.space(1);
+  width: 100%;
+  min-height: t.$touch-target;
+  padding: t.space(3) t.space(4);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: t.radius(md);
+  background: var(--mat-sys-surface-container-lowest);
+  color: var(--mat-sys-on-surface);
+  text-align: start;
+  cursor: pointer;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: var(--mat-sys-surface-container);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.when {
+  font: var(--mat-sys-title-small);
+}
+
+.name {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-error);
+}

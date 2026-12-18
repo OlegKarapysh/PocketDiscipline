@@ -6,6 +6,16 @@ All application data is consolidated in a single database:
 
 - **`pocket-discipline-db`** (`DbService`) - Main application database
 
+### Browser storage outside the database
+
+App data lives only in the database. One device setting lives beside it in `localStorage`:
+
+- **`pocket-discipline.drive-connection`** (`DriveConnectionService`): the Google account this device backs
+  up to (`{ email, displayName, connectedAt }`), absent when Google Drive is not connected. It belongs to
+  the device, not to the data: backups do not carry it, restoring a backup does not change it, and a purge
+  does not clear it. The user ends it with "Disconnect". Google's access token is never stored anywhere;
+  it is held in memory only (spec 017).
+
 ---
 
 ## Database (`pocket-discipline-db`)
@@ -75,8 +85,9 @@ Daily tasks the import creates keep UUIDs. The import never changes `users.balan
 The balance can be set up once in Settings (`UserService.setUpBalance`): it replaces the balance and
 records `balanceSetUpAt`, and a second setup is refused. A purge reseeds the row without that field,
 so the setup is available again. The field has no index, so it needed no schema version.
-The backup slice (`features/backup/`, spec 014) writes `lastExportedAt` only after a successful share
-or download; a purge clears it. This optional field has no index and needs no schema version.
+The backup slice (`features/backup/`, specs 014 and 017) writes `lastExportedAt` only after a successful
+share, download, or confirmed Google Drive upload; a purge clears it. This optional field has no index and
+needs no schema version.
 
 ```typescript
 export interface User {

@@ -3,7 +3,7 @@ import { Service } from '@angular/core';
 @Service()
 export class BrowserNotificationService {
   get isSupported(): boolean {
-    return 'Notification' in window;
+    return typeof Notification !== 'undefined';
   }
 
   async requestPermission(): Promise<boolean> {

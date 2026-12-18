@@ -4,7 +4,7 @@ import { BrowserNotificationService } from './browser-notification.service';
 
 describe('BrowserNotificationService', () => {
   let service: BrowserNotificationService;
-  const originalNotification = window.Notification;
+  const originalNotificationDescriptor = Object.getOwnPropertyDescriptor(window, 'Notification');
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [BrowserNotificationService] });
@@ -14,7 +14,11 @@ describe('BrowserNotificationService', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    window.Notification = originalNotification;
+    if (originalNotificationDescriptor) {
+      Object.defineProperty(window, 'Notification', originalNotificationDescriptor);
+    } else {
+      Reflect.deleteProperty(window, 'Notification');
+    }
   });
 
   describe('requestPermission', () => {
@@ -213,6 +217,11 @@ describe('BrowserNotificationService', () => {
   describe('isSupported', () => {
     it('should be false when the Notification API is missing', () => {
       Reflect.deleteProperty(window, 'Notification');
+      expect(service.isSupported).toBe(false);
+    });
+
+    it('should be false when window.Notification is undefined', () => {
+      vi.stubGlobal('Notification', undefined);
       expect(service.isSupported).toBe(false);
     });
 

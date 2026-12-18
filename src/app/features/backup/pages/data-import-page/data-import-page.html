@@ -8,7 +8,7 @@
       accept=".txt,.json,text/plain,application/json"
       class="picker"
       [disabled]="busy()"
-      (change)="selectFile(picker)"
+      (change)="pickFile(picker)"
     />
     <div class="file-row">
       <button mat-flat-button type="button" class="choose-button" [disabled]="busy()" (click)="picker.click()">
@@ -29,6 +29,7 @@
       <p class="error" role="alert">{{ message }}</p>
     }
   </app-section-card>
+  <app-drive-backup-list [disabled]="busy()" (picked)="selectFile($event)" (busy)="driveBusy.set($event)" />
   @if (comparison(); as review) {
     <app-section-card heading="Review backup">
       <p>Exported {{ review.exportedAt | date: 'medium' }} · App {{ review.appVersion }}</p>
@@ -52,7 +53,7 @@
       <p>Export current data to undo a mistaken replacement later. Taking a safety backup is optional.</p>
       <app-backup-export-actions
         primaryLabel="Export current data"
-        [disabled]="state() !== 'review' || safetyBusy()"
+        [disabled]="state() !== 'review' || busy()"
         (busy)="exportBusy($event)"
       />
       <button mat-flat-button type="button" [disabled]="busy()" (click)="restore()">Replace data</button>

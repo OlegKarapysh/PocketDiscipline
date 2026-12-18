@@ -1,0 +1,47 @@
+@use '../../../../../styles/tokens' as t;
+
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: t.space(3);
+  min-width: 0;
+}
+
+p {
+  margin: 0;
+}
+
+.note,
+.account {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.email {
+  color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: t.space(3);
+  font: var(--mat-sys-body-medium);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: t.space(3);
+
+  button,
+  a {
+    flex: 1 1 auto;
+    min-height: t.$touch-target;
+  }
+}
+
+.error {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-error);
+}

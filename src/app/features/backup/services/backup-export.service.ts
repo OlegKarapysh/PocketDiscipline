@@ -33,6 +33,8 @@ export class BackupExportService {
     const time = `${pad(now.getHours())}${pad(now.getMinutes())}`;
     return new File([JSON.stringify(envelope, null, 2)], `pocket-discipline-${date}-${time}.txt`, {
       type: 'text/plain',
+      // Carries the envelope's exportedAt, so a Drive upload can tag the file without parsing it again.
+      lastModified: now.getTime(),
     });
   }
 }

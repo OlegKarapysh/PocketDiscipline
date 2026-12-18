@@ -30,6 +30,28 @@ the only copy off the device.
 - Do not transmit personal data or add telemetry without an explicit product requirement and clear
   user consent.
 
+## Google Drive
+
+Google Drive backup (spec 017) is the app's first feature that sends personal data off the device.
+
+- Nothing reaches Google until the user chooses "Connect Google Drive": the app loads Google's sign-in
+  script only after that tap, or on a later visit by a device that is already connected, and uploads
+  only from a "Back up to Drive" tap. A user who never connects makes no request to Google.
+- The app asks only for the `drive.file` scope: the files and the folder it created, nothing else in the
+  user's Drive, and no identity scopes.
+- The access token is held in memory only, never in the database, browser storage, a backup, a log or an
+  error message. A reload loses it. The connected account (`pocket-discipline.drive-connection`, see
+  [schema.md](schema.md)) is the only thing kept on the device, and it holds no secret.
+- The OAuth client ID is injected at build time via `--define` (from `.env.local` locally, or the
+  `GOOGLE_CLIENT_ID` GitHub Actions repository variable in `validate.yml`, which fails a Pages deploy
+  build if it is unset) rather than committed to source control. It still ships in the compiled browser
+  bundle as a public identifier, not a secret: there is no client secret, because the app uses Google
+  Identity Services' browser token model and has no backend.
+- Uploads are the plain backup file, readable by anyone the user shares the Drive folder with, until
+  passphrase encryption (spec 016) ships.
+- If a Content Security Policy is added, it must allow `script-src https://accounts.google.com/gsi/client`,
+  `frame-src https://accounts.google.com/` and `connect-src https://www.googleapis.com https://accounts.google.com`.
+
 ## Browser rendering and secrets
 
 - Render user and imported text through Angular's safe bindings. Never bypass sanitization for

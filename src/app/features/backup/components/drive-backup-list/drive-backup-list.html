@@ -1,0 +1,58 @@
+@if (connection(); as account) {
+  <app-section-card heading="From Google Drive">
+    <p class="note">
+      Backups saved by this app in <span class="email">{{ account.email }}</span
+      >'s Drive.
+    </p>
+    @if (canShow()) {
+      <button matButton="tonal" type="button" [disabled]="disabled() || !online()" (click)="show()">
+        <mat-icon>cloud</mat-icon>
+        Show Drive backups
+      </button>
+    }
+    @if (state() === 'loading') {
+      <div class="progress" role="status">
+        <mat-progress-spinner mode="indeterminate" [diameter]="24" aria-label="Loading backups from Drive" />
+        Loading backups from Drive…
+      </div>
+    }
+    @if (entries(); as list) {
+      @if (list.length === 0) {
+        <app-empty-state
+          heading="No backups in Google Drive"
+          message="Back up to Drive in Settings. A backup file you put in Drive yourself can be opened with Choose backup."
+        />
+      } @else {
+        <ul class="rows">
+          @for (entry of list; track entry.id) {
+            <li>
+              <button
+                type="button"
+                class="row"
+                [disabled]="rowsLocked()"
+                [attr.aria-label]="entry.exportedAt | date: 'medium'"
+                [attr.aria-describedby]="'drive-backup-' + entry.id"
+                (click)="pick(entry)"
+              >
+                <span class="when">{{ entry.exportedAt | date: 'medium' }}</span>
+                <span class="name" [id]="'drive-backup-' + entry.id">{{ entry.name }}</span>
+                @if (fetchingId() === entry.id) {
+                  <span class="progress" role="status">
+                    <mat-progress-spinner mode="indeterminate" [diameter]="20" aria-label="Downloading backup" />
+                    Downloading…
+                  </span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    }
+    @if (!online() && !working()) {
+      <p class="note">Connect to the internet to use Google Drive.</p>
+    }
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  </app-section-card>
+}
