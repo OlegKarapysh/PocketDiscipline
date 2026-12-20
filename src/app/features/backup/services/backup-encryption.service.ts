@@ -22,7 +22,8 @@ export class BackupEncryptionService {
   /**
    * Encrypts `JSON.stringify(data)` under a key derived from the passphrase, bound to the header.
    * Draws a fresh salt and IV every call. Rejects with BackupExportError `too-large`, before deriving a key,
-   * when the finished file would exceed the import limit. Keeps nothing after it resolves.
+   * when the finished file would exceed the import limit, and with `lock-failed` when Web Crypto refuses to
+   * derive the key or encrypt. Keeps nothing after it resolves.
    */
   async encrypt(header: BackupHeader, data: unknown, passphrase: string): Promise<BackupEncryption> {
     const plaintext = this.encoder.encode(JSON.stringify(data));
@@ -40,12 +41,22 @@ export class BackupEncryptionService {
         'too-large',
         'This backup is too large to lock with a passphrase. Turn off Encrypt backups to make a plain one.',
       );
-    const key = await this.deriveKey(passphrase, salt, block.iterations, 'encrypt');
-    const ciphertext = await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv, additionalData: this.additionalData(header, block), tagLength: ENCRYPTION_TAG_BYTES * 8 },
-      key,
-      plaintext,
-    );
+    let ciphertext: ArrayBuffer;
+    try {
+      const key = await this.deriveKey(passphrase, salt, block.iterations, 'encrypt');
+      ciphertext = await crypto.subtle.encrypt(
+        {
+          name: 'AES-GCM',
+          iv,
+          additionalData: this.additionalData(header, block),
+          tagLength: ENCRYPTION_TAG_BYTES * 8,
+        },
+        key,
+        plaintext,
+      );
+    } catch {
+      throw new BackupExportError('lock-failed', "Couldn't lock the backup. Try again, or turn off Encrypt backups.");
+    }
     return { ...block, ciphertext: encodeBase64(new Uint8Array(ciphertext)) };
   }
 

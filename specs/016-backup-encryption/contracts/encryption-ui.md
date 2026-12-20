@@ -106,7 +106,7 @@ The review exactly as spec 015 shows it. The unlock card disappears.
 | Block missing or malformed               | import page error      | "This encrypted backup is incomplete or damaged."                               |
 | Unknown method, or cost above the bound  | import page error      | "Update the app first to import this backup." (existing)                        |
 | Wrong passphrase / altered file          | unlock form            | as above                                                                        |
-| Encryption failed (Web Crypto rejected)  | snackbar               | "Couldn't lock the backup. Try again, or turn off Encrypt backups."             |
+| Encryption failed (Web Crypto rejected)  | snackbar for Export, Download and the safety export; the Drive actions' error line for Back up to Drive | "Couldn't lock the backup. Try again, or turn off Encrypt backups."             |
 | Encrypted file would be over 50 MiB (FR-022) | snackbar for Export, Download and the safety export; the Drive actions' error line for Back up to Drive | "This backup is too large to lock with a passphrase. Turn off Encrypt backups to make a plain one." |
 | Spec 015's "not supported yet" message   | removed                |                                                                                 |
 

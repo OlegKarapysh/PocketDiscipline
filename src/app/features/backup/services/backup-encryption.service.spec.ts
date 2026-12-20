@@ -170,6 +170,16 @@ describe('BackupEncryptionService', () => {
     });
   });
 
+  it('says the backup could not be locked when Web Crypto refuses', async () => {
+    vi.spyOn(globalThis.crypto.subtle, 'deriveKey').mockRejectedValue(new DOMException('Refused', 'OperationError'));
+    const result = service.encrypt(VECTOR.header, { users: [] }, VECTOR.passphrase);
+    await expect(result).rejects.toBeInstanceOf(BackupExportError);
+    await expect(result).rejects.toMatchObject({
+      code: 'lock-failed',
+      message: "Couldn't lock the backup. Try again, or turn off Encrypt backups.",
+    });
+  });
+
   it('never puts the passphrase or the plaintext in an error message', async () => {
     const secret = 'Secret plaintext title';
     const messages: string[] = [];

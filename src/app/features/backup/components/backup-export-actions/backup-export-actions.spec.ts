@@ -163,15 +163,24 @@ describe('BackupExportActions', () => {
       expect(await lastExportedAt()).toEqual(expect.any(Number));
     });
 
-    it('says the backup could not be locked when encryption fails', async () => {
-      vi.spyOn(TestBed.inject(BackupExportService), 'createBackup').mockRejectedValue(
-        new DOMException('Operation failed', 'OperationError'),
-      );
+    it('says the backup could not be locked when Web Crypto refuses', async () => {
+      vi.spyOn(globalThis.crypto.subtle, 'deriveKey').mockRejectedValue(new DOMException('Refused', 'OperationError'));
       download().click();
       await exportFinished();
       expect(snackBar.show).toHaveBeenCalledWith("Couldn't lock the backup. Try again, or turn off Encrypt backups.");
+      expect(snackBar.error).not.toHaveBeenCalled();
       expect(sharing.download).not.toHaveBeenCalled();
       expect(await lastExportedAt()).toBeUndefined();
+    });
+
+    it('does not blame encryption when reading the data fails', async () => {
+      const failure = new Error('Transaction aborted');
+      vi.spyOn(db, 'transaction').mockRejectedValue(failure);
+      download().click();
+      await exportFinished();
+      expect(snackBar.error).toHaveBeenCalledWith(failure, "Couldn't prepare the backup.");
+      expect(snackBar.show).not.toHaveBeenCalled();
+      expect(sharing.download).not.toHaveBeenCalled();
     });
 
     it('says the backup is too large to lock and makes no file', async () => {

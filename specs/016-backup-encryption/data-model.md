@@ -106,9 +106,11 @@ idle ─select─▶ checking ─plain ok─▶ review ─▶ confirming ─▶ 
 The messages are in [research §10](./research.md#10-errors) and
 [contracts/encryption-ui.md](./contracts/encryption-ui.md#messages).
 
-New on the export side: `BackupExportError` with code `'too-large'`. `BackupEncryptionService.encrypt()`
-rejects with it when the encrypted file would be over `MAX_BACKUP_BYTES` (FR-022,
-[research §13](./research.md#13-size-limit)). Its message is the UI contract's fixed text.
+New on the export side: `BackupExportError`. `BackupEncryptionService.encrypt()` rejects with code
+`'too-large'` when the encrypted file would be over `MAX_BACKUP_BYTES` (FR-022,
+[research §13](./research.md#13-size-limit)), and with `'lock-failed'` when Web Crypto refuses to derive
+the key or encrypt. A failure before encryption, such as reading the database, is not one of these.
+Each message is the UI contract's fixed text.
 
 ## User profile (existing)
 

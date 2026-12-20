@@ -132,11 +132,16 @@ describe('DriveBackupActions', () => {
       expect(note()).toBe('Backups to Drive are not encrypted.');
     });
 
-    it('says a backup too large to lock is too large, not that Drive failed', async () => {
-      const message =
-        'This backup is too large to lock with a passphrase. Turn off Encrypt backups to make a plain one.';
+    it.each([
+      [
+        'too large to lock',
+        'too-large',
+        'This backup is too large to lock with a passphrase. Turn off Encrypt backups to make a plain one.',
+      ],
+      ['impossible to lock', 'lock-failed', "Couldn't lock the backup. Try again, or turn off Encrypt backups."],
+    ] as const)('says a backup %s is that, not that Drive failed', async (_case, code, message) => {
       connection.set(account);
-      driveBackup.backUp.mockRejectedValue(new BackupExportError('too-large', message));
+      driveBackup.backUp.mockRejectedValue(new BackupExportError(code, message));
       create();
       button('Back up to Drive')?.click();
       await settle();

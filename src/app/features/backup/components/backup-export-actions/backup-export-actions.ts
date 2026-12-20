@@ -88,7 +88,6 @@ export class BackupExportActions {
   // Undefined when the card was destroyed meanwhile, the passphrase dialog was cancelled or the backup
   // failed; the failure is already reported.
   private async prepare(): Promise<BackupFile | undefined> {
-    let encrypted = false;
     try {
       const protection = await this.passphrase.forBackup();
       if (this.destroyed()) return undefined;
@@ -96,13 +95,12 @@ export class BackupExportActions {
         this.reset();
         return undefined;
       }
-      encrypted = protection.encrypted;
       const file = await this.backup.createBackup(protection);
       return this.destroyed() ? undefined : file;
     } catch (error) {
       if (this.destroyed()) return undefined;
+      // Too large to lock, or Web Crypto refused: both messages suggest turning encryption off.
       if (error instanceof BackupExportError) this.snackBar.show(error.message);
-      else if (encrypted) this.snackBar.show("Couldn't lock the backup. Try again, or turn off Encrypt backups.");
       else this.snackBar.error(error, "Couldn't prepare the backup.");
       this.reset();
       return undefined;
