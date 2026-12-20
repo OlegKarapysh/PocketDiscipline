@@ -19,10 +19,12 @@ describe('DriveBackupActions', () => {
   let fixture: ComponentFixture<DriveBackupActions>;
   let connection: ReturnType<typeof signal<DriveConnection | undefined>>;
   let activeOperation: ReturnType<typeof signal<DriveOperation | undefined>>;
+  let passphrasePending: ReturnType<typeof signal<boolean>>;
   let online: ReturnType<typeof signal<boolean>>;
   let driveBackup: {
     connection: typeof connection;
     activeOperation: typeof activeOperation;
+    passphrasePending: typeof passphrasePending;
     load: ReturnType<typeof vi.fn<() => Promise<void>>>;
     connect: ReturnType<typeof vi.fn<() => Promise<void>>>;
     backUp: ReturnType<typeof vi.fn<() => Promise<void>>>;
@@ -61,10 +63,12 @@ describe('DriveBackupActions', () => {
   beforeEach(() => {
     connection = signal<DriveConnection | undefined>(undefined);
     activeOperation = signal<DriveOperation | undefined>(undefined);
+    passphrasePending = signal(false);
     online = signal(true);
     driveBackup = {
       connection,
       activeOperation,
+      passphrasePending,
       load: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
       connect: vi.fn<() => Promise<void>>().mockImplementation(() => {
         connection.set(account);
@@ -147,6 +151,19 @@ describe('DriveBackupActions', () => {
       await settle();
       expect(alert()).toBe(message);
       expect(snackBar.show).not.toHaveBeenCalled();
+    });
+
+    it('shows no backup progress while the passphrase dialog is open, but keeps the actions locked', () => {
+      connection.set(account);
+      activeOperation.set('backup');
+      passphrasePending.set(true);
+      create();
+      expect(element().querySelector('[role="status"]')).toBeNull();
+      expect(text()).not.toContain('Backing up to Google Drive');
+      expect(button('Back up to Drive')?.disabled).toBe(true);
+      passphrasePending.set(false);
+      fixture.detectChanges();
+      expect(element().querySelector('[role="status"]')?.textContent).toContain('Backing up to Google Drive…');
     });
   });
 

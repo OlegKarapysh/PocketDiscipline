@@ -163,6 +163,23 @@ describe('DriveBackupService', () => {
         expect(service.activeOperation()).toBeUndefined();
       });
 
+      it('says it waits for the passphrase only while the dialog is open', async () => {
+        let answer!: (value: typeof protection | undefined) => void;
+        forBackup().mockReturnValue(
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        );
+        expect(service.passphrasePending()).toBe(false);
+        const backingUp = service.backUp().catch(() => undefined);
+        await vi.waitFor(() => {
+          expect(service.passphrasePending()).toBe(true);
+        });
+        answer(undefined);
+        await backingUp;
+        expect(service.passphrasePending()).toBe(false);
+      });
+
       it('passes a backup too large to lock through as it is, uploading nothing', async () => {
         forBackup().mockResolvedValue(protection);
         const tooLarge = new BackupExportError('too-large', 'too large');

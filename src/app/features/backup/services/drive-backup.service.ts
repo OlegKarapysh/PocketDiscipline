@@ -19,6 +19,7 @@ export class DriveBackupService {
   private readonly exporter = inject(BackupExportService);
   private readonly passphrase = inject(BackupPassphraseService);
   private readonly operation = signal<DriveOperation | undefined>(undefined);
+  private readonly askingPassphrase = signal(false);
   private verifiedToken?: { token: string; email: string };
   private reselectAccount = false;
 
@@ -27,6 +28,9 @@ export class DriveBackupService {
 
   /** The active Settings Drive operation, shared across remounts so only one runs at a time (FR-010). */
   readonly activeOperation = this.operation.asReadonly();
+
+  /** True while a backup waits for its passphrase dialog; the backup itself has not started yet. */
+  readonly passphrasePending = this.askingPassphrase.asReadonly();
 
   /** Loads Google's script ahead of a tap. Call it only on a device that is already connected. */
   load(): Promise<void> {
@@ -65,7 +69,10 @@ export class DriveBackupService {
       const expected = this.connection()?.email;
       const granted = this.requestToken(expected);
       const token = await this.verifyToken(granted, expected);
-      const protection = await this.passphrase.forBackup();
+      this.askingPassphrase.set(true);
+      const protection = await this.passphrase.forBackup().finally(() => {
+        this.askingPassphrase.set(false);
+      });
       if (!protection) throw new DriveError('cancelled');
       const file = await this.exporter.createBackup(protection);
       // createBackup() stamps the file with the envelope's exportedAt.

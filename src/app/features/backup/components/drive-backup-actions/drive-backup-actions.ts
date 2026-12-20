@@ -49,6 +49,8 @@ export class DriveBackupActions {
   );
   readonly locked = computed(() => this.inProgress() || this.disabled() || !this.online());
   readonly status = computed(() => {
+    // The passphrase dialog is open over the card: nothing is backing up yet.
+    if (this.driveBackup.passphrasePending()) return undefined;
     const active = this.activeOperation();
     if (active === 'connect' || this.state() === 'connecting') return 'Waiting for Google…';
     if (active === 'disconnect' || (this.state() === 'working' && this.activity() === 'disconnect'))

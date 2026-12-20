@@ -28,6 +28,7 @@ describe('BackupExportActions', () => {
 
   const buttons = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
   const primary = () => buttons()[0];
+  const spinner = () => (fixture.nativeElement as HTMLElement).querySelector('mat-progress-spinner');
   const download = () => buttons()[1];
   const setInput = async (name: string, value: unknown) => {
     fixture.componentRef.setInput(name, value);
@@ -196,13 +197,24 @@ describe('BackupExportActions', () => {
       expect(await lastExportedAt()).toBeUndefined();
     });
 
-    it('is busy from the first tap, while the dialog is still open', () => {
+    it('is busy from the first tap, while the dialog is still open, but shows no progress yet', () => {
       forBackup.mockReturnValue(new Promise(() => undefined));
       primary().click();
       fixture.detectChanges();
       expect(busy).toEqual([true]);
       expect(primary().disabled).toBe(true);
       expect(download().disabled).toBe(true);
+      expect(spinner()).toBeNull();
+    });
+
+    it('shows progress once the passphrase is given, while the file is prepared', async () => {
+      vi.spyOn(TestBed.inject(BackupExportService), 'createBackup').mockReturnValue(new Promise(() => undefined));
+      primary().click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(spinner()).not.toBeNull();
+      });
+      expect(primary().disabled).toBe(true);
     });
   });
 

@@ -32,6 +32,7 @@ export class BackupExportActions {
   private readonly state = signal<BackupState>('idle');
   private readonly prepared = signal<BackupFile | undefined>(undefined);
   readonly preparing = computed(() => this.state() === 'preparing');
+  readonly working = computed(() => this.state() === 'asking' || this.preparing());
   readonly ready = computed(() => this.state() === 'ready');
   readonly label = computed(() => (this.ready() ? 'Share' : this.primaryLabel()));
   constructor() {
@@ -56,7 +57,7 @@ export class BackupExportActions {
     });
   }
   async export(): Promise<void> {
-    if (this.preparing() || this.disabled()) return;
+    if (this.working() || this.disabled()) return;
     const prepared = this.prepared();
     if (this.ready() && prepared) {
       this.state.set('preparing');
@@ -64,7 +65,7 @@ export class BackupExportActions {
       await this.share(prepared, false);
       return;
     }
-    this.state.set('preparing');
+    this.state.set('asking');
     this.busy.emit(true);
     const canShare = this.sharing.canShare();
     const file = await this.prepare();
@@ -77,10 +78,11 @@ export class BackupExportActions {
   }
 
   async download(): Promise<void> {
-    if (this.preparing() || this.disabled()) return;
-    this.state.set('preparing');
+    if (this.working() || this.disabled()) return;
+    const held = this.prepared();
+    this.state.set(held ? 'preparing' : 'asking');
     this.busy.emit(true);
-    const file = this.prepared() ?? (await this.prepare());
+    const file = held ?? (await this.prepare());
     if (!file) return;
     await this.save(file);
   }
@@ -95,6 +97,7 @@ export class BackupExportActions {
         this.reset();
         return undefined;
       }
+      this.state.set('preparing');
       const file = await this.backup.createBackup(protection);
       return this.destroyed() ? undefined : file;
     } catch (error) {

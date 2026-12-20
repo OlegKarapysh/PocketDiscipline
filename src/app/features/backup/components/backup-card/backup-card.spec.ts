@@ -35,6 +35,7 @@ describe('BackupCard', () => {
   let driveBackup: {
     connection: typeof driveConnection;
     activeOperation: typeof activeOperation;
+    passphrasePending: ReturnType<typeof signal<boolean>>;
     load: ReturnType<typeof vi.fn>;
     connect: ReturnType<typeof vi.fn>;
     backUp: ReturnType<typeof vi.fn<() => Promise<void>>>;
@@ -67,6 +68,7 @@ describe('BackupCard', () => {
     driveBackup = {
       connection: driveConnection,
       activeOperation,
+      passphrasePending: signal(false),
       load: vi.fn().mockResolvedValue(undefined),
       connect: vi.fn().mockResolvedValue(undefined),
       backUp: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
