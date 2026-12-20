@@ -13,7 +13,9 @@ import {
   TITLE_MAX_LENGTH,
 } from '../../src/app/shared/constants/text-length.const';
 import { openDialog } from './dialog';
-import { backupFixture } from '../../src/app/features/backup/testing/backup.fixture';
+import { backupFixture, malformedBackupFixture } from '../../src/app/features/backup/testing/backup.fixture';
+import { encryptedBackupFixture } from '../../src/app/features/backup/testing/encrypted-backup.fixture';
+import { BACKUP_ENCRYPTION_STORAGE_KEY } from '../../src/app/features/backup/constants/backup-encryption.const';
 import { importFile } from './backup-import.fixture';
 import { toDateKey } from '../../src/app/core/dates/date-key';
 import { DRIVE_CONNECTION_STORAGE_KEY } from '../../src/app/features/backup/constants/google-drive.const';
@@ -89,9 +91,7 @@ const SCREENS: Screen[] = [
       Object.assign(fixture.data['users'][0] as object, { balance: 9_999_999 });
       await page
         .locator('app-data-import-page input[type="file"]')
-        .setInputFiles(
-          importFile(state === 'error' ? { ...fixture, encrypted: true } : fixture, 'W'.repeat(180) + '.txt'),
-        );
+        .setInputFiles(importFile(state === 'error' ? malformedBackupFixture() : fixture, 'W'.repeat(180) + '.txt'));
       if (state === 'checking') {
         await expect(page.getByText('Checking backup…', { exact: true })).toBeVisible();
         return;
@@ -629,6 +629,53 @@ const SCREENS: Screen[] = [
     close: disconnectDrive,
   })),
   {
+    name: 'settings: google drive encrypted',
+    path: 'settings',
+    ready: '.settings-link',
+    open: async (page) => {
+      await encryptBackups(page);
+      await connectDrive(page, 'app-drive-backup-actions');
+      await expect(page.locator('app-drive-backup-actions')).toContainText('locked with a passphrase');
+    },
+    close: async (page) => {
+      await disconnectDrive(page);
+      await plainBackups(page);
+    },
+  },
+  {
+    name: 'settings: encryption on',
+    path: 'settings',
+    ready: '.settings-link',
+    open: async (page) => {
+      await encryptBackups(page);
+      await page.reload();
+      await expect(page.locator('app-backup-card .encryption-explanation')).toBeVisible();
+    },
+    close: plainBackups,
+  },
+  ...(['empty', 'errors'] as const).map((state): Screen => ({
+    name: state === 'empty' ? 'settings: passphrase dialog' : 'settings: passphrase dialog errors',
+    path: 'settings',
+    ready: '.settings-link',
+    root: OVERLAY,
+    open: async (page) => {
+      await encryptBackups(page);
+      await page.reload();
+      const dialog = page.locator('app-backup-passphrase-dialog');
+      await openDialog(
+        page.getByRole('button', { name: 'Download', exact: true }),
+        dialog.getByLabel('Passphrase', { exact: true }),
+      );
+      if (state === 'empty') return;
+      // Longer than the limit: the field keeps the first 256 characters and says nothing is wrong with them.
+      await dialog.getByLabel('Passphrase', { exact: true }).fill(word(300));
+      await dialog.getByLabel('Type it again').fill('short');
+      await dialog.getByRole('button', { name: 'Lock and continue' }).click();
+      await expect(dialog.locator('mat-error')).toContainText("The passphrases don't match.");
+    },
+    close: plainBackups,
+  })),
+  {
     name: 'settings: invalid pomodoro rewards',
     path: 'settings',
     ready: 'app-pomodoro-reward-settings input',
@@ -679,6 +726,22 @@ const SCREENS: Screen[] = [
       await expect(page.locator('app-confirm-dialog')).toBeVisible();
     },
   },
+  ...(['locked', 'wrong passphrase'] as const).map((state): Screen => ({
+    name: `data import: ${state}`,
+    path: 'settings/data-import',
+    ready: 'app-data-import-page .choose-button',
+    open: async (page) => {
+      await page
+        .locator('app-data-import-page input[type="file"]')
+        .setInputFiles(importFile(await encryptedBackupFixture('synthetic passphrase'), word(180) + '.txt'));
+      const field = page.locator('app-backup-unlock-form').getByLabel('Passphrase', { exact: true });
+      await expect(field).toBeVisible();
+      if (state === 'locked') return;
+      await field.fill(word(256));
+      await page.locator('app-backup-unlock-form').getByRole('button', { name: 'Unlock' }).click();
+      await expect(page.locator('app-backup-unlock-form').getByRole('alert')).toBeVisible();
+    },
+  })),
   ...(['listed', 'downloading'] as const).map((state): Screen => ({
     name: `data import: drive ${state === 'listed' ? 'backups listed' : 'backup downloading'}`,
     path: 'settings/data-import',
@@ -1072,6 +1135,20 @@ async function disconnectDrive(page: Page): Promise<void> {
   }, DRIVE_CONNECTION_STORAGE_KEY);
   await driveFake?.uninstall(page);
   driveFake = undefined;
+}
+
+// Turns on Encrypt backups for one screen; plainBackups() turns it off again in the screen's close,
+// because the audit shares one page across screens.
+async function encryptBackups(page: Page): Promise<void> {
+  await page.evaluate((key) => {
+    localStorage.setItem(key, 'on');
+  }, BACKUP_ENCRYPTION_STORAGE_KEY);
+}
+
+async function plainBackups(page: Page): Promise<void> {
+  await page.evaluate((key) => {
+    localStorage.removeItem(key);
+  }, BACKUP_ENCRYPTION_STORAGE_KEY);
 }
 
 async function pickTelegramExport(page: Page, name: string, text: string): Promise<void> {
