@@ -1,0 +1,26 @@
+<form class="unlock" [formRoot]="unlockForm">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Passphrase</mat-label>
+    <input
+      #field
+      matInput
+      autocomplete="current-password"
+      [type]="visible() ? 'text' : 'password'"
+      [formField]="unlockForm.passphrase"
+    />
+    <button
+      mat-icon-button
+      matSuffix
+      type="button"
+      [disabled]="disabled()"
+      [attr.aria-label]="visible() ? 'Hide passphrase' : 'Show passphrase'"
+      (click)="toggleVisible()"
+    >
+      <mat-icon>{{ visible() ? 'visibility_off' : 'visibility' }}</mat-icon>
+    </button>
+  </mat-form-field>
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+  <button mat-flat-button type="submit" [disabled]="disabled()">Unlock</button>
+</form>

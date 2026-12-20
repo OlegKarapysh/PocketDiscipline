@@ -5,15 +5,38 @@ import { MAX_BACKUP_BYTES } from '../constants/backup-import.const';
 import { BackupImportError } from '../models/backup-import-error.model';
 import type { BackupData } from '../models/backup-data.type';
 import type { BackupEnvelope } from '../models/backup-envelope.model';
+import type { BackupEncryption } from '../models/backup-encryption.model';
+import type { BackupHeader } from '../models/backup-header.model';
+import type { EncryptedBackupEnvelope } from '../models/encrypted-backup-envelope.model';
+import {
+  ENCRYPTION_ALGORITHM,
+  ENCRYPTION_ITERATIONS,
+  ENCRYPTION_IV_BYTES,
+  ENCRYPTION_KDF,
+  ENCRYPTION_SALT_BYTES,
+  ENCRYPTION_TAG_BYTES,
+  MAX_ENCRYPTION_ITERATIONS,
+} from '../constants/backup-encryption.const';
+import { decodeBase64, encodeBase64 } from '../encoding/base64';
 import { BACKUP_FIELDS, BACKUP_TABLES } from '../validation/backup-schema.const';
 import { isRow } from '../validation/is-row';
 
 const SEMVER =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/;
 
+const HEADER_KEYS = ['format', 'formatVersion', 'schemaVersion', 'appVersion', 'exportedAt', 'encrypted'];
+const PLAIN_KEYS = [...HEADER_KEYS, 'data'];
+const ENCRYPTED_KEYS = [...HEADER_KEYS, 'encryption'];
+const ENCRYPTION_FIELDS = ['algorithm', 'kdf', 'iterations', 'salt', 'iv', 'ciphertext'];
+
 @Service()
 export class BackupValidationService {
-  async validate(file: File, currentSchema: number): Promise<BackupEnvelope> {
+  /**
+   * Reads and checks a backup file (reader rules 1–8 of specs/016-backup-encryption/contracts/encrypted-backup-file.md).
+   * A plain file comes back with its data checked at its own schema; an encrypted file comes back locked,
+   * with its encryption block checked and its data not yet read.
+   */
+  async validate(file: File, currentSchema: number): Promise<BackupEnvelope | EncryptedBackupEnvelope> {
     if (file.size > MAX_BACKUP_BYTES) throw new BackupImportError('too-large', 'Choose a backup of 50 MiB or less.');
     let text: string;
     try {
@@ -45,25 +68,18 @@ export class BackupValidationService {
       parsed['schemaVersion'] > currentSchema ||
       this.compareVersions(parsed['appVersion'], version) > 0
     )
-      throw new BackupImportError('update-required', 'Update the app first to import this backup.');
-    if (parsed['encrypted'])
-      throw new BackupImportError(
-        'encryption-unsupported',
-        'Encrypted backups are not supported yet. Passphrase encryption is planned for spec 016.',
-      );
-    const allowed = ['format', 'formatVersion', 'schemaVersion', 'appVersion', 'exportedAt', 'encrypted', 'data'];
-    if (Object.keys(parsed).some((key) => !allowed.includes(key)))
-      throw new BackupImportError('invalid-header', 'This backup contains unsupported header fields.');
-    const data = this.validateData(parsed['data'], parsed['schemaVersion']);
-    return {
+      throw this.updateRequired();
+    const header: BackupHeader = {
       format: BACKUP_FORMAT,
       formatVersion: parsed['formatVersion'],
       schemaVersion: parsed['schemaVersion'],
       appVersion: parsed['appVersion'],
       exportedAt: parsed['exportedAt'],
-      encrypted: false,
-      data,
     };
+    if (parsed['encrypted']) return { ...header, encrypted: true, encryption: this.validateEncryption(parsed) };
+    if (Object.keys(parsed).some((key) => !PLAIN_KEYS.includes(key)))
+      throw new BackupImportError('invalid-header', 'This backup contains unsupported header fields.');
+    return { ...header, encrypted: false, data: this.validateData(parsed['data'], parsed['schemaVersion']) };
   }
 
   validateData(value: unknown, schema: number): BackupData {
@@ -183,6 +199,64 @@ export class BackupValidationService {
         return typeof value === 'string' && kind.split('|').includes(value);
     }
   }
+  // Method before fields (reader rule 6 before 7): a later method brings parameters this app does not know.
+  private validateEncryption(file: Record<string, unknown>): BackupEncryption {
+    const block = file['encryption'];
+    if (
+      Object.keys(file).some((key) => !ENCRYPTED_KEYS.includes(key)) ||
+      !isRow(block) ||
+      typeof block['algorithm'] !== 'string' ||
+      typeof block['kdf'] !== 'string'
+    )
+      throw this.damaged();
+    if (block['algorithm'] !== ENCRYPTION_ALGORITHM || block['kdf'] !== ENCRYPTION_KDF) throw this.updateRequired();
+    const { iterations, salt, iv, ciphertext } = block;
+    if (
+      Object.keys(block).length !== ENCRYPTION_FIELDS.length ||
+      Object.keys(block).some((key) => !ENCRYPTION_FIELDS.includes(key)) ||
+      typeof iterations !== 'number' ||
+      !Number.isSafeInteger(iterations) ||
+      typeof salt !== 'string' ||
+      typeof iv !== 'string' ||
+      typeof ciphertext !== 'string'
+    )
+      throw this.damaged();
+    if (iterations > MAX_ENCRYPTION_ITERATIONS) throw this.updateRequired();
+    if (
+      iterations < ENCRYPTION_ITERATIONS ||
+      this.decodedLength(salt) !== ENCRYPTION_SALT_BYTES ||
+      this.decodedLength(iv) !== ENCRYPTION_IV_BYTES ||
+      this.decodedLength(ciphertext) <= ENCRYPTION_TAG_BYTES
+    )
+      throw this.damaged();
+    return {
+      algorithm: ENCRYPTION_ALGORITHM,
+      kdf: ENCRYPTION_KDF,
+      iterations,
+      salt,
+      iv,
+      ciphertext,
+    };
+  }
+
+  // -1 unless the value is canonical base64: decoding and re-encoding must give back the same text.
+  private decodedLength(value: string): number {
+    try {
+      const bytes = decodeBase64(value);
+      return encodeBase64(bytes) === value ? bytes.length : -1;
+    } catch {
+      return -1;
+    }
+  }
+
+  private damaged(): BackupImportError {
+    return new BackupImportError('invalid-header', 'This encrypted backup is incomplete or damaged.');
+  }
+
+  private updateRequired(): BackupImportError {
+    return new BackupImportError('update-required', 'Update the app first to import this backup.');
+  }
+
   private positiveInteger(value: unknown): value is number {
     return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
   }

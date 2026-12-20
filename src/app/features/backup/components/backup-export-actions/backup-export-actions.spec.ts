@@ -5,6 +5,11 @@ import type { DbService } from '../../../../database/db.service';
 import { openEmptyDb } from '../../../../shared/testing/empty-db';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 import { FileSharingService } from '../../services/file-sharing.service';
+import { BackupExportService } from '../../services/backup-export.service';
+import { BackupPassphraseService } from '../../services/backup-passphrase.service';
+import { BackupEncryptionSettingService } from '../../services/backup-encryption-setting.service';
+import { BackupExportError } from '../../models/backup-export-error.model';
+import type { BackupProtection } from '../../models/backup-protection.type';
 import { BackupExportActions } from './backup-export-actions';
 
 // The share, cancel, retry and failure flows are covered through BackupCard, which hosts this
@@ -12,11 +17,18 @@ import { BackupExportActions } from './backup-export-actions';
 describe('BackupExportActions', () => {
   let db: DbService;
   let fixture: ComponentFixture<BackupExportActions>;
-  let sharing: { canShare: ReturnType<typeof vi.fn>; download: ReturnType<typeof vi.fn> };
+  let sharing: {
+    canShare: ReturnType<typeof vi.fn>;
+    download: ReturnType<typeof vi.fn>;
+    share: ReturnType<typeof vi.fn>;
+  };
+  let snackBar: { show: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let forBackup: ReturnType<typeof vi.fn<() => Promise<BackupProtection | undefined>>>;
   let busy: boolean[];
 
   const buttons = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
   const primary = () => buttons()[0];
+  const spinner = () => (fixture.nativeElement as HTMLElement).querySelector('mat-progress-spinner');
   const download = () => buttons()[1];
   const setInput = async (name: string, value: unknown) => {
     fixture.componentRef.setInput(name, value);
@@ -31,12 +43,15 @@ describe('BackupExportActions', () => {
   };
 
   beforeEach(async () => {
-    sharing = { canShare: vi.fn().mockReturnValue(false), download: vi.fn() };
+    sharing = { canShare: vi.fn().mockReturnValue(false), download: vi.fn(), share: vi.fn() };
+    snackBar = { show: vi.fn(), error: vi.fn() };
+    forBackup = vi.fn(() => Promise.resolve<BackupProtection | undefined>({ encrypted: false }));
     TestBed.configureTestingModule({
       imports: [BackupExportActions],
       providers: [
         { provide: FileSharingService, useValue: sharing },
-        { provide: SnackBarService, useValue: { show: vi.fn(), error: vi.fn() } },
+        { provide: SnackBarService, useValue: snackBar },
+        { provide: BackupPassphraseService, useValue: { forBackup } },
       ],
     });
     db = await openEmptyDb();
@@ -95,5 +110,165 @@ describe('BackupExportActions', () => {
     expect(busy).toEqual([true, false]);
     expect(primary().disabled).toBe(false);
     expect((await db.users.get(1))?.lastExportedAt).toBeUndefined();
+  });
+
+  describe('with Encrypt backups on', () => {
+    const protection: BackupProtection = { encrypted: true, passphrase: 'synthetic passphrase' };
+    const lastExportedAt = async () => (await db.users.get(1))?.lastExportedAt;
+
+    beforeEach(() => {
+      forBackup.mockResolvedValue(protection);
+    });
+
+    it.each([
+      ['Export data', () => primary()],
+      ['Download', () => download()],
+    ])('%s asks for the passphrase first and locks the file with it', async (_action, button) => {
+      const createBackup = vi.spyOn(TestBed.inject(BackupExportService), 'createBackup');
+      button().click();
+      await exportFinished();
+      expect(forBackup).toHaveBeenCalledTimes(1);
+      expect(createBackup).toHaveBeenCalledWith(protection);
+      expect(forBackup.mock.invocationCallOrder[0]).toBeLessThan(createBackup.mock.invocationCallOrder[0]);
+      expect(sharing.download).toHaveBeenCalledWith(expect.any(File));
+    });
+
+    it.each([
+      ['Export data', () => primary()],
+      ['Download', () => download()],
+    ])('%s does nothing when the passphrase dialog is cancelled', async (_action, button) => {
+      forBackup.mockResolvedValue(undefined);
+      const createBackup = vi.spyOn(TestBed.inject(BackupExportService), 'createBackup');
+      button().click();
+      await exportFinished();
+      expect(createBackup).not.toHaveBeenCalled();
+      expect(sharing.download).not.toHaveBeenCalled();
+      expect(snackBar.show).not.toHaveBeenCalled();
+      expect(snackBar.error).not.toHaveBeenCalled();
+      expect(await lastExportedAt()).toBeUndefined();
+      expect(primary().textContent).toContain('Export data');
+    });
+
+    it('shares the prepared encrypted file on the second tap without asking again', async () => {
+      sharing.canShare.mockReturnValue(true);
+      sharing.share.mockResolvedValueOnce('needs-tap').mockResolvedValueOnce('shared');
+      primary().click();
+      await exportFinished();
+      expect(primary().textContent).toContain('Share');
+      const prepared = sharing.share.mock.calls[0][0] as File;
+      primary().click();
+      await exportFinished();
+      expect(forBackup).toHaveBeenCalledTimes(1);
+      expect(sharing.share).toHaveBeenLastCalledWith(prepared);
+      expect(JSON.parse(await prepared.text())).toMatchObject({ encrypted: true });
+      expect(await lastExportedAt()).toEqual(expect.any(Number));
+    });
+
+    it('says the backup could not be locked when Web Crypto refuses', async () => {
+      vi.spyOn(globalThis.crypto.subtle, 'deriveKey').mockRejectedValue(new DOMException('Refused', 'OperationError'));
+      download().click();
+      await exportFinished();
+      expect(snackBar.show).toHaveBeenCalledWith("Couldn't lock the backup. Try again, or turn off Encrypt backups.");
+      expect(snackBar.error).not.toHaveBeenCalled();
+      expect(sharing.download).not.toHaveBeenCalled();
+      expect(await lastExportedAt()).toBeUndefined();
+    });
+
+    it('does not blame encryption when reading the data fails', async () => {
+      const failure = new Error('Transaction aborted');
+      vi.spyOn(db, 'transaction').mockRejectedValue(failure);
+      download().click();
+      await exportFinished();
+      expect(snackBar.error).toHaveBeenCalledWith(failure, "Couldn't prepare the backup.");
+      expect(snackBar.show).not.toHaveBeenCalled();
+      expect(sharing.download).not.toHaveBeenCalled();
+    });
+
+    it('says the backup is too large to lock and makes no file', async () => {
+      const message =
+        'This backup is too large to lock with a passphrase. Turn off Encrypt backups to make a plain one.';
+      vi.spyOn(TestBed.inject(BackupExportService), 'createBackup').mockRejectedValue(
+        new BackupExportError('too-large', message),
+      );
+      primary().click();
+      await exportFinished();
+      expect(snackBar.show).toHaveBeenCalledWith(message);
+      expect(sharing.download).not.toHaveBeenCalled();
+      expect(await lastExportedAt()).toBeUndefined();
+    });
+
+    it('is busy from the first tap, while the dialog is still open, but shows no progress yet', () => {
+      forBackup.mockReturnValue(new Promise(() => undefined));
+      primary().click();
+      fixture.detectChanges();
+      expect(busy).toEqual([true]);
+      expect(primary().disabled).toBe(true);
+      expect(download().disabled).toBe(true);
+      expect(spinner()).toBeNull();
+    });
+
+    it('shows progress once the passphrase is given, while the file is prepared', async () => {
+      vi.spyOn(TestBed.inject(BackupExportService), 'createBackup').mockReturnValue(new Promise(() => undefined));
+      primary().click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(spinner()).not.toBeNull();
+      });
+      expect(primary().disabled).toBe(true);
+    });
+  });
+
+  // A file held for a second tap leaves the card idle, so the toggle can change under it (FR-004).
+  describe('when Encrypt backups changes while a file waits for a second tap', () => {
+    const plain: BackupProtection = { encrypted: false };
+    const locked: BackupProtection = { encrypted: true, passphrase: 'synthetic passphrase' };
+    const isEncrypted = async (file: unknown) =>
+      (JSON.parse(await (file as File).text()) as { encrypted: boolean }).encrypted;
+
+    afterEach(() => {
+      TestBed.inject(BackupEncryptionSettingService).setEnabled(false);
+    });
+
+    it.each([
+      ['turned on', false, plain, locked],
+      ['turned off', true, locked, plain],
+    ])('drops the held file when %s and makes a new one on the next tap', async (_change, before, first, second) => {
+      const setting = TestBed.inject(BackupEncryptionSettingService);
+      setting.setEnabled(before);
+      forBackup.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+      sharing.canShare.mockReturnValue(true);
+      sharing.share.mockResolvedValueOnce('needs-tap').mockResolvedValueOnce('shared');
+      primary().click();
+      await exportFinished();
+      expect(primary().textContent).toContain('Share');
+
+      setting.setEnabled(!before);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(primary().textContent).toContain('Export data');
+      expect(primary().textContent).not.toContain('Share');
+      primary().click();
+      await exportFinished();
+      expect(forBackup).toHaveBeenCalledTimes(2);
+      expect(await isEncrypted(sharing.share.mock.lastCall?.[0])).toBe(!before);
+    });
+
+    it('drops the held file before Download can save it', async () => {
+      forBackup.mockResolvedValueOnce(plain).mockResolvedValueOnce(locked);
+      sharing.canShare.mockReturnValue(true);
+      sharing.share.mockResolvedValueOnce('needs-tap');
+      primary().click();
+      await exportFinished();
+
+      TestBed.inject(BackupEncryptionSettingService).setEnabled(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      download().click();
+      await exportFinished();
+
+      expect(forBackup).toHaveBeenCalledTimes(2);
+      expect(await isEncrypted(sharing.download.mock.lastCall?.[0])).toBe(true);
+    });
   });
 });

@@ -3,6 +3,7 @@ import { DriveBackupActions } from '../drive-backup-actions/drive-backup-actions
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EMPTY, catchError, from } from 'rxjs';
 import { ClockService } from '../../../../core/services/clock.service';
@@ -12,9 +13,10 @@ import { toDateKey } from '../../../../core/dates/date-key';
 import { ONE_DAY_MS } from '../../../../core/constants/one-day-ms.const';
 import { SectionCard } from '../../../../shared/components/section-card/section-card';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
+import { BackupEncryptionSettingService } from '../../services/backup-encryption-setting.service';
 
 @Component({
-  imports: [SectionCard, BackupExportActions, DriveBackupActions, MatButtonModule, MatIconModule],
+  imports: [SectionCard, BackupExportActions, DriveBackupActions, MatButtonModule, MatIconModule, MatSlideToggleModule],
   selector: 'app-backup-card',
   styleUrl: './backup-card.scss',
   templateUrl: './backup-card.html',
@@ -24,8 +26,10 @@ export class BackupCard {
   private readonly clock = inject(ClockService);
   private readonly userService = inject(UserService);
   private readonly storagePersistence = inject(StoragePersistenceService);
+  private readonly encryptionSetting = inject(BackupEncryptionSettingService);
 
   readonly persistence = this.storagePersistence.state;
+  readonly encrypted = this.encryptionSetting.enabled;
   readonly requesting = signal(false);
   // Kept separate per action group so one child resetting cannot unlock the other mid-backup (FR-010).
   readonly exportBusy = signal(false);
@@ -53,6 +57,10 @@ export class BackupCard {
 
   constructor() {
     void this.storagePersistence.refresh();
+  }
+
+  setEncrypted(on: boolean): void {
+    this.encryptionSetting.setEnabled(on);
   }
 
   // Firefox shows a permission prompt here, which is why the request waits for this tap.

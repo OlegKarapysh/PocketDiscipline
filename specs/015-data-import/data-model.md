@@ -24,7 +24,7 @@ Use existing BackupEnvelope/BackupData/BackupFile models for export. A plaintext
 
 Exact marker: `pocket-discipline-backup`. Format version: positive integer, only 1 supported. Schema version: positive integer 1–11 supported by explicit source descriptors/transforms. App version: valid SemVer; compare numeric components and prerelease precedence, ignoring build metadata. Export time: valid UTC ISO instant compatible with exporter output, not Date.parse alone accepting an impossible calendar date. Encryption flag: actual boolean.
 
-Newer format/schema/app → update-required. Recognised encrypted header → encryption-unsupported before requiring data. Unknown envelope keys are not evidence of support: plaintext keys follow format 1; encrypted payload keys are not interpreted by this reader.
+Newer format/schema/app → update-required. Recognised encrypted header → the encryption block is checked and the file stays locked until its passphrase is given, before requiring data, as reader rules 5–9 of [spec 016's encrypted file contract](../016-backup-encryption/contracts/encrypted-backup-file.md) say; the decrypted data then goes through the table validation below. Unknown envelope keys are not evidence of support: plaintext keys follow format 1; encrypted files allow only the keys that contract names.
 
 ## Table validation at current schema
 

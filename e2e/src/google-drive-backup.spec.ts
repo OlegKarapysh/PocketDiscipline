@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { BackupEnvelope } from '../../src/app/features/backup/models/backup-envelope.model';
 import { backupFixture } from '../../src/app/features/backup/testing/backup.fixture';
+import { encryptedBackupFixture } from '../../src/app/features/backup/testing/encrypted-backup.fixture';
 import { DRIVE_CONNECTION_STORAGE_KEY } from '../../src/app/features/backup/constants/google-drive.const';
 import { BACKUP_STORES, canonicalStores } from './backup-import.fixture';
 import { installGoogleFake, seedDriveConnection } from './google-drive.fake';
@@ -296,14 +297,18 @@ test.describe('Google Drive backup', () => {
       await expect(rows.last()).toContainText('moved.txt');
     });
 
-    test('hands an encrypted Drive backup to the import, which refuses it', async ({ page }) => {
-      fake.seedBackup('encrypted.txt', JSON.stringify({ ...backupFixture(), encrypted: true }));
+    test('hands an encrypted Drive backup to the import, which asks for its passphrase', async ({ page }) => {
+      const passphrase = 'synthetic drive passphrase';
+      fake.seedBackup('encrypted.txt', JSON.stringify(await encryptedBackupFixture(passphrase)));
       await showDriveBackups(page);
       await page.locator('app-drive-backup-list button.row').first().click();
-      await expect(page.locator('app-data-import-page').getByRole('alert')).toContainText(
-        'Encrypted backups are not supported yet.',
-      );
+      const unlock = page.locator('app-backup-unlock-form');
+      await expect(page.getByRole('heading', { name: 'Unlock backup' })).toBeVisible();
+      await expect(page.locator('.file-name')).toHaveText('encrypted.txt');
       await expect(page.getByRole('heading', { name: 'Review backup' })).toHaveCount(0);
+      await unlock.getByLabel('Passphrase', { exact: true }).fill(passphrase);
+      await unlock.getByRole('button', { name: 'Unlock' }).click();
+      await expect(page.getByRole('heading', { name: 'Review backup' })).toBeVisible();
     });
 
     test('says a backup deleted since the list loaded is gone, and lists again', async ({ page }) => {

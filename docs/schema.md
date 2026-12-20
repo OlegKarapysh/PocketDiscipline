@@ -8,13 +8,17 @@ All application data is consolidated in a single database:
 
 ### Browser storage outside the database
 
-App data lives only in the database. One device setting lives beside it in `localStorage`:
+App data lives only in the database. Two device settings live beside it in `localStorage`:
 
 - **`pocket-discipline.drive-connection`** (`DriveConnectionService`): the Google account this device backs
   up to (`{ email, displayName, connectedAt }`), absent when Google Drive is not connected. It belongs to
   the device, not to the data: backups do not carry it, restoring a backup does not change it, and a purge
   does not clear it. The user ends it with "Disconnect". Google's access token is never stored anywhere;
   it is held in memory only (spec 017).
+- **`pocket-discipline.backup-encryption`** (`BackupEncryptionSettingService`): `"on"` when "Encrypt
+  backups" is on, absent when it is off; any other value counts as off and is removed. Like the Drive
+  connection it belongs to the device: backups do not carry it, restoring a backup does not change it, and
+  a purge does not clear it. The passphrase is never stored anywhere (spec 016).
 
 ---
 

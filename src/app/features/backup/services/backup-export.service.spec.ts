@@ -5,6 +5,8 @@ import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
 import { BACKUP_FORMAT } from '../constants/backup-format.const';
 import type { BackupEnvelope } from '../models/backup-envelope.model';
+import type { EncryptedBackupEnvelope } from '../models/encrypted-backup-envelope.model';
+import { BackupEncryptionService } from './backup-encryption.service';
 import { BackupExportService } from './backup-export.service';
 
 describe('BackupExportService', () => {
@@ -80,9 +82,8 @@ describe('BackupExportService', () => {
     },
     pomodoroRewardRates: { engagementType: 'study', baseReward: 125 },
   };
-  const contents = async () => {
-    const file = await service.createBackup();
-    const text = await new Promise<string>((resolve, reject) => {
+  const read = (file: File) =>
+    new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => {
         resolve(typeof reader.result === 'string' ? reader.result : '');
@@ -92,6 +93,9 @@ describe('BackupExportService', () => {
       };
       reader.readAsText(file);
     });
+  const contents = async () => {
+    const file = await service.createBackup({ encrypted: false });
+    const text = await read(file);
     return { file, envelope: JSON.parse(text) as BackupEnvelope };
   };
 
@@ -189,5 +193,90 @@ describe('BackupExportService', () => {
     expect(
       await Promise.all(db.tables.filter((table) => table.name !== 'users').map((table) => table.toArray())),
     ).toEqual(before);
+  });
+
+  describe('protection', () => {
+    const passphrase = 'synthetic passphrase 7';
+    const seed = async () => {
+      for (const table of db.tables) await table.put(fixtures[table.name]);
+    };
+
+    it('writes a plain backup exactly as before when protection is off', async () => {
+      await seed();
+      const text = await read(await service.createBackup({ encrypted: false }));
+      const data: Record<string, unknown[]> = {};
+      for (const table of db.tables) data[table.name] = await table.toArray();
+      const parsed = JSON.parse(text) as BackupEnvelope;
+      expect(text).toBe(
+        JSON.stringify(
+          {
+            format: BACKUP_FORMAT,
+            formatVersion: 1,
+            schemaVersion: db.verno,
+            appVersion: parsed.appVersion,
+            exportedAt: now.toISOString(),
+            encrypted: false,
+            data,
+          },
+          null,
+          2,
+        ),
+      );
+    });
+
+    it('locks the data in an encrypted file with the plain file name, type, time and header', async () => {
+      await seed();
+      const file = await service.createBackup({ encrypted: true, passphrase });
+      const envelope = JSON.parse(await read(file)) as EncryptedBackupEnvelope;
+      expect(file.name).toBe('pocket-discipline-2026-01-02-0905.txt');
+      expect(file.type).toBe('text/plain');
+      expect(file.lastModified).toBe(now.getTime());
+      expect(Object.keys(envelope)).toEqual([
+        'format',
+        'formatVersion',
+        'schemaVersion',
+        'appVersion',
+        'exportedAt',
+        'encrypted',
+        'encryption',
+      ]);
+      expect(envelope).toMatchObject({
+        format: BACKUP_FORMAT,
+        formatVersion: 1,
+        schemaVersion: db.verno,
+        exportedAt: now.toISOString(),
+        encrypted: true,
+      });
+      expect(envelope).not.toHaveProperty('data');
+      expect(Object.keys(envelope.encryption).sort()).toEqual(
+        ['algorithm', 'ciphertext', 'iterations', 'iv', 'kdf', 'salt'].sort(),
+      );
+    });
+
+    it('holds exactly the data a plain backup of the same database holds', async () => {
+      await seed();
+      const plain = JSON.parse(await read(await service.createBackup({ encrypted: false }))) as BackupEnvelope;
+      const locked = JSON.parse(
+        await read(await service.createBackup({ encrypted: true, passphrase })),
+      ) as EncryptedBackupEnvelope;
+      expect(await TestBed.inject(BackupEncryptionService).decrypt(locked, locked.encryption, passphrase)).toEqual(
+        plain.data,
+      );
+    });
+
+    it('leaves no table name, title or date readable in the file', async () => {
+      await seed();
+      const text = await read(await service.createBackup({ encrypted: true, passphrase }));
+      for (const secret of [
+        ...db.tables.map((table) => table.name),
+        'Read',
+        'Learn',
+        'Walk',
+        'Tea',
+        'Book',
+        '2026-01-01',
+      ])
+        expect(text, secret).not.toContain(secret);
+    });
   });
 });

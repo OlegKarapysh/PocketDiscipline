@@ -59,13 +59,19 @@ One JSON object, pretty-printed with two-space indentation so a person can read 
 3. A newer `formatVersion`, database `schemaVersion`, or higher-precedence SemVer `appVersion` → refuse
    and ask to update. Compare numeric components and prerelease precedence; ignore build metadata.
    Same or older app versions remain eligible, subject to supported format/schema and data validation.
-4. Then handle `encrypted === true`: a reader without encryption support refuses explicitly, before
-   expecting `data`; spec 016 decrypts supported encrypted files. Newer-version refusal takes precedence.
+4. Then handle `encrypted === true` as
+   [spec 016's encrypted file contract](../../016-backup-encryption/contracts/encrypted-backup-file.md)
+   says: check the `encryption` block before asking for a passphrase, decrypt, and continue with step 5 on
+   the decrypted `data`. Newer-version refusal takes precedence.
 5. For plaintext, validate the declared source schema and upgrade older rows through the explicit
    backup transformations matching Dexie upgrades; validate the complete result before any writes.
    Unsupported older formats or missing transformations are compatibility errors, never guessed.
 
 ## Compatibility promise for spec 016
+
+Kept: spec 016 defines the encrypted file in
+[encrypted-backup-file.md](../../016-backup-encryption/contracts/encrypted-backup-file.md), which is
+authoritative for it.
 
 Encryption adds fields beside the envelope (for example `encryption: { algorithm, kdf, salt, iv, ciphertext }`)
 and sets `encrypted: true` with `data` absent. All other header fields stay readable in plain text, so a

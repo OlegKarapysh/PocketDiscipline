@@ -10,6 +10,8 @@ import type { DriveErrorKind } from '../../models/drive-error-kind.type';
 import type { DriveOperation } from '../../models/drive-operation.type';
 import { DriveBackupService } from '../../services/drive-backup.service';
 import { OnlineStatusService } from '../../services/online-status.service';
+import { BackupEncryptionSettingService } from '../../services/backup-encryption-setting.service';
+import { BackupExportError } from '../../models/backup-export-error.model';
 import { DriveBackupActions } from './drive-backup-actions';
 
 describe('DriveBackupActions', () => {
@@ -17,10 +19,12 @@ describe('DriveBackupActions', () => {
   let fixture: ComponentFixture<DriveBackupActions>;
   let connection: ReturnType<typeof signal<DriveConnection | undefined>>;
   let activeOperation: ReturnType<typeof signal<DriveOperation | undefined>>;
+  let passphrasePending: ReturnType<typeof signal<boolean>>;
   let online: ReturnType<typeof signal<boolean>>;
   let driveBackup: {
     connection: typeof connection;
     activeOperation: typeof activeOperation;
+    passphrasePending: typeof passphrasePending;
     load: ReturnType<typeof vi.fn<() => Promise<void>>>;
     connect: ReturnType<typeof vi.fn<() => Promise<void>>>;
     backUp: ReturnType<typeof vi.fn<() => Promise<void>>>;
@@ -59,10 +63,12 @@ describe('DriveBackupActions', () => {
   beforeEach(() => {
     connection = signal<DriveConnection | undefined>(undefined);
     activeOperation = signal<DriveOperation | undefined>(undefined);
+    passphrasePending = signal(false);
     online = signal(true);
     driveBackup = {
       connection,
       activeOperation,
+      passphrasePending,
       load: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
       connect: vi.fn<() => Promise<void>>().mockImplementation(() => {
         connection.set(account);
@@ -86,7 +92,79 @@ describe('DriveBackupActions', () => {
     });
   });
   afterEach(() => {
+    localStorage.clear();
     vi.restoreAllMocks();
+  });
+
+  describe('whether uploads are encrypted', () => {
+    const note = () =>
+      Array.from(element().querySelectorAll('.note'))
+        .map((item) => item.textContent.replace(/\s+/g, ' ').trim())
+        .join(' | ');
+    const setting = () => TestBed.inject(BackupEncryptionSettingService);
+
+    it.each<[string, boolean, boolean, string]>([
+      [
+        'off, not connected',
+        false,
+        false,
+        'Back up to a “PocketDiscipline Backups” folder in your Google Drive. The files there are not encrypted.',
+      ],
+      [
+        'on, not connected',
+        true,
+        false,
+        'Back up to a “PocketDiscipline Backups” folder in your Google Drive. Each backup is locked with a passphrase.',
+      ],
+      ['off, connected', false, true, 'Backups to Drive are not encrypted.'],
+      ['on, connected', true, true, 'Backups to Drive are locked with a passphrase.'],
+    ])('says so with encryption %s', (_case, encrypted, connected, expected) => {
+      setting().setEnabled(encrypted);
+      if (connected) connection.set(account);
+      create();
+      expect(note()).toBe(expected);
+    });
+
+    it('changes the line as soon as the setting changes', () => {
+      connection.set(account);
+      create();
+      setting().setEnabled(true);
+      fixture.detectChanges();
+      expect(note()).toBe('Backups to Drive are locked with a passphrase.');
+      setting().setEnabled(false);
+      fixture.detectChanges();
+      expect(note()).toBe('Backups to Drive are not encrypted.');
+    });
+
+    it.each([
+      [
+        'too large to lock',
+        'too-large',
+        'This backup is too large to lock with a passphrase. Turn off Encrypt backups to make a plain one.',
+      ],
+      ['impossible to lock', 'lock-failed', "Couldn't lock the backup. Try again, or turn off Encrypt backups."],
+    ] as const)('says a backup %s is that, not that Drive failed', async (_case, code, message) => {
+      connection.set(account);
+      driveBackup.backUp.mockRejectedValue(new BackupExportError(code, message));
+      create();
+      button('Back up to Drive')?.click();
+      await settle();
+      expect(alert()).toBe(message);
+      expect(snackBar.show).not.toHaveBeenCalled();
+    });
+
+    it('shows no backup progress while the passphrase dialog is open, but keeps the actions locked', () => {
+      connection.set(account);
+      activeOperation.set('backup');
+      passphrasePending.set(true);
+      create();
+      expect(element().querySelector('[role="status"]')).toBeNull();
+      expect(text()).not.toContain('Backing up to Google Drive');
+      expect(button('Back up to Drive')?.disabled).toBe(true);
+      passphrasePending.set(false);
+      fixture.detectChanges();
+      expect(element().querySelector('[role="status"]')?.textContent).toContain('Backing up to Google Drive…');
+    });
   });
 
   describe('not connected', () => {

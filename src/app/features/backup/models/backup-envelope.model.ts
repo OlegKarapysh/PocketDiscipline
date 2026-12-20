@@ -1,12 +1,5 @@
-import type { BACKUP_FORMAT } from '../constants/backup-format.const';
 import type { BackupData } from './backup-data.type';
+import type { BackupHeader } from './backup-header.model';
 
-export interface BackupEnvelope {
-  format: typeof BACKUP_FORMAT;
-  formatVersion: number;
-  schemaVersion: number;
-  appVersion: string;
-  exportedAt: string;
-  encrypted: false;
-  data: BackupData;
-}
+/** A plain backup file: the header with `encrypted: false` and the table data, as spec 014 writes it. */
+export type BackupEnvelope = BackupHeader & { encrypted: false; data: BackupData };

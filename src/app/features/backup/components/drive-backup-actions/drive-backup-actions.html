@@ -2,9 +2,21 @@
   <p class="account">
     Connected as <span class="email">{{ account.email }}</span>
   </p>
+  <p class="note">
+    @if (encrypted()) {
+      Backups to Drive are locked with a passphrase.
+    } @else {
+      Backups to Drive are not encrypted.
+    }
+  </p>
 } @else {
   <p class="note">
-    Back up to a “PocketDiscipline Backups” folder in your Google Drive. The files there are not encrypted.
+    Back up to a “PocketDiscipline Backups” folder in your Google Drive.
+    @if (encrypted()) {
+      Each backup is locked with a passphrase.
+    } @else {
+      The files there are not encrypted.
+    }
   </p>
 }
 @if (status(); as text) {

@@ -4,6 +4,7 @@ import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
 import { MAX_BACKUP_BYTES } from '../constants/backup-import.const';
 import { backupFixture, largeBackupFixture } from '../testing/backup.fixture';
+import type { BackupEnvelope } from '../models/backup-envelope.model';
 import { BackupValidationService } from './backup-validation.service';
 import { BACKUP_FIELDS } from '../validation/backup-schema.const';
 
@@ -59,13 +60,88 @@ describe('BackupValidationService', () => {
     }
   });
 
-  it('refuses an encrypted header before requiring data, after newer-version refusal', async () => {
-    const { data: _data, ...header } = backupFixture();
-    await expect(service.validate(file({ ...header, encrypted: true }), 11)).rejects.toMatchObject({
-      code: 'encryption-unsupported',
+  describe('encrypted files', () => {
+    const { data: _data, encrypted: _plain, ...header } = backupFixture();
+    const encryption = {
+      algorithm: 'AES-256-GCM',
+      kdf: 'PBKDF2-SHA-256',
+      iterations: 600000,
+      salt: 'AAECAwQFBgcICQoLDA0ODw==',
+      iv: 'oKGio6Slpqeoqaqr',
+      ciphertext: 'T67YKtWI+GkcXH8ueBRpvv/Dn00z0ByfKgELWgeKO09aNRVQ',
+    };
+    const locked = (block: unknown = encryption, extra: object = {}) => ({
+      ...header,
+      encrypted: true,
+      encryption: block,
+      ...extra,
     });
-    await expect(service.validate(file({ ...header, encrypted: true, schemaVersion: 12 }), 11)).rejects.toMatchObject({
-      code: 'update-required',
+
+    it('returns a valid encrypted file as an encrypted envelope without reading data', async () => {
+      expect(await service.validate(file(locked()), 11)).toEqual(locked());
+    });
+
+    it('refuses a newer encrypted file before anything about encryption', async () => {
+      await expect(service.validate(file({ ...header, encrypted: true, schemaVersion: 12 }), 11)).rejects.toMatchObject(
+        {
+          code: 'update-required',
+        },
+      );
+    });
+
+    it('refuses a plain file that carries an encryption block', async () => {
+      await expect(service.validate(file({ ...backupFixture(), encryption }), 11)).rejects.toMatchObject({
+        code: 'invalid-header',
+      });
+    });
+
+    it.each<[string, unknown]>([
+      ['a data key', locked(encryption, { data: backupFixture().data })],
+      ['no block', { ...header, encrypted: true }],
+      ['a block that is not an object', locked('AES-256-GCM')],
+      ['a block that is an array', locked([encryption])],
+      ['no algorithm', locked({ ...encryption, algorithm: undefined })],
+      ['an algorithm that is not a string', locked({ ...encryption, algorithm: 256 })],
+      ['no kdf', locked({ ...encryption, kdf: undefined })],
+      ['a kdf that is not a string', locked({ ...encryption, kdf: null })],
+      ['an extra field', locked({ ...encryption, memory: 65536 })],
+      ['a missing field', locked({ ...encryption, ciphertext: undefined })],
+      ['iterations as a string', locked({ ...encryption, iterations: '600000' })],
+      ['a salt that is not a string', locked({ ...encryption, salt: [0, 1, 2] })],
+      [
+        'whitespace in the base64',
+        locked({ ...encryption, ciphertext: `${encryption.ciphertext.slice(0, 8)} ${encryption.ciphertext.slice(8)}` }),
+      ],
+      ['missing padding', locked({ ...encryption, salt: 'AAECAwQFBgcICQoLDA0ODw' })],
+      ['non-canonical trailing bits', locked({ ...encryption, salt: 'AAECAwQFBgcICQoLDA0ODx==' })],
+      ['characters outside base64', locked({ ...encryption, iv: 'oKGio6Slpqeoqa*r' })],
+      ['a 15-byte salt', locked({ ...encryption, salt: 'AAECAwQFBgcICQoLDA0O' })],
+      ['an 11-byte IV', locked({ ...encryption, iv: 'oKGio6Slpqeoqao=' })],
+      ['a 16-byte ciphertext', locked({ ...encryption, ciphertext: 'MDEyMzQ1Njc4OTo7PD0+Pw==' })],
+      ['iterations of 599 999', locked({ ...encryption, iterations: 599999 })],
+      ['iterations of 1.5', locked({ ...encryption, iterations: 1.5 })],
+    ])('refuses %s as an invalid header', async (_case, value) => {
+      await expect(service.validate(file(value), 11)).rejects.toMatchObject({ code: 'invalid-header' });
+    });
+
+    it.each<[string, unknown]>([
+      ['an unknown algorithm', locked({ ...encryption, algorithm: 'ChaCha20-Poly1305' })],
+      ['an unknown kdf', locked({ ...encryption, kdf: 'scrypt' })],
+      ['iterations of 10 000 001', locked({ ...encryption, iterations: 10_000_001 })],
+    ])('refuses %s as needing an update', async (_case, value) => {
+      await expect(service.validate(file(value), 11)).rejects.toMatchObject({ code: 'update-required' });
+    });
+
+    it('checks the method before its fields: a later KDF with its own parameters needs an update', async () => {
+      const { iterations: _iterations, ...rest } = encryption;
+      await expect(
+        service.validate(file(locked({ ...rest, kdf: 'Argon2id', memory: 65536 })), 11),
+      ).rejects.toMatchObject({ code: 'update-required' });
+    });
+
+    it('accepts the largest iteration count it can read', async () => {
+      const value = locked({ ...encryption, iterations: 10_000_000 });
+      expect(await service.validate(file(value), 11)).toEqual(value);
     });
   });
 
@@ -165,7 +241,10 @@ describe('BackupValidationService', () => {
     const bytes = new TextEncoder().encode(text).length;
     expect(bytes).toBeLessThan(MAX_BACKUP_BYTES);
     const started = performance.now();
-    const result = await service.validate({ size: bytes, text: () => Promise.resolve(text) } as File, 11);
+    const result = (await service.validate(
+      { size: bytes, text: () => Promise.resolve(text) } as File,
+      11,
+    )) as BackupEnvelope;
     expect(result.data['dailyTaskCompletions']).toHaveLength(36_500);
     expect(result.data['pomodoroSessions']).toHaveLength(21_900);
     console.info(

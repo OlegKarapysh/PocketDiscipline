@@ -11,6 +11,23 @@
   margin: 0;
 }
 
+.encryption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: t.space(2);
+
+  mat-slide-toggle {
+    min-height: t.$touch-target;
+    min-width: 0;
+  }
+}
+
+.encryption-explanation {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+  margin: 0;
+}
+
 .last-backup {
   font: var(--mat-sys-label-large);
   color: var(--mat-sys-on-surface-variant);
