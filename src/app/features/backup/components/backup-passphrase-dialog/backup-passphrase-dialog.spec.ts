@@ -140,6 +140,29 @@ describe('BackupPassphraseDialog', () => {
         button('Lock and continue').click();
       },
     ],
+  ])('shows no error while it closes with %s', async (_action, close) => {
+    await type('synthetic passphrase');
+    fields()[0].dispatchEvent(new Event('blur'));
+    await settle();
+    close();
+    TestBed.tick();
+    expect(errors()).toEqual([]);
+    await result;
+  });
+
+  it.each([
+    [
+      'Cancel',
+      () => {
+        button('Cancel').click();
+      },
+    ],
+    [
+      'Lock and continue',
+      () => {
+        button('Lock and continue').click();
+      },
+    ],
   ])('keeps no passphrase after closing with %s', async (_action, close) => {
     const dialog = ref.componentInstance;
     await type('synthetic passphrase');

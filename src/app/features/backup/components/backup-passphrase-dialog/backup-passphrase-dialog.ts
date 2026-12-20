@@ -1,5 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormField, FormRoot, form, maxLength, minLengthError, submit, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -51,13 +50,11 @@ export class BackupPassphraseDialog {
   );
 
   constructor() {
-    // Esc and the backdrop close the dialog without passing through this component, so clear it here.
-    this.dialogRef
-      .beforeClosed()
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => {
-        this.model.set(EMPTY);
-      });
+    // Cleared on destroy, which every way of closing reaches (Esc and the backdrop bypass this component).
+    // Clearing as the close starts would show "Use at least 8 characters." during the exit animation.
+    inject(DestroyRef).onDestroy(() => {
+      this.model.set(EMPTY);
+    });
   }
 
   cancel(): void {
