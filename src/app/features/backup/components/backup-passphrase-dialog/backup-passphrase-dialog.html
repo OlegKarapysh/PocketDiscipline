@@ -1,0 +1,48 @@
+<h2 mat-dialog-title>Lock this backup</h2>
+<mat-dialog-content>
+  <form class="fields" [formRoot]="passphraseForm">
+    <p class="text">
+      Type a passphrase for this backup. You'll need it to restore. If you forget it, the backup can't be opened.
+    </p>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Passphrase</mat-label>
+      <input
+        matInput
+        autocomplete="new-password"
+        cdkFocusInitial
+        [type]="visible() ? 'text' : 'password'"
+        [formField]="passphraseForm.passphrase"
+      />
+      <button
+        mat-icon-button
+        matSuffix
+        type="button"
+        [attr.aria-label]="visible() ? 'Hide passphrase' : 'Show passphrase'"
+        (click)="toggleVisible()"
+      >
+        <mat-icon>{{ visible() ? 'visibility_off' : 'visibility' }}</mat-icon>
+      </button>
+      @for (error of passphraseForm.passphrase().errors(); track error.kind) {
+        <mat-error>{{ error.message }}</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Type it again</mat-label>
+      <input
+        matInput
+        autocomplete="new-password"
+        [type]="visible() ? 'text' : 'password'"
+        [formField]="passphraseForm.confirmation"
+      />
+      @for (error of passphraseForm.confirmation().errors(); track error.kind) {
+        <mat-error>{{ error.message }}</mat-error>
+      }
+    </mat-form-field>
+    <!-- Enter in either field submits the form; the visible button lives in the dialog actions. -->
+    <button type="submit" hidden></button>
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="cancel()">Cancel</button>
+  <button mat-flat-button type="button" (click)="lock()">Lock and continue</button>
+</mat-dialog-actions>

@@ -9,6 +9,9 @@ import type { DriveConnection } from '../models/drive-connection.model';
 import { DriveError } from '../models/drive-error.model';
 import type { DriveErrorKind } from '../models/drive-error-kind.type';
 import { BackupExportService } from './backup-export.service';
+import { BackupPassphraseService } from './backup-passphrase.service';
+import { BackupExportError } from '../models/backup-export-error.model';
+import type { EncryptedBackupEnvelope } from '../models/encrypted-backup-envelope.model';
 import { DriveBackupService } from './drive-backup.service';
 import { DriveConnectionService } from './drive-connection.service';
 import { GoogleAuthService } from './google-auth.service';
@@ -122,6 +125,53 @@ describe('DriveBackupService', () => {
     it('asks for the token before it awaits anything, hinting the connected email', () => {
       void service.backUp();
       expect(auth.token).toHaveBeenCalledWith(connection.email);
+    });
+
+    describe('with Encrypt backups on', () => {
+      const protection = { encrypted: true as const, passphrase: 'synthetic passphrase' };
+      const forBackup = () => vi.spyOn(TestBed.inject(BackupPassphraseService), 'forBackup');
+
+      it('asks Google for the token before it asks for the passphrase', async () => {
+        const asked = forBackup().mockResolvedValue(protection);
+        const backingUp = service.backUp();
+        expect(auth.token).toHaveBeenCalled();
+        expect(asked).not.toHaveBeenCalled();
+        await backingUp;
+        expect(auth.token.mock.invocationCallOrder[0]).toBeLessThan(asked.mock.invocationCallOrder[0]);
+      });
+
+      it('uploads the encrypted file, tagged with its export time', async () => {
+        forBackup().mockResolvedValue(protection);
+        const create = vi.spyOn(TestBed.inject(BackupExportService), 'createBackup');
+        await service.backUp();
+        expect(create).toHaveBeenCalledWith(protection);
+        const file: File = await (create.mock.results[0].value as Promise<File>);
+        const envelope = JSON.parse(await file.text()) as EncryptedBackupEnvelope;
+        expect(envelope.encrypted).toBe(true);
+        expect(drive.upload).toHaveBeenCalledWith('token-1', file, envelope.exportedAt, 'folder-1');
+        expect(new Date(file.lastModified).toISOString()).toBe(envelope.exportedAt);
+        expect(await lastExportedAt()).toEqual(expect.any(Number));
+      });
+
+      it('ends as cancelled, uploading nothing, when the passphrase dialog is cancelled', async () => {
+        forBackup().mockResolvedValue(undefined);
+        const create = vi.spyOn(TestBed.inject(BackupExportService), 'createBackup');
+        await expect(service.backUp()).rejects.toEqual(new DriveError('cancelled'));
+        expect(create).not.toHaveBeenCalled();
+        expect(drive.upload).not.toHaveBeenCalled();
+        expect(await lastExportedAt()).toBeUndefined();
+        expect(service.activeOperation()).toBeUndefined();
+      });
+
+      it('passes a backup too large to lock through as it is, uploading nothing', async () => {
+        forBackup().mockResolvedValue(protection);
+        const tooLarge = new BackupExportError('too-large', 'too large');
+        vi.spyOn(TestBed.inject(BackupExportService), 'createBackup').mockRejectedValue(tooLarge);
+        await expect(service.backUp()).rejects.toBe(tooLarge);
+        expect(drive.findFolder).not.toHaveBeenCalled();
+        expect(drive.upload).not.toHaveBeenCalled();
+        expect(await lastExportedAt()).toBeUndefined();
+      });
     });
 
     it('uploads exactly the file Export data would produce, tagged with its export time', async () => {

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,6 +7,9 @@ import { from } from 'rxjs';
 import { UserService } from '../../../../core/services/user.service';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 import { BackupExportService } from '../../services/backup-export.service';
+import { BackupPassphraseService } from '../../services/backup-passphrase.service';
+import { BackupEncryptionSettingService } from '../../services/backup-encryption-setting.service';
+import { BackupExportError } from '../../models/backup-export-error.model';
 import { FileSharingService } from '../../services/file-sharing.service';
 import type { BackupFile } from '../../models/backup-file.model';
 import type { BackupState } from '../../models/backup-state.type';
@@ -22,6 +25,7 @@ export class BackupExportActions {
   readonly disabled = input(false);
   readonly busy = output<boolean>();
   private readonly backup = inject(BackupExportService);
+  private readonly passphrase = inject(BackupPassphraseService);
   private readonly sharing = inject(FileSharingService);
   private readonly snackBar = inject(SnackBarService);
   private readonly destroyRef = inject(DestroyRef);
@@ -41,6 +45,15 @@ export class BackupExportActions {
           this.reset();
         },
       });
+    // A file held for a second tap was made under the old setting: changing it must not share that file
+    // (FR-004). The card is idle while a file is held, so the toggle can change under it.
+    const encrypted = inject(BackupEncryptionSettingService).enabled;
+    effect(() => {
+      encrypted();
+      untracked(() => {
+        if (this.ready()) this.reset();
+      });
+    });
   }
   async export(): Promise<void> {
     if (this.preparing() || this.disabled()) return;
@@ -72,14 +85,25 @@ export class BackupExportActions {
     await this.save(file);
   }
 
-  // Undefined when the card was destroyed meanwhile or the backup failed; the failure is already reported.
+  // Undefined when the card was destroyed meanwhile, the passphrase dialog was cancelled or the backup
+  // failed; the failure is already reported.
   private async prepare(): Promise<BackupFile | undefined> {
+    let encrypted = false;
     try {
-      const file = await this.backup.createBackup();
+      const protection = await this.passphrase.forBackup();
+      if (this.destroyed()) return undefined;
+      if (!protection) {
+        this.reset();
+        return undefined;
+      }
+      encrypted = protection.encrypted;
+      const file = await this.backup.createBackup(protection);
       return this.destroyed() ? undefined : file;
     } catch (error) {
       if (this.destroyed()) return undefined;
-      this.snackBar.error(error, "Couldn't prepare the backup.");
+      if (error instanceof BackupExportError) this.snackBar.show(error.message);
+      else if (encrypted) this.snackBar.show("Couldn't lock the backup. Try again, or turn off Encrypt backups.");
+      else this.snackBar.error(error, "Couldn't prepare the backup.");
       this.reset();
       return undefined;
     }

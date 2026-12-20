@@ -1,0 +1,17 @@
+@use '../../../../../styles/tokens' as t;
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: t.space(3);
+}
+
+.text {
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+mat-error {
+  overflow-wrap: anywhere;
+}

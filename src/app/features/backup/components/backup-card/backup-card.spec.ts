@@ -179,6 +179,10 @@ describe('BackupCard', () => {
     expect(element().querySelector('[aria-busy="true"]')).not.toBeNull();
     primary().click();
     download().click();
+    await vi.waitFor(() => {
+      expect(create).toHaveBeenCalled();
+    });
+    await fixture.whenStable();
     expect(create).toHaveBeenCalledTimes(1);
     finish(file);
     await settle();

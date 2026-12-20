@@ -3,18 +3,21 @@ import type { DriveBackupEntry } from '../models/drive-backup-entry.model';
 import { DriveError } from '../models/drive-error.model';
 import type { DriveOperation } from '../models/drive-operation.type';
 import { BackupExportService } from './backup-export.service';
+import { BackupPassphraseService } from './backup-passphrase.service';
 import { DriveConnectionService } from './drive-connection.service';
 import { GoogleAuthService } from './google-auth.service';
 import { GoogleDriveService } from './google-drive.service';
 
 // Every method that may need Google's window asks for the token as its first statement, before any await,
-// so the request still runs inside the user's tap (contracts/google-access.md, "The tap rule").
+// so the request still runs inside the user's tap (contracts/google-access.md, "The tap rule"). A backup
+// asks for its passphrase only after that, so the passphrase dialog never uses up the tap (spec 016).
 @Service()
 export class DriveBackupService {
   private readonly auth = inject(GoogleAuthService);
   private readonly drive = inject(GoogleDriveService);
   private readonly connections = inject(DriveConnectionService);
   private readonly exporter = inject(BackupExportService);
+  private readonly passphrase = inject(BackupPassphraseService);
   private readonly operation = signal<DriveOperation | undefined>(undefined);
   private verifiedToken?: { token: string; email: string };
   private reselectAccount = false;
@@ -52,6 +55,8 @@ export class DriveBackupService {
   /**
    * Stores the backup that Export data would produce as a new file in the Drive folder, creating the
    * folder when it is missing. Last backup is recorded only once Drive confirms the file (FR-011).
+   * Rejects with DriveError `cancelled` when the passphrase dialog is cancelled, and with
+   * BackupExportError `too-large` when the backup is too large to lock.
    */
   async backUp(): Promise<void> {
     if (this.operation()) throw new DriveError('busy');
@@ -60,7 +65,9 @@ export class DriveBackupService {
       const expected = this.connection()?.email;
       const granted = this.requestToken(expected);
       const token = await this.verifyToken(granted, expected);
-      const file = await this.exporter.createBackup();
+      const protection = await this.passphrase.forBackup();
+      if (!protection) throw new DriveError('cancelled');
+      const file = await this.exporter.createBackup(protection);
       // createBackup() stamps the file with the envelope's exportedAt.
       const exportedAt = new Date(file.lastModified).toISOString();
       await this.guard(
