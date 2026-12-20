@@ -59,8 +59,9 @@ shared or uploaded to Drive, with a passphrase the user types each time. The fil
 [encrypted-backup-file.md](../specs/016-backup-encryption/contracts/encrypted-backup-file.md).
 
 - **What it protects**: the backup file once it leaves the device. Without the passphrase the file's
-  data cannot be read, and a changed byte anywhere in it, including the readable header, makes the
-  restore refuse it rather than import altered data.
+  data cannot be read. Changing any byte of the encrypted data, or any value of the readable header
+  or the key parameters, makes the restore refuse it rather than import altered data. Layout that
+  carries no value, such as indentation or key order, is not checked.
 - **What it does not protect**: the data on this device, which stays in IndexedDB unencrypted (see the
   top of this page), and the readable header: the export time, the app version and the format and
   schema versions are visible to anyone holding the file. A weak passphrase can be guessed offline.
