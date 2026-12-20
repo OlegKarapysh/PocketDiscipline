@@ -10,6 +10,7 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { SectionCard } from '../../../../shared/components/section-card/section-card';
 import { BackupImportService } from '../../services/backup-import.service';
 import type { ValidatedBackup } from '../../models/validated-backup.model';
+import type { LockedBackup } from '../../models/locked-backup.model';
 import type { BackupImportState } from '../../models/backup-import-state.type';
 import type { DeviceSnapshot } from '../../models/device-snapshot.model';
 import type { BackupComparison } from '../../models/backup-comparison.model';
@@ -20,6 +21,7 @@ import { ConfirmService } from '../../../../shared/services/confirm.service';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 import { BackupExportActions } from '../../components/backup-export-actions/backup-export-actions';
 import { DriveBackupList } from '../../components/drive-backup-list/drive-backup-list';
+import { BackupUnlockForm } from '../../components/backup-unlock-form/backup-unlock-form';
 
 @Component({
   selector: 'app-data-import-page',
@@ -33,6 +35,7 @@ import { DriveBackupList } from '../../components/drive-backup-list/drive-backup
     Amount,
     BackupExportActions,
     DriveBackupList,
+    BackupUnlockForm,
   ],
   templateUrl: './data-import-page.html',
   styleUrl: './data-import-page.scss',
@@ -47,6 +50,8 @@ export class DataImportPage {
   readonly state = signal<BackupImportState>('idle');
   readonly error = signal<string | undefined>(undefined);
   readonly prepared = signal<ValidatedBackup | undefined>(undefined);
+  readonly locked = signal<LockedBackup | undefined>(undefined);
+  readonly unlockError = signal<string | undefined>(undefined);
   readonly filename = signal('');
   private readonly baseline = signal<DeviceSnapshot | undefined>(undefined);
   readonly safetyBusy = signal(false);
@@ -55,7 +60,7 @@ export class DataImportPage {
     () =>
       this.safetyBusy() ||
       this.driveBusy() ||
-      ['checking', 'confirming', 'replacing', 'success'].includes(this.state()),
+      ['checking', 'unlocking', 'confirming', 'replacing', 'success'].includes(this.state()),
   );
   readonly comparison = computed<BackupComparison | undefined>(() => {
     const prepared = this.prepared();
@@ -87,6 +92,8 @@ export class DataImportPage {
     if (this.safetyBusy() || ['confirming', 'replacing', 'success'].includes(this.state())) return;
     const generation = ++this.generation;
     this.prepared.set(undefined);
+    this.locked.set(undefined);
+    this.unlockError.set(undefined);
     this.baseline.set(undefined);
     this.error.set(undefined);
     this.filename.set(file.name);
@@ -95,10 +102,41 @@ export class DataImportPage {
       const [prepared, baseline] = await Promise.all([this.importer.prepare(file), this.importer.snapshot()]);
       if (this.destroyed() || generation !== this.generation) return;
       this.baseline.set(baseline);
+      if ('locked' in prepared) {
+        this.locked.set(prepared);
+        this.state.set('locked');
+        return;
+      }
       this.prepared.set(prepared);
       this.state.set('review');
     } catch (error) {
       if (this.destroyed() || generation !== this.generation) return;
+      this.error.set(error instanceof Error ? error.message : 'Could not check this backup. Select the file again.');
+      this.state.set('error');
+    }
+  }
+
+  /** Tries a passphrase on the locked backup; a wrong one keeps it locked for another try (FR-015). */
+  async unlock(passphrase: string): Promise<void> {
+    const locked = this.locked();
+    if (this.state() !== 'locked' || !locked) return;
+    const generation = this.generation;
+    this.unlockError.set(undefined);
+    this.state.set('unlocking');
+    try {
+      const prepared = await this.importer.unlock(locked, passphrase);
+      if (this.destroyed() || generation !== this.generation) return;
+      this.locked.set(undefined);
+      this.prepared.set(prepared);
+      this.state.set('review');
+    } catch (error) {
+      if (this.destroyed() || generation !== this.generation) return;
+      if (error instanceof BackupImportError && error.code === 'wrong-passphrase') {
+        this.unlockError.set(error.message);
+        this.state.set('locked');
+        return;
+      }
+      this.locked.set(undefined);
       this.error.set(error instanceof Error ? error.message : 'Could not check this backup. Select the file again.');
       this.state.set('error');
     }

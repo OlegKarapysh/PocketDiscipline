@@ -6,7 +6,6 @@ export class BackupImportError extends Error {
       | 'invalid-json'
       | 'invalid-header'
       | 'update-required'
-      | 'encryption-unsupported'
       | 'wrong-passphrase'
       | 'unsupported-version'
       | 'invalid-row'

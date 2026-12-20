@@ -2,6 +2,9 @@ import { Service, inject } from '@angular/core';
 import { DbService } from '../../../database/db.service';
 import { BackupSchemaService } from './backup-schema.service';
 import { BackupValidationService } from './backup-validation.service';
+import { BackupEncryptionService } from './backup-encryption.service';
+import type { BackupHeader } from '../models/backup-header.model';
+import type { LockedBackup } from '../models/locked-backup.model';
 import type { ValidatedBackup } from '../models/validated-backup.model';
 import type { DeviceSnapshot } from '../models/device-snapshot.model';
 import type { BackupData } from '../models/backup-data.type';
@@ -14,19 +17,41 @@ import { isRow } from '../validation/is-row';
 export class BackupImportService {
   private readonly db = inject(DbService);
   private readonly validation = inject(BackupValidationService);
+  private readonly encryption = inject(BackupEncryptionService);
   private readonly schema = inject(BackupSchemaService);
   private readonly timer = inject(PomodoroTimerService);
 
-  async prepare(file: File): Promise<ValidatedBackup> {
+  /**
+   * Checks a backup without writing anything. A plain file comes back ready for review; an encrypted one
+   * comes back locked, with only its readable header, until `unlock()` is given its passphrase.
+   */
+  async prepare(file: File): Promise<ValidatedBackup | LockedBackup> {
     const envelope = await this.validation.validate(file, this.db.verno);
-    const transformed = envelope.schemaVersion !== this.db.verno;
+    if (envelope.encrypted) {
+      const { encrypted: _encrypted, encryption, ...header } = envelope;
+      return { locked: true, header, encryption };
+    }
+    const { encrypted: _encrypted, data, ...header } = envelope;
+    return this.review(header, data);
+  }
+
+  /**
+   * Decrypts a locked backup and checks it exactly as `prepare()` checks a plain file. Rejects with
+   * BackupImportError `wrong-passphrase` for a wrong passphrase or an altered file; the backup stays
+   * locked and may be tried again. Writes nothing.
+   */
+  async unlock(locked: LockedBackup, passphrase: string): Promise<ValidatedBackup> {
+    const data = await this.encryption.decrypt(locked.header, locked.encryption, passphrase);
+    return this.review(locked.header, this.validation.validateData(data, locked.header.schemaVersion));
+  }
+
+  // The one path from data checked at its own schema to a reviewable backup, for plain and unlocked files alike.
+  private review(header: BackupHeader, source: BackupData): ValidatedBackup {
+    const transformed = header.schemaVersion !== this.db.verno;
     // A current-schema file was already validated against this schema; only upgraded data is checked again.
     const data = transformed
-      ? this.validation.validateData(
-          this.schema.upgrade(envelope.data, envelope.schemaVersion, this.db.verno),
-          this.db.verno,
-        )
-      : envelope.data;
+      ? this.validation.validateData(this.schema.upgrade(source, header.schemaVersion, this.db.verno), this.db.verno)
+      : source;
     const profile = data['users'][0];
     if (
       typeof profile !== 'object' ||
@@ -36,7 +61,7 @@ export class BackupImportService {
     )
       throw new Error('The backup profile is invalid.');
     return {
-      envelope: { ...envelope, data },
+      envelope: { ...header, encrypted: false, data },
       transformed,
       counts: Object.fromEntries(Object.entries(data).map(([table, rows]) => [table, rows.length])),
       balance: profile.balance,

@@ -1,1 +1,2 @@
-export type BackupImportState = 'idle' | 'checking' | 'review' | 'confirming' | 'replacing' | 'error' | 'success';
+export type BackupImportState =
+  'idle' | 'checking' | 'locked' | 'unlocking' | 'review' | 'confirming' | 'replacing' | 'error' | 'success';

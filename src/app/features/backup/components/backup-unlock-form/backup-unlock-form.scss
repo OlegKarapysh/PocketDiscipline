@@ -1,0 +1,28 @@
+@use '../../../../../styles/tokens' as t;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.unlock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: t.space(3);
+
+  mat-form-field {
+    width: 100%;
+  }
+
+  button[type='submit'] {
+    min-height: t.$touch-target;
+  }
+}
+
+.error {
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-error);
+  overflow-wrap: anywhere;
+}

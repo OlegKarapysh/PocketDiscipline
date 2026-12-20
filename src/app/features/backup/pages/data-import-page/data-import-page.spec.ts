@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BackupImportError } from '../../models/backup-import-error.model';
 import { BackupImportService } from '../../services/backup-import.service';
 import type { ValidatedBackup } from '../../models/validated-backup.model';
+import type { LockedBackup } from '../../models/locked-backup.model';
 import { backupFixture } from '../../testing/backup.fixture';
 import { DataImportPage } from './data-import-page';
 import { of, EMPTY } from 'rxjs';
@@ -34,7 +35,8 @@ describe('DataImportPage', () => {
       listBackups: vi.fn().mockResolvedValue([driveEntry]),
       fetchBackup,
     };
-    const prepare = vi.fn<(file: File) => Promise<ValidatedBackup>>().mockResolvedValue(prepared);
+    const prepare = vi.fn<(file: File) => Promise<ValidatedBackup | LockedBackup>>().mockResolvedValue(prepared);
+    const unlock = vi.fn<(locked: LockedBackup, passphrase: string) => Promise<ValidatedBackup>>();
     const baseline: DeviceSnapshot = { canonical: 'baseline', counts: {}, balance: 100 };
     const snapshot = vi.fn().mockResolvedValue(baseline);
     const replace = vi.fn().mockResolvedValue(undefined);
@@ -43,7 +45,7 @@ describe('DataImportPage', () => {
     const show = vi.fn();
     TestBed.configureTestingModule({
       providers: [
-        { provide: BackupImportService, useValue: { prepare, snapshot, replace } },
+        { provide: BackupImportService, useValue: { prepare, unlock, snapshot, replace } },
         { provide: ConfirmService, useValue: { ask } },
         { provide: Router, useValue: { navigate } },
         { provide: SnackBarService, useValue: { show } },
@@ -55,7 +57,7 @@ describe('DataImportPage', () => {
     fixture.detectChanges();
     const input = (fixture.nativeElement as HTMLElement).querySelector('input')!;
     Object.defineProperty(input, 'files', { configurable: true, value: [new File(['{}'], 'backup.txt')] });
-    return { fixture, input, prepare, snapshot, replace, ask, navigate, show, fetchBackup };
+    return { fixture, input, prepare, unlock, snapshot, replace, ask, navigate, show, fetchBackup };
   }
   it('clears previous eligibility immediately and ignores stale selection results', async () => {
     const { fixture, input, prepare } = setup();
@@ -91,7 +93,7 @@ describe('DataImportPage', () => {
   });
   it.each([
     'Could not read this backup.',
-    'Encrypted backups are not supported yet.',
+    'This encrypted backup is incomplete or damaged.',
     'Update the app first to import this backup.',
   ])('shows rejection without eligibility: %s', async (message) => {
     const { fixture, input, prepare } = setup();
@@ -208,6 +210,125 @@ describe('DataImportPage', () => {
     expect(replace).not.toHaveBeenCalled();
     expect(fixture.componentInstance.prepared()).toBe(prepared);
   });
+  describe('with an encrypted backup', () => {
+    const { data: _data, encrypted: _encrypted, ...header } = backupFixture();
+    const locked: LockedBackup = {
+      locked: true,
+      header,
+      encryption: {
+        algorithm: 'AES-256-GCM',
+        kdf: 'PBKDF2-SHA-256',
+        iterations: 600000,
+        salt: 'AAECAwQFBgcICQoLDA0ODw==',
+        iv: 'oKGio6Slpqeoqaqr',
+        ciphertext: 'T67YKtWI+GkcXH8ueBRpvv/Dn00z0ByfKgELWgeKO09aNRVQ',
+      },
+    };
+    const wrong = 'Wrong passphrase, or the file is damaged. Check the passphrase and try again.';
+    const element = (fixture: { nativeElement: unknown }) => fixture.nativeElement as HTMLElement;
+    const text = (fixture: { nativeElement: unknown }) => element(fixture).textContent.replace(/\s+/g, ' ');
+    const headings = (fixture: { nativeElement: unknown }) =>
+      [...element(fixture).querySelectorAll('h2, h3')].map((heading) => heading.textContent.trim());
+    const lockedSetup = async () => {
+      const context = setup();
+      context.prepare.mockResolvedValue(locked);
+      await context.fixture.componentInstance.pickFile(context.input);
+      context.fixture.detectChanges();
+      return context;
+    };
+
+    it('shows the export time and app version and asks for the passphrase, with no review yet', async () => {
+      const { fixture } = await lockedSetup();
+      expect(fixture.componentInstance.state()).toBe('locked');
+      expect(headings(fixture)).toContain('Unlock backup');
+      expect(text(fixture)).toContain(`App ${header.appVersion}`);
+      expect(text(fixture)).toContain('This backup is locked. Type the passphrase it was made with.');
+      expect(element(fixture).querySelector('app-backup-unlock-form')).not.toBeNull();
+      expect(headings(fixture)).not.toContain('Review backup');
+      expect(text(fixture)).not.toContain('Replace data');
+      expect(text(fixture)).not.toContain('Export current data');
+    });
+
+    it('is busy and says so while unlocking', async () => {
+      const { fixture, unlock } = await lockedSetup();
+      unlock.mockReturnValue(new Promise(() => undefined));
+      void fixture.componentInstance.unlock('synthetic passphrase');
+      fixture.detectChanges();
+      expect(unlock).toHaveBeenCalledWith(locked, 'synthetic passphrase');
+      expect(fixture.componentInstance.state()).toBe('unlocking');
+      expect(fixture.componentInstance.busy()).toBe(true);
+      expect(element(fixture).querySelector('[role="status"]')?.textContent).toContain('Unlocking backup…');
+    });
+
+    it('returns to the unlock form with the message after a wrong passphrase, keeping the file', async () => {
+      const { fixture, unlock } = await lockedSetup();
+      unlock.mockRejectedValue(new BackupImportError('wrong-passphrase', wrong));
+      await fixture.componentInstance.unlock('wrong guess');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.state()).toBe('locked');
+      expect(element(fixture).querySelector('app-backup-unlock-form [role="alert"]')?.textContent).toContain(wrong);
+      expect(fixture.componentInstance.filename()).toBe('backup.txt');
+      expect(fixture.componentInstance.error()).toBeUndefined();
+    });
+
+    it('shows the review once the right passphrase unlocks it', async () => {
+      const { fixture, unlock } = await lockedSetup();
+      unlock.mockResolvedValue(prepared);
+      await fixture.componentInstance.unlock('synthetic passphrase');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.state()).toBe('review');
+      expect(fixture.componentInstance.prepared()).toBe(prepared);
+      expect(headings(fixture)).toContain('Review backup');
+      expect(headings(fixture)).not.toContain('Unlock backup');
+    });
+
+    it('treats a failure after decryption as a refusal of the file', async () => {
+      const { fixture, unlock } = await lockedSetup();
+      unlock.mockRejectedValue(new BackupImportError('invalid-row', 'Invalid or missing field.'));
+      await fixture.componentInstance.unlock('synthetic passphrase');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.state()).toBe('error');
+      expect(fixture.componentInstance.error()).toBe('Invalid or missing field.');
+      expect(headings(fixture)).not.toContain('Unlock backup');
+    });
+
+    it('discards a late unlock result once another file is picked', async () => {
+      const { fixture, unlock, prepare } = await lockedSetup();
+      let resolve!: (value: ValidatedBackup) => void;
+      unlock.mockReturnValue(
+        new Promise((done) => {
+          resolve = done;
+        }),
+      );
+      const unlocking = fixture.componentInstance.unlock('synthetic passphrase');
+      prepare.mockRejectedValueOnce(new BackupImportError('invalid-json', 'Invalid backup.'));
+      await fixture.componentInstance.selectFile(new File(['{}'], 'other.txt'));
+      resolve(prepared);
+      await unlocking;
+      expect(fixture.componentInstance.prepared()).toBeUndefined();
+      expect(fixture.componentInstance.state()).toBe('error');
+      expect(fixture.componentInstance.filename()).toBe('other.txt');
+    });
+
+    it('locks an encrypted backup from Google Drive the same way', async () => {
+      const { fixture, prepare } = setup();
+      prepare.mockResolvedValue(locked);
+      await fixture.componentInstance.selectFile(new File(['{}'], 'drive-backup.txt'));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.state()).toBe('locked');
+      expect(headings(fixture)).toContain('Unlock backup');
+    });
+
+    it('skips the unlock step for a plain backup', async () => {
+      const { fixture, input, unlock } = setup();
+      await fixture.componentInstance.pickFile(input);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.state()).toBe('review');
+      expect(headings(fixture)).not.toContain('Unlock backup');
+      expect(unlock).not.toHaveBeenCalled();
+    });
+  });
+
   describe('with a backup from Google Drive', () => {
     const account: DriveConnection = { email: 'ada@example.com', displayName: 'Ada', connectedAt: 1 };
     const element = (fixture: { nativeElement: unknown }) => fixture.nativeElement as HTMLElement;

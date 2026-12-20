@@ -30,6 +30,19 @@
     }
   </app-section-card>
   <app-drive-backup-list [disabled]="busy()" (picked)="selectFile($event)" (busy)="driveBusy.set($event)" />
+  @if (locked(); as file) {
+    <app-section-card heading="Unlock backup">
+      <p>Exported {{ file.header.exportedAt | date: 'medium' }} · App {{ file.header.appVersion }}</p>
+      <p>This backup is locked. Type the passphrase it was made with.</p>
+      <app-backup-unlock-form [disabled]="state() === 'unlocking'" [error]="unlockError()" (unlock)="unlock($event)" />
+      @if (state() === 'unlocking') {
+        <div class="progress" role="status">
+          <mat-progress-spinner mode="indeterminate" [diameter]="24" aria-label="Unlocking backup" />
+          Unlocking backup…
+        </div>
+      }
+    </app-section-card>
+  }
   @if (comparison(); as review) {
     <app-section-card heading="Review backup">
       <p>Exported {{ review.exportedAt | date: 'medium' }} · App {{ review.appVersion }}</p>
