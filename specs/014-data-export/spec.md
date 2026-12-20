@@ -131,7 +131,7 @@ Next to the export button, Settings tells the user when they last backed up: "La
 ## Assumptions
 
 - **Scope**: Export only. Importing a file (spec 015), a safety export before import, and passphrase encryption (spec 016) are separate specs. A reminder that nags when the backup is old is not part of this spec; showing its age is.
-- **What is backed up**: All data is in the app's local database; nothing is kept in other browser storage, so the database's tables are the whole backup. The one exception is a device setting, the Google Drive connection, which is deliberately not backed up (see "Browser storage outside the database" in `docs/schema.md`). Preferences of the browser itself (theme, installed state) are not included.
+- **What is backed up**: All data is in the app's local database; nothing is kept in other browser storage, so the database's tables are the whole backup. The exceptions are two device settings, the Google Drive connection and "Encrypt backups" (spec 016), which are deliberately not backed up (see "Browser storage outside the database" in `docs/schema.md`). Preferences of the browser itself (theme, installed state) are not included.
 - **"Success" of a share or download**: The app can only know that the user picked a share target or that the browser accepted the download; it cannot know whether the receiving app actually stored the file. That is the point at which the backup counts.
 - **App version**: The header carries whatever version the build reports, even while it is a placeholder; import relies mainly on the format and schema versions.
 - **Single user**: One profile per device, as everywhere else in the app.

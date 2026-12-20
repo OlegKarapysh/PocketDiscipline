@@ -47,10 +47,35 @@ Google Drive backup (spec 017) is the app's first feature that sends personal da
   build if it is unset) rather than committed to source control. It still ships in the compiled browser
   bundle as a public identifier, not a secret: there is no client secret, because the app uses Google
   Identity Services' browser token model and has no backend.
-- Uploads are the plain backup file, readable by anyone the user shares the Drive folder with, until
-  passphrase encryption (spec 016) ships.
+- Uploads are the same file a local backup makes: locked with a passphrase when "Encrypt backups" is on
+  (see "Backup encryption"), otherwise plain and readable by anyone the user shares the Drive folder with.
 - If a Content Security Policy is added, it must allow `script-src https://accounts.google.com/gsi/client`,
   `frame-src https://accounts.google.com/` and `connect-src https://www.googleapis.com https://accounts.google.com`.
+
+## Backup encryption
+
+"Encrypt backups" (spec 016) is a device setting that locks every backup this device makes, downloaded,
+shared or uploaded to Drive, with a passphrase the user types each time. The file format is
+[encrypted-backup-file.md](../specs/016-backup-encryption/contracts/encrypted-backup-file.md).
+
+- **What it protects**: the backup file once it leaves the device. Without the passphrase the file's
+  data cannot be read, and a changed byte anywhere in it, including the readable header, makes the
+  restore refuse it rather than import altered data.
+- **What it does not protect**: the data on this device, which stays in IndexedDB unencrypted (see the
+  top of this page), and the readable header: the export time, the app version and the format and
+  schema versions are visible to anyone holding the file. A weak passphrase can be guessed offline.
+- **Algorithms and cost**: PBKDF2-HMAC-SHA-256 with 600 000 iterations and a fresh 16-byte salt derives
+  a non-extractable AES-256-GCM key, used once with a fresh 12-byte IV and a 128-bit tag. The header is
+  bound as additional authenticated data. Everything runs through the browser's Web Crypto API, with no
+  library. The passphrase is NFC-normalised and never trimmed; it must be 8 to 256 characters.
+- **The passphrase is never stored or sent**: not in the database, browser storage, a backup, a log, an
+  error message or a request. Losing it means losing that backup: nothing, not even this app, can open
+  it. The setting itself (`pocket-discipline.backup-encryption`, see [schema.md](schema.md)) holds no
+  secret.
+- **In-memory limit**: the passphrase lives in the dialog's or form's model until it closes, then as one
+  argument to the key derivation. JavaScript cannot wipe a string, so it stays in memory until the
+  garbage collector frees it. Nothing here protects against code running in the page or someone with
+  access to the browser's memory.
 
 ## Browser rendering and secrets
 

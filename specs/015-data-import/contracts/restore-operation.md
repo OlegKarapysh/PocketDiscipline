@@ -43,7 +43,7 @@ This import does not start an imported active row. Subsequent app reload uses th
 | file-read / invalid-json / invalid-header | Clear file problem; no review/restore eligibility. |
 | too-large | Explain the 50 MiB limit. |
 | update-required | Ask to update the app first. |
-| encryption-unsupported | Explicit spec 016 limitation. |
+| wrong-passphrase | The file stays locked with the same message for a wrong passphrase or a damaged file (spec 016); no review, no writes. |
 | unsupported-version | Older format or transformation unavailable; no guessing. |
 | invalid-row / duplicate-key / invalid-reference | Safe table, row id/index and field path; no whole payload in logs. |
 | device-changed | No writes; refresh comparison and request fresh confirmation. |
