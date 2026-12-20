@@ -18,6 +18,7 @@ import { toDateKey } from '../../../../core/dates/date-key';
 import type { DriveConnection } from '../../models/drive-connection.model';
 import type { DriveOperation } from '../../models/drive-operation.type';
 import { DriveBackupService } from '../../services/drive-backup.service';
+import { BackupEncryptionSettingService } from '../../services/backup-encryption-setting.service';
 
 describe('BackupCard', () => {
   let db: DbService;
@@ -88,6 +89,7 @@ describe('BackupCard', () => {
     await settle();
   });
   afterEach(() => {
+    localStorage.clear();
     vi.useRealTimers();
     vi.restoreAllMocks();
     Reflect.deleteProperty(navigator, 'storage');
@@ -385,6 +387,84 @@ describe('BackupCard', () => {
       activeOperation.set(undefined);
       fixture.detectChanges();
       expect(buttons().every((button) => button.disabled)).toBe(false);
+    });
+  });
+
+  describe('Encrypt backups', () => {
+    const toggle = () => element().querySelector<HTMLButtonElement>('mat-slide-toggle button[role="switch"]')!;
+    const setting = () => TestBed.inject(BackupEncryptionSettingService);
+    const note = () => element().querySelector('.note')?.textContent.replace(/\s+/g, ' ').trim();
+    const explanation = () =>
+      element().querySelector('.encryption-explanation')?.textContent.replace(/\s+/g, ' ').trim();
+
+    it('is labelled, off by default, and says the file is not encrypted', () => {
+      expect(element().querySelector('mat-slide-toggle')?.textContent).toContain('Encrypt backups');
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      expect(note()).toBe('Saves all your data to one file you can keep elsewhere. The file is not encrypted.');
+      expect(explanation()).toBeUndefined();
+    });
+
+    it('turns the setting on and off, changing the note and the explanation without a reload', async () => {
+      toggle().click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(setting().enabled()).toBe(true);
+      expect(toggle().getAttribute('aria-checked')).toBe('true');
+      expect(note()).toBe(
+        'Saves all your data to one file you can keep elsewhere. Each backup is locked with a passphrase you type when you make it.',
+      );
+      expect(explanation()).toBe(
+        'Keep the passphrase safe, for example in a password manager. If you forget it, nobody can open that backup, not even this app. The file still shows when it was made and by which app version. Data on this device is not encrypted, and the passphrase is never stored or sent anywhere.',
+      );
+      toggle().click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(setting().enabled()).toBe(false);
+      expect(note()).toContain('The file is not encrypted.');
+      expect(explanation()).toBeUndefined();
+    });
+
+    it('reflects a setting changed elsewhere', () => {
+      setting().setEnabled(true);
+      fixture.detectChanges();
+      expect(toggle().getAttribute('aria-checked')).toBe('true');
+      expect(explanation()).toContain('nobody can open that backup');
+    });
+
+    it('cannot change while an export is being prepared', async () => {
+      let finish!: (file: File) => void;
+      vi.spyOn(TestBed.inject(BackupExportService), 'createBackup').mockReturnValue(
+        new Promise<File>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      primary().click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(toggle().disabled).toBe(true);
+      });
+      finish(new File(['{}'], 'backup.txt'));
+      await settle();
+      expect(toggle().disabled).toBe(false);
+    });
+
+    it('cannot change while a Drive backup runs', async () => {
+      driveConnection.set({ email: 'ada@example.com', displayName: 'Ada', connectedAt: 1 });
+      fixture.detectChanges();
+      let finish!: () => void;
+      driveBackup.backUp.mockReturnValue(
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      Array.from(element().querySelectorAll<HTMLButtonElement>('app-drive-backup-actions button'))
+        .find((button) => button.textContent.includes('Back up to Drive'))
+        ?.click();
+      fixture.detectChanges();
+      expect(toggle().disabled).toBe(true);
+      finish();
+      await settle();
+      expect(toggle().disabled).toBe(false);
     });
   });
 

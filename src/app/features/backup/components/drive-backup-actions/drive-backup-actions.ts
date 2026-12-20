@@ -10,6 +10,8 @@ import type { DriveErrorKind } from '../../models/drive-error-kind.type';
 import type { DriveOperation } from '../../models/drive-operation.type';
 import { DriveBackupService } from '../../services/drive-backup.service';
 import { OnlineStatusService } from '../../services/online-status.service';
+import { BackupEncryptionSettingService } from '../../services/backup-encryption-setting.service';
+import { BackupExportError } from '../../models/backup-export-error.model';
 
 const MESSAGES: Record<Exclude<DriveErrorKind, 'cancelled' | 'blocked'>, string> = {
   denied: 'PocketDiscipline needs permission to keep its backups in your Drive. Connect again and allow it.',
@@ -37,6 +39,7 @@ export class DriveBackupActions {
   private emittedBusy = false;
   readonly online = inject(OnlineStatusService).online;
   readonly connection = this.driveBackup.connection;
+  readonly encrypted = inject(BackupEncryptionSettingService).enabled;
   readonly state = signal<DriveActionState>('idle');
   // What the state is about; kept in needs-tap so "Continue with Google" replays it.
   private readonly activity = signal<DriveOperation | undefined>(undefined);
@@ -105,6 +108,11 @@ export class DriveBackupActions {
       await (activity === 'connect' ? this.driveBackup.connect() : this.driveBackup.backUp());
     } catch (error) {
       if (this.destroyed()) return;
+      if (error instanceof BackupExportError) {
+        this.error.set(error.message);
+        this.reset();
+        return;
+      }
       const kind = error instanceof DriveError ? error.kind : 'failed';
       if (kind === 'blocked') {
         this.state.set('needs-tap');

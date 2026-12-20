@@ -10,6 +10,8 @@ import type { DriveErrorKind } from '../../models/drive-error-kind.type';
 import type { DriveOperation } from '../../models/drive-operation.type';
 import { DriveBackupService } from '../../services/drive-backup.service';
 import { OnlineStatusService } from '../../services/online-status.service';
+import { BackupEncryptionSettingService } from '../../services/backup-encryption-setting.service';
+import { BackupExportError } from '../../models/backup-export-error.model';
 import { DriveBackupActions } from './drive-backup-actions';
 
 describe('DriveBackupActions', () => {
@@ -86,7 +88,61 @@ describe('DriveBackupActions', () => {
     });
   });
   afterEach(() => {
+    localStorage.clear();
     vi.restoreAllMocks();
+  });
+
+  describe('whether uploads are encrypted', () => {
+    const note = () =>
+      Array.from(element().querySelectorAll('.note'))
+        .map((item) => item.textContent.replace(/\s+/g, ' ').trim())
+        .join(' | ');
+    const setting = () => TestBed.inject(BackupEncryptionSettingService);
+
+    it.each<[string, boolean, boolean, string]>([
+      [
+        'off, not connected',
+        false,
+        false,
+        'Back up to a “PocketDiscipline Backups” folder in your Google Drive. The files there are not encrypted.',
+      ],
+      [
+        'on, not connected',
+        true,
+        false,
+        'Back up to a “PocketDiscipline Backups” folder in your Google Drive. Each backup is locked with a passphrase.',
+      ],
+      ['off, connected', false, true, 'Backups to Drive are not encrypted.'],
+      ['on, connected', true, true, 'Backups to Drive are locked with a passphrase.'],
+    ])('says so with encryption %s', (_case, encrypted, connected, expected) => {
+      setting().setEnabled(encrypted);
+      if (connected) connection.set(account);
+      create();
+      expect(note()).toBe(expected);
+    });
+
+    it('changes the line as soon as the setting changes', () => {
+      connection.set(account);
+      create();
+      setting().setEnabled(true);
+      fixture.detectChanges();
+      expect(note()).toBe('Backups to Drive are locked with a passphrase.');
+      setting().setEnabled(false);
+      fixture.detectChanges();
+      expect(note()).toBe('Backups to Drive are not encrypted.');
+    });
+
+    it('says a backup too large to lock is too large, not that Drive failed', async () => {
+      const message =
+        'This backup is too large to lock with a passphrase. Turn off Encrypt backups to make a plain one.';
+      connection.set(account);
+      driveBackup.backUp.mockRejectedValue(new BackupExportError('too-large', message));
+      create();
+      button('Back up to Drive')?.click();
+      await settle();
+      expect(alert()).toBe(message);
+      expect(snackBar.show).not.toHaveBeenCalled();
+    });
   });
 
   describe('not connected', () => {
