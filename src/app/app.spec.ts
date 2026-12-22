@@ -4,12 +4,14 @@ import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { EventBusService } from './core/services/event-bus.service';
+import { AppUpdateService } from './shared/services/app-update.service';
 import { StoragePersistenceService } from './core/services/storage-persistence.service';
 import { DailyScoreReminderService } from './features/daily-scores/services/daily-score-reminder.service';
 import { QuickSpendDialog } from './features/rewards/components/quick-spend-dialog/quick-spend-dialog';
 
 describe('App', () => {
   let reminder: { scheduleDailyReminder: ReturnType<typeof vi.fn> };
+  let appUpdate: { watch: ReturnType<typeof vi.fn> };
   let dialog: { open: ReturnType<typeof vi.fn> };
   let storagePersistence: { protect: ReturnType<typeof vi.fn> };
 
@@ -21,6 +23,7 @@ describe('App', () => {
 
   beforeEach(async () => {
     reminder = { scheduleDailyReminder: vi.fn() };
+    appUpdate = { watch: vi.fn() };
     dialog = { open: vi.fn() };
     storagePersistence = { protect: vi.fn().mockResolvedValue(undefined) };
 
@@ -29,6 +32,7 @@ describe('App', () => {
       providers: [
         provideRouter([]),
         { provide: DailyScoreReminderService, useValue: reminder },
+        { provide: AppUpdateService, useValue: appUpdate },
         { provide: MatDialog, useValue: dialog },
         { provide: StoragePersistenceService, useValue: storagePersistence },
       ],
@@ -47,6 +51,14 @@ describe('App', () => {
     start();
 
     expect(reminder.scheduleDailyReminder).toHaveBeenCalledTimes(1);
+  });
+
+  it('should watch for new versions on startup', () => {
+    expect(appUpdate.watch).not.toHaveBeenCalled();
+
+    start();
+
+    expect(appUpdate.watch).toHaveBeenCalledTimes(1);
   });
 
   it('should protect stored data from eviction on startup', () => {

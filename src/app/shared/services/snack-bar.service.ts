@@ -2,6 +2,7 @@ import { Service, inject, signal } from '@angular/core';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
+import type { Observable } from 'rxjs';
 
 const SNACKBAR_DURATION_MS = 3000;
 // A finger drifts a few pixels during a tap; below this a press on Close is still a tap.
@@ -21,15 +22,25 @@ export class SnackBarService {
   readonly height = this.heightState.asReadonly();
 
   show(message: string): void {
-    const ref = this.snackBar.open(message, 'Close', { duration: SNACKBAR_DURATION_MS });
-    this.current = ref;
-    ref.afterOpened().subscribe(() => {
-      this.attach(ref);
-    });
+    this.track(this.snackBar.open(message, 'Close', { duration: SNACKBAR_DURATION_MS }));
+  }
+
+  /** Offers an action and stays until it is tapped, swiped away or replaced. Emits when it is tapped. */
+  offer(message: string, action: string): Observable<void> {
+    const ref = this.snackBar.open(message, action);
+    this.track(ref);
+    return ref.onAction();
   }
 
   error(e: unknown, fallback = 'Unknown error occurred'): void {
     this.show(e instanceof Error ? e.message : fallback);
+  }
+
+  private track(ref: MatSnackBarRef<TextOnlySnackBar>): void {
+    this.current = ref;
+    ref.afterOpened().subscribe(() => {
+      this.attach(ref);
+    });
   }
 
   // Opening a toast replaces the previous one only after that one has left the DOM, so once this

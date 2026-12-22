@@ -14,6 +14,8 @@ class FakeSnackBarRef {
   readonly dismiss = vi.fn();
   afterOpened = () => this.opened.asObservable();
   afterDismissed = () => this.dismissed.asObservable();
+  readonly acted = new Subject<void>();
+  onAction = () => this.acted.asObservable();
 }
 
 describe('SnackBarService', () => {
@@ -111,6 +113,28 @@ describe('SnackBarService', () => {
     service.error(new Error('Delete failed'), 'Failed to delete');
 
     expect(matSnackBarMock.open).toHaveBeenCalledWith('Delete failed', 'Close', { duration: 3000 });
+  });
+
+  describe('offer', () => {
+    it('should stay open until answered and emit when the action is tapped', () => {
+      const tapped = vi.fn();
+      service.offer('A new version is ready.', 'Reload').subscribe(tapped);
+
+      expect(matSnackBarMock.open).toHaveBeenCalledWith('A new version is ready.', 'Reload');
+      expect(tapped).not.toHaveBeenCalled();
+
+      refs[0].acted.next();
+
+      expect(tapped).toHaveBeenCalledTimes(1);
+    });
+
+    it('should report its height like any other toast', () => {
+      service.offer('A new version is ready.', 'Reload').subscribe();
+      renderToast();
+      refs[0].opened.next();
+
+      expect(service.height()).toBe(TOAST_HEIGHT);
+    });
   });
 
   describe('height', () => {
