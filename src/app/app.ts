@@ -17,7 +17,7 @@ export class App implements OnInit {
   private storagePersistence = inject(StoragePersistenceService);
 
   ngOnInit() {
-    this.dailyScoreReminderService.scheduleDailyReminder().subscribe();
+    this.dailyScoreReminderService.scheduleDailyReminder();
     this.quickSpendEventService.initialize();
     void this.storagePersistence.protect();
   }

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { firstValueFrom, of } from 'rxjs';
+import { of } from 'rxjs';
 import { DailyScoreReminderService } from './daily-score-reminder.service';
 import { DailyScoresService } from './daily-scores.service';
 import { BrowserNotificationService } from '../../../core/services/browser-notification.service';
@@ -43,21 +43,17 @@ describe('DailyScoreReminderService', () => {
     vi.restoreAllMocks();
   });
 
-  it('should not schedule any reminder if permission is denied', async () => {
-    notificationsMock.requestPermission.mockResolvedValue(false);
+  it('should not ask for the notification permission', () => {
+    service.scheduleDailyReminder();
 
-    const granted = await firstValueFrom(service.scheduleDailyReminder());
-
-    expect(granted).toBe(false);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(notificationsMock.requestPermission).not.toHaveBeenCalled();
   });
 
   it('should schedule reminder and trigger notification at 21:30 when score is not set', async () => {
     vi.setSystemTime(new Date(2026, 7, 28, 10, 0, 0));
     dailyScoresMock.getTodayScore.mockReturnValue(of(undefined));
 
-    const granted = await firstValueFrom(service.scheduleDailyReminder());
-    expect(granted).toBe(true);
+    service.scheduleDailyReminder();
     expect(vi.getTimerCount()).toBeGreaterThan(0);
 
     await vi.advanceTimersByTimeAsync(11.5 * 60 * 60 * 1000);
@@ -80,8 +76,7 @@ describe('DailyScoreReminderService', () => {
     };
     dailyScoresMock.getTodayScore.mockReturnValue(of(mockScore));
 
-    const granted = await firstValueFrom(service.scheduleDailyReminder());
-    expect(granted).toBe(true);
+    service.scheduleDailyReminder();
 
     await vi.advanceTimersByTimeAsync(11.5 * 60 * 60 * 1000);
 
@@ -91,7 +86,7 @@ describe('DailyScoreReminderService', () => {
   it('should roll the reminder to the next day when scheduled after 21:30', async () => {
     vi.setSystemTime(new Date(2026, 7, 28, 22, 0, 0));
 
-    await firstValueFrom(service.scheduleDailyReminder());
+    service.scheduleDailyReminder();
 
     // 21:30 has passed today, so nothing should fire before tomorrow's 21:30 (23.5h away).
     await vi.advanceTimersByTimeAsync(23 * 60 * 60 * 1000);
@@ -104,23 +99,12 @@ describe('DailyScoreReminderService', () => {
   it('should re-arm itself after firing', async () => {
     vi.setSystemTime(new Date(2026, 7, 28, 10, 0, 0));
 
-    await firstValueFrom(service.scheduleDailyReminder());
+    service.scheduleDailyReminder();
     await vi.advanceTimersByTimeAsync(11.5 * 60 * 60 * 1000);
     expect(notificationsMock.show).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
     expect(notificationsMock.show).toHaveBeenCalledTimes(2);
-  });
-
-  it('should catch error and return false if requestPermission throws', async () => {
-    notificationsMock.requestPermission.mockRejectedValue(new Error('Permission error'));
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-
-    const granted = await firstValueFrom(service.scheduleDailyReminder());
-
-    expect(granted).toBe(false);
-    expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to schedule daily reminder:', expect.any(Error));
-    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('should log and keep the schedule alive when the score lookup fails', async () => {
@@ -130,7 +114,7 @@ describe('DailyScoreReminderService', () => {
       throw new Error('db down');
     });
 
-    await firstValueFrom(service.scheduleDailyReminder());
+    service.scheduleDailyReminder();
     await vi.advanceTimersByTimeAsync(11.5 * 60 * 60 * 1000);
 
     expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to check today score for notification', expect.any(Error));

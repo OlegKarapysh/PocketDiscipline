@@ -6,6 +6,12 @@ export class BrowserNotificationService {
     return typeof Notification !== 'undefined';
   }
 
+  /** Whether the user has not decided yet, so asking would show the browser's prompt. */
+  get canAsk(): boolean {
+    return this.isSupported && Notification.permission === 'default';
+  }
+
+  /** Asks to show notifications. Call it only from a tap: browsers mute a prompt nobody asked for. */
   async requestPermission(): Promise<boolean> {
     if (!this.isSupported) {
       return false;

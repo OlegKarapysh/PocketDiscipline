@@ -21,6 +21,24 @@ describe('BrowserNotificationService', () => {
     }
   });
 
+  describe('canAsk', () => {
+    it.each([
+      ['default', true],
+      ['granted', false],
+      ['denied', false],
+    ])('with permission %s should be %s', (permission, expected) => {
+      vi.stubGlobal('Notification', { permission });
+
+      expect(service.canAsk).toBe(expected);
+    });
+
+    it('should be false where notifications are not supported', () => {
+      Reflect.deleteProperty(window, 'Notification');
+
+      expect(service.canAsk).toBe(false);
+    });
+  });
+
   describe('requestPermission', () => {
     it('should return false if Notification API is not supported in window', async () => {
       Reflect.deleteProperty(window, 'Notification');

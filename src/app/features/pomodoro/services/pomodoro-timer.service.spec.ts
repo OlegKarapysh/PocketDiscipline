@@ -78,6 +78,17 @@ describe('PomodoroTimerService', () => {
     vi.restoreAllMocks();
   });
 
+  it('should ask for the notification permission when a session starts, not before', async () => {
+    const request = vi.spyOn(BrowserNotificationService.prototype, 'requestPermission').mockResolvedValue(true);
+    service = createService([]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(request).not.toHaveBeenCalled();
+
+    await service.startTimer();
+
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   describe('replacement hold', () => {
     it('drains delayed completion and startup recovery before releasing a hold', async () => {
       let finishNotification!: () => void;

@@ -1,6 +1,5 @@
 import { Service, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
-import { catchError, firstValueFrom, from, of, tap } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { BrowserNotificationService } from '../../../core/services/browser-notification.service';
 import { DailyScoresService } from './daily-scores.service';
 
@@ -13,19 +12,11 @@ export class DailyScoreReminderService {
   private dailyScoresService = inject(DailyScoresService);
   private timerId: ReturnType<typeof setTimeout> | null = null;
 
-  scheduleDailyReminder(): Observable<boolean> {
-    return from(this.notifications.requestPermission()).pipe(
-      tap((granted) => {
-        if (granted) this.scheduleNextCheck();
-      }),
-      catchError((err: unknown) => {
-        console.error('Failed to schedule daily reminder:', err);
-        return of(false);
-      }),
-    );
-  }
-
-  private scheduleNextCheck(): void {
+  /**
+   * Checks every day at 21:30 whether today has a score. Asks for no permission: until the user allows
+   * notifications the check shows nothing, and once they do the next one works without a restart.
+   */
+  scheduleDailyReminder(): void {
     if (this.timerId) {
       clearTimeout(this.timerId);
     }
@@ -42,7 +33,7 @@ export class DailyScoreReminderService {
 
     this.timerId = setTimeout(async () => {
       await this.notifyIfScoreMissing();
-      this.scheduleNextCheck();
+      this.scheduleDailyReminder();
     }, reminderTime.getTime() - now.getTime());
   }
 

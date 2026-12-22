@@ -73,7 +73,6 @@ export class PomodoroTimerService implements OnDestroy {
 
   constructor() {
     void this.track(() => this.restoreActiveSession());
-    void this.notifications.requestPermission();
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
@@ -136,6 +135,7 @@ export class PomodoroTimerService implements OnDestroy {
 
   private async startSession(): Promise<void> {
     if (this.isActive() || this.isRestoring()) return;
+    void this.notifications.requestPermission();
     this.generation++;
     const valid = this.operationGuard();
 
