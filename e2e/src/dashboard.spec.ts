@@ -54,6 +54,13 @@ const EARNINGS = {
 
 const stat = (page: Page, label: string) => page.locator('app-stat-card', { hasText: label }).locator('app-amount');
 
+test('Dashboard should open from a URL that no page has', { tag: '@smoke' }, async ({ page }) => {
+  await page.goto('no-such-page');
+
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
 test.describe('Dashboard totals', () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(NOW);

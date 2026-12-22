@@ -48,4 +48,14 @@ describe('App routes', () => {
     expect(TestBed.inject(Router).url).toBe(url);
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(page);
   });
+
+  it.each(['/nope', '/goals/nope', '/settings/nope', '/rewards/nope', '/pomodoro/nope'])(
+    'should open the dashboard from the unknown URL %s',
+    async (url) => {
+      const harness = await RouterTestingHarness.create(url);
+
+      expect(TestBed.inject(Router).url).toBe('/dashboard');
+      expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(Dashboard);
+    },
+  );
 });
