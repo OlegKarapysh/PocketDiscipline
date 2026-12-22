@@ -6,6 +6,7 @@ import { PomodoroStorageService } from './pomodoro-storage.service';
 import { DEFAULT_RATES, PomodoroRewardRateService } from './pomodoro-reward-rate.service';
 import type { PomodoroRewardRates } from '../models/pomodoro-reward-rates.type';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
+import type { NotificationContent } from '../../../core/models/notification-content.model';
 import { EngagementType } from '../../../core/models/engagement-type.enum';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
 import { CelebrationService } from '../../../shared/services/celebration.service';
@@ -265,10 +266,11 @@ export class PomodoroTimerService implements OnDestroy {
     return Number.isFinite(reward) && reward >= 0 ? reward : 0;
   }
 
-  private completionNotification(reward: number, type: EngagementType): NotificationOptions {
+  private completionNotification(reward: number, type: EngagementType): NotificationContent {
     return {
       body: `You earned ${MONEY_FORMAT.format(reward)} ₴ for your ${type} session.`,
       icon: 'icons/icon-192x192.png',
+      page: 'pomodoro',
     };
   }
 

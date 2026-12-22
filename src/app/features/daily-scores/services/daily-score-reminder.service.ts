@@ -47,6 +47,7 @@ export class DailyScoreReminderService {
         await this.notifications.show('Pocket Discipline', {
           body: 'Time to set your daily score!',
           icon: 'icons/icon-192x192.png',
+          page: 'daily-scores',
         });
       }
     } catch (e) {

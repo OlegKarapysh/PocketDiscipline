@@ -286,6 +286,18 @@ describe('PomodoroTimerService', () => {
       expect(celebrationMock.show).toHaveBeenCalledWith(expect.objectContaining({ amount: 100 }));
     });
 
+    it('should notify of the reward and open the Pomodoro page from it', async () => {
+      const show = vi.spyOn(BrowserNotificationService.prototype, 'show').mockResolvedValue(undefined);
+      await service.startTimer();
+
+      await vi.advanceTimersByTimeAsync(1500 * 1000);
+
+      expect(show).toHaveBeenCalledWith(
+        'Pomodoro complete',
+        expect.objectContaining({ body: 'You earned 100 ₴ for your work session.', page: 'pomodoro' }),
+      );
+    });
+
     it('should pay the rate that is set when the session completes', async () => {
       await service.startTimer();
       rewardRatesMock.getRates.mockResolvedValue({ [EngagementType.WORK]: 40, [EngagementType.STUDY]: 125 });

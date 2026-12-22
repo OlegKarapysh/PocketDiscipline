@@ -1,4 +1,5 @@
 import { Service } from '@angular/core';
+import type { NotificationContent } from '../models/notification-content.model';
 
 @Service()
 export class BrowserNotificationService {
@@ -34,13 +35,15 @@ export class BrowserNotificationService {
     }
   }
 
-  async show(title: string, options?: NotificationOptions): Promise<void> {
+  /** Shows a notification. A tap on it opens `content.page`. */
+  async show(title: string, content: NotificationContent): Promise<void> {
     if (!this.isSupported || Notification.permission !== 'granted') {
       return;
     }
 
     // Chrome on Android has no Notification constructor ("Illegal constructor"): a page there can
     // only show a notification through its service worker registration.
+    const options = this.withTapTarget(content);
     const registration = await this.registration();
     if (registration) {
       await registration.showNotification(title, options);
@@ -57,7 +60,7 @@ export class BrowserNotificationService {
    */
   async schedule(
     title: string,
-    options: NotificationOptions,
+    content: NotificationContent,
     timestamp: number,
     isStillWanted: () => boolean = () => true,
   ): Promise<void> {
@@ -68,7 +71,7 @@ export class BrowserNotificationService {
     const registration = await this.registration();
     if (registration && isStillWanted()) {
       await registration.showNotification(title, {
-        ...options,
+        ...this.withTapTarget(content),
         showTrigger: new TimestampTrigger(timestamp),
       } as NotificationOptions);
     }
@@ -86,6 +89,16 @@ export class BrowserNotificationService {
         notification.close();
       }
     }
+  }
+
+  // The Angular service worker only closes a tapped notification unless its data names an operation. This one
+  // focuses an open app rather than reloading it, which would discard what the user is typing;
+  // NotificationTapService then takes it to the page.
+  private withTapTarget({ page, ...options }: NotificationContent): NotificationOptions {
+    return {
+      ...options,
+      data: { page, onActionClick: { default: { operation: 'focusLastFocusedOrOpen', url: page } } },
+    };
   }
 
   private async registration(): Promise<ServiceWorkerRegistration | undefined> {
