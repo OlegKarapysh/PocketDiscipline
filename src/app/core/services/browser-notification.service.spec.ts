@@ -217,26 +217,29 @@ describe('BrowserNotificationService', () => {
     });
   });
 
-  describe('closeAll', () => {
-    it('should close every notification of the service worker registration', async () => {
+  describe('close', () => {
+    it('should close the notifications with the tag and leave the others', async () => {
       vi.stubGlobal('Notification', Object.assign(vi.fn(), { permission: 'granted' }));
-      const shown = [{ close: vi.fn() }, { close: vi.fn() }];
+      const shown = [
+        { tag: 'pomodoro', close: vi.fn() },
+        { tag: '', close: vi.fn() },
+      ];
+      const getNotifications = ({ tag }: GetNotificationOptions = {}) =>
+        Promise.resolve(shown.filter((notification) => !tag || notification.tag === tag));
       vi.stubGlobal('navigator', {
-        serviceWorker: {
-          getRegistration: vi.fn().mockResolvedValue({ getNotifications: vi.fn().mockResolvedValue(shown) }),
-        },
+        serviceWorker: { getRegistration: vi.fn().mockResolvedValue({ getNotifications }) },
       });
 
-      await service.closeAll();
+      await service.close('pomodoro');
 
-      expect(shown.map((notification) => notification.close.mock.calls.length)).toEqual([1, 1]);
+      expect(shown.map((notification) => notification.close.mock.calls.length)).toEqual([1, 0]);
     });
 
     it('should do nothing when there is no service worker registration', async () => {
       vi.stubGlobal('Notification', Object.assign(vi.fn(), { permission: 'granted' }));
       vi.stubGlobal('navigator', { serviceWorker: { getRegistration: vi.fn().mockResolvedValue(undefined) } });
 
-      await expect(service.closeAll()).resolves.toBeUndefined();
+      await expect(service.close('pomodoro')).resolves.toBeUndefined();
     });
   });
 

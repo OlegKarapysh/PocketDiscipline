@@ -410,6 +410,19 @@ describe('PomodoroTimerService', () => {
   });
 
   describe('Visibility Change (Background Sync)', () => {
+    it("should clear its own notifications when the tab returns, not another feature's", async () => {
+      const show = vi.spyOn(BrowserNotificationService.prototype, 'show').mockResolvedValue(undefined);
+      const close = vi.spyOn(BrowserNotificationService.prototype, 'close').mockResolvedValue(undefined);
+      await service.startTimer();
+      await vi.advanceTimersByTimeAsync(1500 * 1000);
+
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      const tag = show.mock.calls[0]?.[1].tag;
+      expect(tag).toBeTruthy();
+      expect(close.mock.calls).toEqual([[tag]]);
+    });
+
     it('should synchronize elapsed time when tab returns from background to visible', async () => {
       await service.startTimer();
 

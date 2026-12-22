@@ -80,15 +80,15 @@ export class BrowserNotificationService {
     }
   }
 
-  /** Closes the notifications shown through the service worker registration. */
-  async closeAll(): Promise<void> {
+  /** Closes the notifications with this `tag` that were shown through the service worker registration. */
+  async close(tag: string): Promise<void> {
     if (!this.isSupported) {
       return;
     }
 
     const registration = await this.registration();
     if (registration?.getNotifications) {
-      for (const notification of await registration.getNotifications()) {
+      for (const notification of await registration.getNotifications({ tag })) {
         notification.close();
       }
     }

@@ -28,6 +28,7 @@ const REWARD_TIERS: readonly { minMinutes: number; multiplier: number }[] = [
 ];
 
 const COMPLETION_TITLE = 'Pomodoro complete';
+const NOTIFICATION_TAG = 'pomodoro';
 
 @Service()
 export class PomodoroTimerService implements OnDestroy {
@@ -271,6 +272,7 @@ export class PomodoroTimerService implements OnDestroy {
       body: `You earned ${MONEY_FORMAT.format(reward)} ₴ for your ${type} session.`,
       icon: 'icons/icon-192x192.png',
       page: 'pomodoro',
+      tag: NOTIFICATION_TAG,
     };
   }
 
@@ -337,7 +339,7 @@ export class PomodoroTimerService implements OnDestroy {
 
   private async cancelScheduledNotifications(): Promise<void> {
     try {
-      await this.notifications.closeAll();
+      await this.notifications.close(NOTIFICATION_TAG);
     } catch (err: unknown) {
       console.error('Failed to cancel scheduled notifications:', err);
     }
