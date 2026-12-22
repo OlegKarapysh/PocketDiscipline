@@ -8,6 +8,7 @@ import { Settings } from './settings';
 import { By } from '@angular/platform-browser';
 import { ConfirmService } from '../../shared/services/confirm.service';
 import { SnackBarService } from '../../shared/services/snack-bar.service';
+import { DailyScoreReminderService } from '../daily-scores/services/daily-score-reminder.service';
 import { DatabasePurgeService } from './services/database-purge.service';
 import { PomodoroRewardRateService } from '../pomodoro/services/pomodoro-reward-rate.service';
 import { BrowserNotificationService } from '../../core/services/browser-notification.service';
@@ -47,6 +48,7 @@ describe('Settings', () => {
         { provide: UserService, useValue: { user$, setUpBalance: setUpBalanceMock } },
         { provide: MatDialog, useValue: { open: openDialogMock } },
         { provide: BrowserNotificationService, useValue: notificationsMock },
+        { provide: DailyScoreReminderService, useValue: { time: '20:15' } },
       ],
     }).compileComponents();
 
@@ -112,7 +114,7 @@ describe('Settings', () => {
 
       await answer(true);
 
-      expect(snackBarMock.show).toHaveBeenCalledWith(expect.stringContaining('Reminder on'));
+      expect(snackBarMock.show).toHaveBeenCalledWith(expect.stringMatching(/Reminder on.*20:15/));
       expect(turnOnButton()).toBeUndefined();
     });
 
@@ -126,6 +128,7 @@ describe('Settings', () => {
     it('should keep the button when the prompt is closed without an answer', async () => {
       await answer(false, true);
 
+      expect(snackBarMock.show).toHaveBeenCalledWith('Reminder not turned on.');
       expect(turnOnButton()).toBeTruthy();
     });
 

@@ -38,5 +38,6 @@ This guide explains how to validate the Daily Scores feature locally.
 
 1. Change your local device clock to 21:29.
 2. Open the application. Do not set a daily score.
-3. Wait 1 minute.
-4. **Expected Outcome**: A browser/system notification appears at 21:30 reminding you to set a score.
+3. If Settings shows "Turn on daily score reminder", tap it and allow notifications.
+4. Wait 1 minute with the application open.
+5. **Expected Outcome**: A browser/system notification appears at 21:30 reminding you to set a score.

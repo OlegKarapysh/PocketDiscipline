@@ -13,6 +13,7 @@ import { MONEY_FORMAT } from '../../shared/constants/money-format.const';
 import { BrowserNotificationService } from '../../core/services/browser-notification.service';
 import { UserService } from '../../core/services/user.service';
 import type { User } from '../../core/models/user.model';
+import { DailyScoreReminderService } from '../daily-scores/services/daily-score-reminder.service';
 import { DatabasePurgeService } from './services/database-purge.service';
 import { BalanceSetupDialog } from './components/balance-setup-dialog/balance-setup-dialog';
 import { PomodoroRewardSettings } from '../pomodoro/components/pomodoro-reward-settings/pomodoro-reward-settings';
@@ -27,6 +28,7 @@ import { BackupCard } from '../backup/components/backup-card/backup-card';
 })
 export class Settings {
   private notifications = inject(BrowserNotificationService);
+  private reminder = inject(DailyScoreReminderService);
   private confirmService = inject(ConfirmService);
   private purgeService = inject(DatabasePurgeService);
   private userService = inject(UserService);
@@ -54,11 +56,13 @@ export class Settings {
   async turnOnReminder(): Promise<void> {
     const granted = await this.notifications.requestPermission();
     this.canTurnOnReminder.set(this.notifications.canAsk);
-    this.snackBar.show(
-      granted
-        ? 'Reminder on. It comes at 21:30 while the app is open.'
-        : 'Notifications are off. You can allow them in your browser settings.',
-    );
+    if (granted) {
+      this.snackBar.show(`Reminder on. It comes at ${this.reminder.time} while the app is open.`);
+    } else if (this.canTurnOnReminder()) {
+      this.snackBar.show('Reminder not turned on.');
+    } else {
+      this.snackBar.show('Notifications are off. You can allow them in your browser settings.');
+    }
   }
 
   setUpBalance(): void {
