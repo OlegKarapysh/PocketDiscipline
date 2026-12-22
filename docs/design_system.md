@@ -68,7 +68,7 @@ To refresh or add a font, request its css2 URL from Google Fonts with a current 
 
 ## Navigation
 
-- **Below 840px:** `app-bottom-nav` shows Today, Tasks, Goals, Rewards and More (a menu with Pomodoro, Daily Scores and Settings). `app-speed-dial` sits above it with Start focus and New task.
+- **Below 840px:** `app-bottom-nav` shows Today, Tasks, Pomodoro, Scores and More (a menu with Goals, Rewards and Settings). `app-speed-dial` sits above it with Start focus and New task.
 - **Toasts below 840px** sit above the bottom nav, never on it, so the tabs stay usable while one shows. The speed dial moves up above the open toast (`Layout` reads `SnackBarService.height`).
 - **840px and up:** a persistent `mat-sidenav` rail with every section.
 
