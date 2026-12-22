@@ -20,6 +20,12 @@
         <mat-icon>chat</mat-icon>
         Import Telegram scores
       </a>
+      @if (canTurnOnReminder()) {
+        <button mat-stroked-button type="button" class="settings-link" (click)="turnOnReminder()">
+          <mat-icon>notifications</mat-icon>
+          Turn on daily score reminder
+        </button>
+      }
       @if (canSetUpBalance()) {
         <button mat-stroked-button type="button" class="settings-link" (click)="setUpBalance()">
           <mat-icon>account_balance_wallet</mat-icon>

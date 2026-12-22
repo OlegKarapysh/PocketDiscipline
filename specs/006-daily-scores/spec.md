@@ -104,7 +104,7 @@ As a user, I want to receive a notification at 21:30 if I haven't set my daily s
 - **FR-008**: System MUST award 500₴ when a score of 10 is set.
 - **FR-009**: System MUST apply a compounding +10% bonus to the reward for each consecutive day a high score (9 or 10) is achieved, capped at +100%.
 - **FR-010**: System MUST reset the current streak to 0 if a day is missed or if a score of 8 or lower is set.
-- **FR-011**: System MUST send a notification every day at 21:30 to remind the user to set their daily score if it has not been set for the current day.
+- **FR-011**: System MUST send a notification every day at 21:30 to remind the user to set their daily score if it has not been set for the current day, once the user has allowed notifications. The app MUST NOT ask for that permission on startup; Settings offers it.
 - **FR-012**: The notification system MUST use local device scheduling (e.g., Service Worker or local OS alarms) rather than a backend push server.
 
 ### Key Entities
@@ -120,7 +120,7 @@ As a user, I want to receive a notification at 21:30 if I haven't set my daily s
 - **SC-002**: The average score correctly includes all scores from the 1st of the month to the current day.
 - **SC-003**: High score rewards and streak bonuses correctly update the user's balance immediately upon submission.
 - **SC-004**: The weekly chart accurately plots scores for the past 7 days or current week boundaries.
-- **SC-005**: The daily reminder notification is delivered at 21:30 (with >95% reliability) if the score is unset, and reliably suppressed if already set.
+- **SC-005**: The daily reminder notification is delivered at 21:30 (with >95% reliability) if notifications are allowed and the score is unset, and reliably suppressed if already set.
 
 ## Assumptions
 

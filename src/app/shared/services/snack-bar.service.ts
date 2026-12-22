@@ -2,8 +2,11 @@ import { Service, inject, signal } from '@angular/core';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
+import type { Observable } from 'rxjs';
 
 const SNACKBAR_DURATION_MS = 3000;
+// Long enough to read and decide, but it still leaves by itself: a swipe is no way out for a keyboard user.
+const OFFER_DURATION_MS = 15_000;
 // A finger drifts a few pixels during a tap; below this a press on Close is still a tap.
 const SWIPE_SLOP_PX = 8;
 // Share of the toast's width a swipe has to cover before letting go dismisses it.
@@ -21,15 +24,28 @@ export class SnackBarService {
   readonly height = this.heightState.asReadonly();
 
   show(message: string): void {
-    const ref = this.snackBar.open(message, 'Close', { duration: SNACKBAR_DURATION_MS });
-    this.current = ref;
-    ref.afterOpened().subscribe(() => {
-      this.attach(ref);
-    });
+    this.track(this.snackBar.open(message, 'Close', { duration: SNACKBAR_DURATION_MS }));
+  }
+
+  /**
+   * Offers an action for longer than a plain toast. Emits when it is tapped, and completes when the toast
+   * closes for any reason, including another toast replacing it.
+   */
+  offer(message: string, action: string): Observable<void> {
+    const ref = this.snackBar.open(message, action, { duration: OFFER_DURATION_MS });
+    this.track(ref);
+    return ref.onAction();
   }
 
   error(e: unknown, fallback = 'Unknown error occurred'): void {
     this.show(e instanceof Error ? e.message : fallback);
+  }
+
+  private track(ref: MatSnackBarRef<TextOnlySnackBar>): void {
+    this.current = ref;
+    ref.afterOpened().subscribe(() => {
+      this.attach(ref);
+    });
   }
 
   // Opening a toast replaces the previous one only after that one has left the DOM, so once this

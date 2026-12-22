@@ -42,7 +42,7 @@ describe('PomodoroRewardRateService', () => {
       await stored([
         { engagementType: EngagementType.WORK, baseReward: null as unknown as number },
         { engagementType: EngagementType.STUDY, baseReward: 12.5 },
-        { engagementType: 'sleep' as EngagementType, baseReward: 50 },
+        { engagementType: 'sleep' as unknown as EngagementType, baseReward: 50 },
       ]);
 
       await expect(service.getRates()).resolves.toEqual({

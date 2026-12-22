@@ -1,3 +1,4 @@
+import { ESCAPE } from '@angular/cdk/keycodes';
 import { TestBed } from '@angular/core/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -107,9 +108,10 @@ describe('BackupPassphraseDialog', () => {
   });
 
   it('closes with nothing on Escape', async () => {
-    overlay
-      .querySelector('mat-dialog-container')!
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+    // The CDK dialog still recognises the key by its code.
+    Object.defineProperty(escape, 'keyCode', { value: ESCAPE });
+    overlay.querySelector('mat-dialog-container')!.dispatchEvent(escape);
     expect(await result).toBeUndefined();
   });
 

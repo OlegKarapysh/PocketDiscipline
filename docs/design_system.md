@@ -88,7 +88,7 @@ To refresh or add a font, request its css2 URL from Google Fonts with a current 
 | Progress ring      | `app-progress-ring` (wraps `mat-progress-spinner` and adds a track)                                                  |
 | Fields             | `mat-form-field appearance="outline"`                                                                                |
 | Dialog / confirm   | `MatDialog`                                                                                                          |
-| Toast              | `MatSnackBar` via `SnackBarService`; elevation 2, swipe sideways to dismiss                                          |
+| Toast              | `MatSnackBar` via `SnackBarService`; elevation 2, swipe sideways to dismiss; `offer` for one with an action          |
 | Switch             | `mat-slide-toggle`                                                                                                   |
 | Icons              | `mat-icon` with Material Symbols Rounded (registered in `app.config.ts`); add `.pd-icon-filled` for active/filled    |
 | Charts             | `app-bar-chart`; tones `primary`, `secondary`, `inverse-primary` and `reward` (earned only), axes `.pd-num`          |

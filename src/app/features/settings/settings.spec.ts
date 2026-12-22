@@ -8,8 +8,10 @@ import { Settings } from './settings';
 import { By } from '@angular/platform-browser';
 import { ConfirmService } from '../../shared/services/confirm.service';
 import { SnackBarService } from '../../shared/services/snack-bar.service';
+import { DailyScoreReminderService } from '../daily-scores/services/daily-score-reminder.service';
 import { DatabasePurgeService } from './services/database-purge.service';
 import { PomodoroRewardRateService } from '../pomodoro/services/pomodoro-reward-rate.service';
+import { BrowserNotificationService } from '../../core/services/browser-notification.service';
 import { UserService } from '../../core/services/user.service';
 import type { User } from '../../core/models/user.model';
 import { BalanceSetupDialog } from './components/balance-setup-dialog/balance-setup-dialog';
@@ -22,6 +24,7 @@ describe('Settings', () => {
   let snackBarMock: { show: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let navigateSpy: ReturnType<typeof vi.spyOn>;
   let user$: BehaviorSubject<User>;
+  let notificationsMock: { canAsk: boolean; requestPermission: ReturnType<typeof vi.fn<() => Promise<boolean>>> };
   let setUpBalanceMock: ReturnType<typeof vi.fn>;
   let openDialogMock: ReturnType<typeof vi.fn>;
 
@@ -32,6 +35,7 @@ describe('Settings', () => {
     user$ = new BehaviorSubject<User>({ id: 1, name: 'Current', balance: 1200, createdAt: 0, updatedAt: 0 });
     setUpBalanceMock = vi.fn().mockResolvedValue(undefined);
     openDialogMock = vi.fn();
+    notificationsMock = { canAsk: true, requestPermission: vi.fn<() => Promise<boolean>>() };
 
     await TestBed.configureTestingModule({
       imports: [Settings],
@@ -43,6 +47,8 @@ describe('Settings', () => {
         { provide: PomodoroRewardRateService, useValue: { rates$: NEVER, saveRates: vi.fn() } },
         { provide: UserService, useValue: { user$, setUpBalance: setUpBalanceMock } },
         { provide: MatDialog, useValue: { open: openDialogMock } },
+        { provide: BrowserNotificationService, useValue: notificationsMock },
+        { provide: DailyScoreReminderService, useValue: { time: '20:15' } },
       ],
     }).compileComponents();
 
@@ -86,6 +92,54 @@ describe('Settings', () => {
   it('should render pomodoro reward settings', () => {
     const rewardSettings = fixture.debugElement.query(By.css('app-pomodoro-reward-settings'));
     expect(rewardSettings).toBeTruthy();
+  });
+
+  describe('daily score reminder', () => {
+    const turnOnButton = () =>
+      fixture.debugElement
+        .queryAll(By.css('button.settings-link'))
+        .find((button) => (button.nativeElement as HTMLElement).textContent.includes('Turn on daily score reminder'));
+
+    const answer = async (granted: boolean, canAskAgain = false) => {
+      notificationsMock.requestPermission.mockImplementation(() => {
+        notificationsMock.canAsk = canAskAgain;
+        return Promise.resolve(granted);
+      });
+      (turnOnButton()?.nativeElement as HTMLButtonElement).click();
+      await fixture.whenStable();
+    };
+
+    it('should ask for the permission only on a tap, then drop the button', async () => {
+      expect(notificationsMock.requestPermission).not.toHaveBeenCalled();
+
+      await answer(true);
+
+      expect(snackBarMock.show).toHaveBeenCalledWith(expect.stringMatching(/Reminder on.*20:15/));
+      expect(turnOnButton()).toBeUndefined();
+    });
+
+    it('should say where to allow notifications once they are refused', async () => {
+      await answer(false);
+
+      expect(snackBarMock.show).toHaveBeenCalledWith(expect.stringContaining('browser settings'));
+      expect(turnOnButton()).toBeUndefined();
+    });
+
+    it('should keep the button when the prompt is closed without an answer', async () => {
+      await answer(false, true);
+
+      expect(snackBarMock.show).toHaveBeenCalledWith('Reminder not turned on.');
+      expect(turnOnButton()).toBeTruthy();
+    });
+
+    it('should not offer the reminder when the browser cannot ask', () => {
+      notificationsMock.canAsk = false;
+
+      const other = TestBed.createComponent(Settings);
+      other.detectChanges();
+
+      expect((other.nativeElement as HTMLElement).textContent).not.toContain('Turn on daily score reminder');
+    });
   });
 
   describe('set up balance', () => {

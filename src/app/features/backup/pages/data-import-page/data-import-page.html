@@ -52,8 +52,7 @@
       <div class="comparison-row"><strong>Data</strong><strong>Backup</strong><strong>This device</strong></div>
       @for (row of review.rows; track row.table) {
         <div class="comparison-row">
-          <span>{{ row.label }}</span
-          ><span class="pd-num">{{ row.incoming }}</span
+          <span>{{ row.label }}</span><span class="pd-num">{{ row.incoming }}</span
           ><span class="pd-num">{{ row.current }}</span>
         </div>
       }

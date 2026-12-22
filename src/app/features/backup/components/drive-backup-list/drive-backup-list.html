@@ -1,8 +1,7 @@
 @if (connection(); as account) {
   <app-section-card heading="From Google Drive">
     <p class="note">
-      Backups saved by this app in <span class="email">{{ account.email }}</span
-      >'s Drive.
+      Backups saved by this app in <span class="email">{{ account.email }}</span>'s Drive.
     </p>
     @if (canShow()) {
       <button matButton="tonal" type="button" [disabled]="disabled() || !online()" (click)="show()">
