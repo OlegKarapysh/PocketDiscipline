@@ -35,15 +35,18 @@ export class BrowserNotificationService {
     }
   }
 
-  /** Shows a notification. A tap on it opens `content.page`. */
+  /**
+   * Shows a notification. A tap on it opens `content.page` once the service worker is registered; until
+   * then, and in browsers without one, a tap does nothing.
+   */
   async show(title: string, content: NotificationContent): Promise<void> {
     if (!this.isSupported || Notification.permission !== 'granted') {
       return;
     }
 
+    const options = this.withTapTarget(content);
     // Chrome on Android has no Notification constructor ("Illegal constructor"): a page there can
     // only show a notification through its service worker registration.
-    const options = this.withTapTarget(content);
     const registration = await this.registration();
     if (registration) {
       await registration.showNotification(title, options);
@@ -92,8 +95,8 @@ export class BrowserNotificationService {
   }
 
   // The Angular service worker only closes a tapped notification unless its data names an operation. This one
-  // focuses an open app rather than reloading it, which would discard what the user is typing;
-  // NotificationTapService then takes it to the page.
+  // focuses an open app rather than reloading it, which would close an open dialog and lose what is in it;
+  // NotificationTapService then takes the app to the page.
   private withTapTarget({ page, ...options }: NotificationContent): NotificationOptions {
     return {
       ...options,

@@ -4,11 +4,12 @@ import { BrowserNotificationService } from './browser-notification.service';
 
 describe('BrowserNotificationService', () => {
   let service: BrowserNotificationService;
-  // What the Angular service worker reads when the notification is tapped.
+  // `onActionClick` is for the Angular service worker, `page` for NotificationTapService in an open app.
   const opensScores = {
-    data: expect.objectContaining({
+    data: {
+      page: 'daily-scores',
       onActionClick: { default: { operation: 'focusLastFocusedOrOpen', url: 'daily-scores' } },
-    }) as unknown,
+    },
   };
   const originalNotificationDescriptor = Object.getOwnPropertyDescriptor(window, 'Notification');
 

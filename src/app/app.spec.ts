@@ -8,7 +8,7 @@ import { EngagementType } from './core/models/engagement-type.enum';
 import { PomodoroSessionStatus } from './core/models/pomodoro-session-status.enum';
 import { CURRENT_USER_ID } from './core/models/user.model';
 import { EventBusService } from './core/services/event-bus.service';
-import { NotificationTapService } from './core/services/notification-tap.service';
+import { NotificationTapService } from './shared/services/notification-tap.service';
 import { AppUpdateService } from './shared/services/app-update.service';
 import { StoragePersistenceService } from './core/services/storage-persistence.service';
 import { DailyScoreReminderService } from './features/daily-scores/services/daily-score-reminder.service';

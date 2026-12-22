@@ -545,7 +545,8 @@ import { DailyScoresService } from '../../features/daily-scores/services/daily-s
    The second pass split the service along the seam between mechanism and policy:
 
    - `core/services/browser-notification.service.ts` — `BrowserNotificationService`, the generic
-     mechanism: permission handling plus `show(title, options)`. Nothing about scores. Core is the
+     mechanism: permission handling plus `show(title, content)`, where `content.page` is the page a tap
+     opens. Nothing about scores. Core is the
      right home because pomodoro needs the same mechanism.
    - `features/daily-scores/services/daily-score-reminder.service.ts` —
      `DailyScoreReminderService`, the policy: _remind me at 21:30 if today has no score_. It lives

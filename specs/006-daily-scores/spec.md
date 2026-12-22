@@ -76,6 +76,7 @@ As a user, I want to receive a notification at 21:30 if I haven't set my daily s
 
 1. **Given** the user has not set a daily score today, **When** the time reaches 21:30, **Then** the app sends a reminder notification.
 2. **Given** the user has already set a daily score today, **When** the time reaches 21:30, **Then** no notification is sent.
+3. **Given** the reminder is shown, **When** the user taps it, **Then** the app opens on Daily scores. An app that is already open is not reloaded, and stays on its page while a dialog is open.
 
 ### Edge Cases
 
