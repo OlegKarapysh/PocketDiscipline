@@ -46,12 +46,13 @@ describe('App routes', () => {
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(Dashboard);
   });
 
-  it.each(PAGES)('should show the page at %s under its own title', async (url, page, title) => {
+  it.each(PAGES)('should show the page at %s with its heading as the browser title', async (url, page, title) => {
     const harness = await RouterTestingHarness.create(url);
 
     expect(TestBed.inject(Router).url).toBe(url);
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(page);
     expect(TestBed.inject(Title).getTitle()).toBe(`${title} · PocketDiscipline`);
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent.trim()).toBe(title);
   });
 
   it.each(['/nope', '/goals/nope', '/settings/nope', '/rewards/nope', '/pomodoro/nope'])(
