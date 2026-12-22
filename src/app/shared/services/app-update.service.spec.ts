@@ -1,8 +1,10 @@
 import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { SwUpdate } from '@angular/service-worker';
 import type { VersionEvent } from '@angular/service-worker';
-import { Subject } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppUpdateService } from './app-update.service';
 import { SnackBarService } from './snack-bar.service';
@@ -23,7 +25,8 @@ class FakeDocument extends EventTarget {
 describe('AppUpdateService', () => {
   let page: FakeDocument;
   let versionUpdates: Subject<VersionEvent>;
-  let reloadTapped: Subject<void>;
+  let offers: Subject<void>[];
+  let dialog: { afterAllClosed: Observable<void> };
   let updates: { isEnabled: boolean; versionUpdates: Subject<VersionEvent>; checkForUpdate: ReturnType<typeof vi.fn> };
   let snackBar: { offer: ReturnType<typeof vi.fn> };
 
@@ -34,13 +37,21 @@ describe('AppUpdateService', () => {
   beforeEach(() => {
     page = new FakeDocument();
     versionUpdates = new Subject();
-    reloadTapped = new Subject();
+    offers = [];
+    dialog = { afterAllClosed: of(undefined) };
     updates = { isEnabled: true, versionUpdates, checkForUpdate: vi.fn().mockResolvedValue(false) };
-    snackBar = { offer: vi.fn(() => reloadTapped) };
+    snackBar = {
+      offer: vi.fn(() => {
+        const offer = new Subject<void>();
+        offers.push(offer);
+        return offer;
+      }),
+    };
     TestBed.configureTestingModule({
       providers: [
         { provide: DOCUMENT, useValue: page },
         { provide: SwUpdate, useValue: updates },
+        { provide: MatDialog, useValue: dialog },
         { provide: SnackBarService, useValue: snackBar },
       ],
     });
@@ -53,9 +64,51 @@ describe('AppUpdateService', () => {
     expect(snackBar.offer).toHaveBeenCalledWith(expect.any(String), 'Reload');
     expect(page.location.reload).not.toHaveBeenCalled();
 
-    reloadTapped.next();
+    offers[0].next();
 
     expect(page.location.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('should offer the reload again on the next resume after another toast replaced it', () => {
+    watch();
+    versionUpdates.next(READY);
+    offers[0].complete();
+    expect(snackBar.offer).toHaveBeenCalledTimes(1);
+
+    page.become('visible');
+    expect(snackBar.offer).toHaveBeenCalledTimes(2);
+
+    offers[1].next();
+    expect(page.location.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('should leave an offer that is still on screen alone when the app is resumed', () => {
+    watch();
+    versionUpdates.next(READY);
+
+    page.become('visible');
+
+    expect(snackBar.offer).toHaveBeenCalledTimes(1);
+  });
+
+  it('should offer nothing on a resume while no new version is ready', () => {
+    watch();
+
+    page.become('visible');
+
+    expect(snackBar.offer).not.toHaveBeenCalled();
+  });
+
+  it('should hold the offer back until the open dialogs are closed', () => {
+    const allClosed = new Subject<void>();
+    dialog.afterAllClosed = allClosed;
+    watch();
+    versionUpdates.next(READY);
+    expect(snackBar.offer).not.toHaveBeenCalled();
+
+    allClosed.next();
+
+    expect(snackBar.offer).toHaveBeenCalledTimes(1);
   });
 
   it('should say nothing while a new version is still downloading', () => {

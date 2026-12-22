@@ -116,11 +116,11 @@ describe('SnackBarService', () => {
   });
 
   describe('offer', () => {
-    it('should stay open until answered and emit when the action is tapped', () => {
+    it('should outlast a plain toast and emit when the action is tapped', () => {
       const tapped = vi.fn();
       service.offer('A new version is ready.', 'Reload').subscribe(tapped);
 
-      expect(matSnackBarMock.open).toHaveBeenCalledWith('A new version is ready.', 'Reload');
+      expect(matSnackBarMock.open).toHaveBeenCalledWith('A new version is ready.', 'Reload', { duration: 15_000 });
       expect(tapped).not.toHaveBeenCalled();
 
       refs[0].acted.next();

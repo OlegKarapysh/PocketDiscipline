@@ -5,6 +5,8 @@ import type { MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-b
 import type { Observable } from 'rxjs';
 
 const SNACKBAR_DURATION_MS = 3000;
+// Long enough to read and decide, but it still leaves by itself: a swipe is no way out for a keyboard user.
+const OFFER_DURATION_MS = 15_000;
 // A finger drifts a few pixels during a tap; below this a press on Close is still a tap.
 const SWIPE_SLOP_PX = 8;
 // Share of the toast's width a swipe has to cover before letting go dismisses it.
@@ -25,9 +27,12 @@ export class SnackBarService {
     this.track(this.snackBar.open(message, 'Close', { duration: SNACKBAR_DURATION_MS }));
   }
 
-  /** Offers an action and stays until it is tapped, swiped away or replaced. Emits when it is tapped. */
+  /**
+   * Offers an action for longer than a plain toast. Emits when it is tapped, and completes when the toast
+   * closes for any reason, including another toast replacing it.
+   */
   offer(message: string, action: string): Observable<void> {
-    const ref = this.snackBar.open(message, action);
+    const ref = this.snackBar.open(message, action, { duration: OFFER_DURATION_MS });
     this.track(ref);
     return ref.onAction();
   }
