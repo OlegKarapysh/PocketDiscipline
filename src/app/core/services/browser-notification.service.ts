@@ -1,4 +1,5 @@
 import { Service } from '@angular/core';
+import type { NotificationContent } from '../models/notification-content.model';
 
 @Service()
 export class BrowserNotificationService {
@@ -34,11 +35,16 @@ export class BrowserNotificationService {
     }
   }
 
-  async show(title: string, options?: NotificationOptions): Promise<void> {
+  /**
+   * Shows a notification. A tap on it opens `content.page` once the service worker is registered; until
+   * then, and in browsers without one, a tap does nothing.
+   */
+  async show(title: string, content: NotificationContent): Promise<void> {
     if (!this.isSupported || Notification.permission !== 'granted') {
       return;
     }
 
+    const options = this.withTapTarget(content);
     // Chrome on Android has no Notification constructor ("Illegal constructor"): a page there can
     // only show a notification through its service worker registration.
     const registration = await this.registration();
@@ -57,7 +63,7 @@ export class BrowserNotificationService {
    */
   async schedule(
     title: string,
-    options: NotificationOptions,
+    content: NotificationContent,
     timestamp: number,
     isStillWanted: () => boolean = () => true,
   ): Promise<void> {
@@ -68,24 +74,34 @@ export class BrowserNotificationService {
     const registration = await this.registration();
     if (registration && isStillWanted()) {
       await registration.showNotification(title, {
-        ...options,
+        ...this.withTapTarget(content),
         showTrigger: new TimestampTrigger(timestamp),
       } as NotificationOptions);
     }
   }
 
-  /** Closes the notifications shown through the service worker registration. */
-  async closeAll(): Promise<void> {
+  /** Closes the notifications with this `tag` that were shown through the service worker registration. */
+  async close(tag: string): Promise<void> {
     if (!this.isSupported) {
       return;
     }
 
     const registration = await this.registration();
     if (registration?.getNotifications) {
-      for (const notification of await registration.getNotifications()) {
+      for (const notification of await registration.getNotifications({ tag })) {
         notification.close();
       }
     }
+  }
+
+  // The Angular service worker only closes a tapped notification unless its data names an operation. This one
+  // focuses an open app rather than reloading it, which would close an open dialog and lose what is in it;
+  // NotificationTapService then takes the app to the page.
+  private withTapTarget({ page, ...options }: NotificationContent): NotificationOptions {
+    return {
+      ...options,
+      data: { page, onActionClick: { default: { operation: 'focusLastFocusedOrOpen', url: page } } },
+    };
   }
 
   private async registration(): Promise<ServiceWorkerRegistration | undefined> {

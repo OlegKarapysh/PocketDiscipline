@@ -4,6 +4,13 @@ import { BrowserNotificationService } from './browser-notification.service';
 
 describe('BrowserNotificationService', () => {
   let service: BrowserNotificationService;
+  // `onActionClick` is for the Angular service worker, `page` for NotificationTapService in an open app.
+  const opensScores = {
+    data: {
+      page: 'daily-scores',
+      onActionClick: { default: { operation: 'focusLastFocusedOrOpen', url: 'daily-scores' } },
+    },
+  };
   const originalNotificationDescriptor = Object.getOwnPropertyDescriptor(window, 'Notification');
 
   beforeEach(() => {
@@ -117,9 +124,9 @@ describe('BrowserNotificationService', () => {
         serviceWorker: { getRegistration: vi.fn().mockResolvedValue({ showNotification }) },
       });
 
-      await service.show('Pocket Discipline', { body: 'Hello' });
+      await service.show('Pocket Discipline', { body: 'Hello', page: 'daily-scores' });
 
-      expect(showNotification).toHaveBeenCalledWith('Pocket Discipline', { body: 'Hello' });
+      expect(showNotification).toHaveBeenCalledWith('Pocket Discipline', { body: 'Hello', ...opensScores });
       expect(illegalConstructor).not.toHaveBeenCalled();
     });
 
@@ -129,9 +136,9 @@ describe('BrowserNotificationService', () => {
       vi.stubGlobal('Notification', notificationSpy);
       vi.stubGlobal('navigator', { serviceWorker: { getRegistration: vi.fn().mockResolvedValue(undefined) } });
 
-      await service.show('Pocket Discipline', { body: 'Hello' });
+      await service.show('Pocket Discipline', { body: 'Hello', page: 'daily-scores' });
 
-      expect(notificationSpy).toHaveBeenCalledWith('Pocket Discipline', { body: 'Hello' });
+      expect(notificationSpy).toHaveBeenCalledWith('Pocket Discipline', { body: 'Hello', ...opensScores });
     });
 
     it('should not show anything when permission is not granted', async () => {
@@ -141,7 +148,7 @@ describe('BrowserNotificationService', () => {
       const getRegistration = vi.fn();
       vi.stubGlobal('navigator', { serviceWorker: { getRegistration } });
 
-      await service.show('Pocket Discipline', { body: 'Hello' });
+      await service.show('Pocket Discipline', { body: 'Hello', page: 'daily-scores' });
 
       expect(notificationSpy).not.toHaveBeenCalled();
       expect(getRegistration).not.toHaveBeenCalled();
@@ -150,7 +157,7 @@ describe('BrowserNotificationService', () => {
     it('should do nothing when the Notification API is unsupported', async () => {
       Reflect.deleteProperty(window, 'Notification');
 
-      await expect(service.show('Pocket Discipline')).resolves.toBeUndefined();
+      await expect(service.show('Pocket Discipline', { page: 'daily-scores' })).resolves.toBeUndefined();
     });
   });
 
@@ -175,10 +182,11 @@ describe('BrowserNotificationService', () => {
     it('should hand the registration a notification triggered at the given time', async () => {
       const { showNotification } = stubTriggers('granted');
 
-      await service.schedule('Pomodoro complete', { body: 'Done' }, 1_700_000_000_000);
+      await service.schedule('Pomodoro complete', { body: 'Done', page: 'daily-scores' }, 1_700_000_000_000);
 
       expect(showNotification).toHaveBeenCalledWith('Pomodoro complete', {
         body: 'Done',
+        ...opensScores,
         showTrigger: { timestamp: 1_700_000_000_000 },
       });
     });
@@ -186,7 +194,7 @@ describe('BrowserNotificationService', () => {
     it('should schedule nothing when the caller no longer wants it once the registration is read', async () => {
       const { showNotification, getRegistration } = stubTriggers('granted');
 
-      await service.schedule('Pomodoro complete', {}, 1_700_000_000_000, () => false);
+      await service.schedule('Pomodoro complete', { page: 'pomodoro' }, 1_700_000_000_000, () => false);
 
       expect(getRegistration).toHaveBeenCalled();
       expect(showNotification).not.toHaveBeenCalled();
@@ -195,7 +203,7 @@ describe('BrowserNotificationService', () => {
     it('should schedule nothing where the browser has no notification triggers', async () => {
       const { showNotification } = stubTriggers('granted', false);
 
-      await service.schedule('Pomodoro complete', {}, 1_700_000_000_000);
+      await service.schedule('Pomodoro complete', { page: 'pomodoro' }, 1_700_000_000_000);
 
       expect(showNotification).not.toHaveBeenCalled();
     });
@@ -203,32 +211,35 @@ describe('BrowserNotificationService', () => {
     it('should schedule nothing when permission is not granted', async () => {
       const { showNotification } = stubTriggers('default');
 
-      await service.schedule('Pomodoro complete', {}, 1_700_000_000_000);
+      await service.schedule('Pomodoro complete', { page: 'pomodoro' }, 1_700_000_000_000);
 
       expect(showNotification).not.toHaveBeenCalled();
     });
   });
 
-  describe('closeAll', () => {
-    it('should close every notification of the service worker registration', async () => {
+  describe('close', () => {
+    it('should close the notifications with the tag and leave the others', async () => {
       vi.stubGlobal('Notification', Object.assign(vi.fn(), { permission: 'granted' }));
-      const shown = [{ close: vi.fn() }, { close: vi.fn() }];
+      const shown = [
+        { tag: 'pomodoro', close: vi.fn() },
+        { tag: '', close: vi.fn() },
+      ];
+      const getNotifications = ({ tag }: GetNotificationOptions = {}) =>
+        Promise.resolve(shown.filter((notification) => !tag || notification.tag === tag));
       vi.stubGlobal('navigator', {
-        serviceWorker: {
-          getRegistration: vi.fn().mockResolvedValue({ getNotifications: vi.fn().mockResolvedValue(shown) }),
-        },
+        serviceWorker: { getRegistration: vi.fn().mockResolvedValue({ getNotifications }) },
       });
 
-      await service.closeAll();
+      await service.close('pomodoro');
 
-      expect(shown.map((notification) => notification.close.mock.calls.length)).toEqual([1, 1]);
+      expect(shown.map((notification) => notification.close.mock.calls.length)).toEqual([1, 0]);
     });
 
     it('should do nothing when there is no service worker registration', async () => {
       vi.stubGlobal('Notification', Object.assign(vi.fn(), { permission: 'granted' }));
       vi.stubGlobal('navigator', { serviceWorker: { getRegistration: vi.fn().mockResolvedValue(undefined) } });
 
-      await expect(service.closeAll()).resolves.toBeUndefined();
+      await expect(service.close('pomodoro')).resolves.toBeUndefined();
     });
   });
 

@@ -16,10 +16,10 @@ import { BrowserNotificationService } from '../../../core/services/browser-notif
 describe('PomodoroTimerService', () => {
   let service: PomodoroTimerService;
   let storageMock: {
-    saveSession: ReturnType<typeof vi.fn>;
+    startSession: ReturnType<typeof vi.fn>;
     completeSession: ReturnType<typeof vi.fn>;
     cancelSession: ReturnType<typeof vi.fn>;
-    getAllSessions: ReturnType<typeof vi.fn>;
+    getActiveSessions: ReturnType<typeof vi.fn>;
   };
   let celebrationMock: { show: ReturnType<typeof vi.fn> };
   let rewardRatesMock: { getRates: ReturnType<typeof vi.fn>; rates$: Subject<PomodoroRewardRates> };
@@ -27,7 +27,7 @@ describe('PomodoroTimerService', () => {
 
   const createService = (sessions: PomodoroSession[] | Promise<PomodoroSession[]> = []) => {
     TestBed.resetTestingModule();
-    storageMock.getAllSessions.mockReturnValue(Promise.resolve(sessions));
+    storageMock.getActiveSessions.mockReturnValue(Promise.resolve(sessions));
     TestBed.configureTestingModule({
       providers: [
         PomodoroTimerService,
@@ -46,10 +46,10 @@ describe('PomodoroTimerService', () => {
     vi.spyOn(crypto, 'randomUUID').mockReturnValue('12345678-1234-1234-1234-123456789abc');
 
     storageMock = {
-      saveSession: vi.fn().mockResolvedValue(undefined),
+      startSession: vi.fn().mockResolvedValue(true),
       completeSession: vi.fn().mockResolvedValue(true),
       cancelSession: vi.fn().mockResolvedValue(undefined),
-      getAllSessions: vi.fn().mockResolvedValue([]),
+      getActiveSessions: vi.fn().mockResolvedValue([]),
     };
 
     celebrationMock = {
@@ -172,9 +172,9 @@ describe('PomodoroTimerService', () => {
       expect(storageMock.completeSession).not.toHaveBeenCalled();
     });
     it('drains delayed session starts before allowing replacement', async () => {
-      let resolve!: () => void;
-      storageMock.saveSession.mockReturnValueOnce(
-        new Promise<void>((done) => {
+      let resolve!: (started: boolean) => void;
+      storageMock.startSession.mockReturnValueOnce(
+        new Promise<boolean>((done) => {
           resolve = done;
         }),
       );
@@ -186,7 +186,7 @@ describe('PomodoroTimerService', () => {
       });
       await vi.advanceTimersByTimeAsync(0);
       expect(held).toBe(false);
-      resolve();
+      resolve(true);
       await starting;
       const hold = await holding;
       hold.commit();
@@ -237,7 +237,7 @@ describe('PomodoroTimerService', () => {
 
       expect(service.isActive()).toBe(true);
       expect(service.currentSessionId()).toBe('12345678-1234-1234-1234-123456789abc');
-      expect(storageMock.saveSession.mock.calls.map((call: unknown[]) => call[0])).toContainEqual(
+      expect(storageMock.startSession.mock.calls.map((call: unknown[]) => call[0])).toContainEqual(
         expect.objectContaining({
           id: '12345678-1234-1234-1234-123456789abc',
           durationMinutes: 25,
@@ -286,6 +286,18 @@ describe('PomodoroTimerService', () => {
       expect(celebrationMock.show).toHaveBeenCalledWith(expect.objectContaining({ amount: 100 }));
     });
 
+    it('should notify of the reward and open the Pomodoro page from it', async () => {
+      const show = vi.spyOn(BrowserNotificationService.prototype, 'show').mockResolvedValue(undefined);
+      await service.startTimer();
+
+      await vi.advanceTimersByTimeAsync(1500 * 1000);
+
+      expect(show).toHaveBeenCalledWith(
+        'Pomodoro complete',
+        expect.objectContaining({ body: 'You earned 100 ₴ for your work session.', page: 'pomodoro' }),
+      );
+    });
+
     it('should pay the rate that is set when the session completes', async () => {
       await service.startTimer();
       rewardRatesMock.getRates.mockResolvedValue({ [EngagementType.WORK]: 40, [EngagementType.STUDY]: 125 });
@@ -296,6 +308,44 @@ describe('PomodoroTimerService', () => {
         '12345678-1234-1234-1234-123456789abc',
         40,
       ]);
+    });
+  });
+
+  describe('Session that another tab is running', () => {
+    const running = (minutesAgo: number): PomodoroSession => ({
+      id: 'other-tab',
+      durationMinutes: 50,
+      engagementType: EngagementType.STUDY,
+      startTime: Date.now() - minutesAgo * 60 * 1000,
+      status: PomodoroSessionStatus.ACTIVE,
+    });
+
+    beforeEach(() => {
+      storageMock.startSession.mockResolvedValue(false);
+    });
+
+    it('should show that session instead of starting a second one', async () => {
+      storageMock.getActiveSessions.mockResolvedValue([running(10)]);
+
+      await service.startTimer();
+
+      expect(service.isActive()).toBe(true);
+      expect(service.currentSessionId()).toBe('other-tab');
+      expect(service.engagementType()).toBe(EngagementType.STUDY);
+      expect(service.timeRemaining()).toBe(40 * 60);
+      expect(snackBarMock.show).toHaveBeenCalledWith('A session is already running.');
+    });
+
+    it('should pay that session when its time has already run out', async () => {
+      storageMock.getActiveSessions.mockResolvedValue([running(60)]);
+
+      await service.startTimer();
+
+      expect(storageMock.completeSession.mock.calls.map((call: unknown[]) => call.slice(0, 2))).toEqual([
+        ['other-tab', 250],
+      ]);
+      expect(service.isActive()).toBe(false);
+      expect(snackBarMock.show).not.toHaveBeenCalled();
     });
   });
 
@@ -322,14 +372,14 @@ describe('PomodoroTimerService', () => {
       expect(service.isRestoring()).toBe(true);
 
       await service.startTimer();
-      expect(storageMock.saveSession).not.toHaveBeenCalled();
+      expect(storageMock.startSession).not.toHaveBeenCalled();
 
       finishLoading([]);
       await vi.advanceTimersByTimeAsync(0);
       await service.startTimer();
 
       expect(service.isRestoring()).toBe(false);
-      expect(storageMock.saveSession).toHaveBeenCalledTimes(1);
+      expect(storageMock.startSession).toHaveBeenCalledTimes(1);
     });
 
     it('should cancel older sessions left active next to the one it restores', async () => {
@@ -398,6 +448,19 @@ describe('PomodoroTimerService', () => {
   });
 
   describe('Visibility Change (Background Sync)', () => {
+    it("should clear its own notifications when the tab returns, not another feature's", async () => {
+      const show = vi.spyOn(BrowserNotificationService.prototype, 'show').mockResolvedValue(undefined);
+      const close = vi.spyOn(BrowserNotificationService.prototype, 'close').mockResolvedValue(undefined);
+      await service.startTimer();
+      await vi.advanceTimersByTimeAsync(1500 * 1000);
+
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      const tag = show.mock.calls[0]?.[1].tag;
+      expect(tag).toBeTruthy();
+      expect(close.mock.calls).toEqual([[tag]]);
+    });
+
     it('should synchronize elapsed time when tab returns from background to visible', async () => {
       await service.startTimer();
 
@@ -566,7 +629,7 @@ describe('PomodoroTimerService', () => {
   describe('Error Handling and Robustness', () => {
     it('should reset timer and rethrow error if saving session fails during startTimer', async () => {
       const testError = new Error('Database write error');
-      storageMock.saveSession.mockRejectedValue(testError);
+      storageMock.startSession.mockRejectedValue(testError);
 
       await expect(service.startTimer()).rejects.toThrow(testError);
       expect(service.isActive()).toBe(false);
@@ -629,12 +692,12 @@ describe('PomodoroTimerService', () => {
       ]);
     });
 
-    it('should catch error gracefully if getAllSessions fails on startup', async () => {
+    it('should catch error gracefully if getActiveSessions fails on startup', async () => {
       const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const testError = new Error('Failed to load sessions');
 
       TestBed.resetTestingModule();
-      storageMock.getAllSessions.mockRejectedValue(testError);
+      storageMock.getActiveSessions.mockRejectedValue(testError);
       TestBed.configureTestingModule({
         providers: [
           PomodoroTimerService,

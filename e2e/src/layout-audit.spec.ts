@@ -1387,8 +1387,11 @@ test.describe('Layout audit', { tag: '@smoke' }, () => {
     const routeFiles = readdirSync(ROUTE_FILES_ROOT, { recursive: true, encoding: 'utf8' }).filter((file) =>
       file.endsWith('.routes.ts'),
     );
+    // A redirect shows no screen of its own, so there is nothing to audit.
     const segments = routeFiles.flatMap((file) =>
-      [...readFileSync(join(ROUTE_FILES_ROOT, file), 'utf8').matchAll(/path:\s*'([^']+)'/g)].map((match) => match[1]),
+      [...readFileSync(join(ROUTE_FILES_ROOT, file), 'utf8').matchAll(/path:\s*'([^']+)'(?!,\s*redirectTo)/g)].map(
+        (match) => match[1],
+      ),
     );
     const audited = new Set(SCREENS.flatMap((screen) => screen.path.split('/')));
 

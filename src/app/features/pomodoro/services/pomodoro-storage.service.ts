@@ -9,9 +9,15 @@ export class PomodoroStorageService {
   private db = inject(DbService);
   private userService = inject(UserService);
 
-  async saveSession(session: PomodoroSession, canMutate: () => boolean = () => true): Promise<void> {
-    await this.db.transaction('rw', this.db.pomodoroSessions, async () => {
-      if (canMutate()) await this.db.pomodoroSessions.put(session);
+  /** Saves a new session, unless one is already active: another tab may have started it. */
+  async startSession(session: PomodoroSession, canMutate: () => boolean = () => true): Promise<boolean> {
+    return await this.db.transaction('rw', this.db.pomodoroSessions, async () => {
+      if (!canMutate()) return false;
+      const active = await this.getActiveSessions();
+      if (!canMutate() || active.length > 0) return false;
+
+      await this.db.pomodoroSessions.put(session);
+      return true;
     });
   }
 
@@ -19,8 +25,13 @@ export class PomodoroStorageService {
     return await this.db.pomodoroSessions.get(id);
   }
 
-  async getAllSessions(): Promise<PomodoroSession[]> {
-    return await this.db.pomodoroSessions.orderBy('startTime').reverse().toArray();
+  /** The sessions left active, latest first. More than one only in data from before `startSession` checked. */
+  async getActiveSessions(): Promise<PomodoroSession[]> {
+    return await this.db.pomodoroSessions
+      .where('status')
+      .equals(PomodoroSessionStatus.ACTIVE)
+      .reverse()
+      .sortBy('startTime');
   }
 
   async completeSession(id: string, rewardEarned: number, canMutate: () => boolean = () => true): Promise<boolean> {

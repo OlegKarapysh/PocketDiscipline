@@ -6,6 +6,7 @@ import { PomodoroStorageService } from './pomodoro-storage.service';
 import { DEFAULT_RATES, PomodoroRewardRateService } from './pomodoro-reward-rate.service';
 import type { PomodoroRewardRates } from '../models/pomodoro-reward-rates.type';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
+import type { NotificationContent } from '../../../core/models/notification-content.model';
 import { EngagementType } from '../../../core/models/engagement-type.enum';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
 import { CelebrationService } from '../../../shared/services/celebration.service';
@@ -27,6 +28,7 @@ const REWARD_TIERS: readonly { minMinutes: number; multiplier: number }[] = [
 ];
 
 const COMPLETION_TITLE = 'Pomodoro complete';
+const NOTIFICATION_TAG = 'pomodoro';
 
 @Service()
 export class PomodoroTimerService implements OnDestroy {
@@ -154,12 +156,21 @@ export class PomodoroTimerService implements OnDestroy {
     };
 
     try {
-      await this.storage.saveSession(session, valid);
-      if (valid()) this.startInterval();
+      const started = await this.storage.startSession(session, valid);
+      if (!valid()) return;
+      if (started) {
+        this.startInterval();
+        return;
+      }
     } catch (error) {
       if (valid()) this.resetTimer();
       throw error;
     }
+
+    // Another tab is running one: show that session here too.
+    this.resetTimer();
+    await this.restoreActiveSession();
+    if (this.isActive()) this.snackBar.show('A session is already running.');
   }
 
   stopTimer(): Promise<void> {
@@ -265,23 +276,24 @@ export class PomodoroTimerService implements OnDestroy {
     return Number.isFinite(reward) && reward >= 0 ? reward : 0;
   }
 
-  private completionNotification(reward: number, type: EngagementType): NotificationOptions {
+  private completionNotification(reward: number, type: EngagementType): NotificationContent {
     return {
       body: `You earned ${MONEY_FORMAT.format(reward)} ₴ for your ${type} session.`,
       icon: 'icons/icon-192x192.png',
+      page: 'pomodoro',
+      tag: NOTIFICATION_TAG,
     };
   }
 
   private async restoreActiveSession(): Promise<void> {
     const valid = this.operationGuard();
     try {
-      const sessions = await this.storage.getAllSessions();
+      const sessions = await this.storage.getActiveSessions();
       if (!valid()) {
         return;
       }
-      const activeSessions = sessions.filter((s) => s.status === PomodoroSessionStatus.ACTIVE);
-      const active = activeSessions.at(0);
-      const orphaned = activeSessions.slice(1);
+      const active = sessions.at(0);
+      const orphaned = sessions.slice(1);
 
       if (active) {
         const expectedEnd = active.startTime + active.durationMinutes * 60 * 1000;
@@ -302,8 +314,8 @@ export class PomodoroTimerService implements OnDestroy {
         }
       }
 
-      // Only one session runs at a time. An older active row never ran as a timer (it was started
-      // while an earlier restore was still loading), so it is cancelled rather than paid out later.
+      // Only one session runs at a time. An older active row is left from before that was checked when a
+      // session starts, so it is cancelled rather than paid out later.
       for (const session of orphaned) {
         if (valid()) await this.storage.cancelSession(session.id, valid);
       }
@@ -335,7 +347,7 @@ export class PomodoroTimerService implements OnDestroy {
 
   private async cancelScheduledNotifications(): Promise<void> {
     try {
-      await this.notifications.closeAll();
+      await this.notifications.close(NOTIFICATION_TAG);
     } catch (err: unknown) {
       console.error('Failed to cancel scheduled notifications:', err);
     }

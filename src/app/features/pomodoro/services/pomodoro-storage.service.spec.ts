@@ -50,7 +50,7 @@ describe('PomodoroStorageService', () => {
 
   it('rejects stale guarded writes without changing session or balance', async () => {
     await db.pomodoroSessions.put(session());
-    await service.saveSession(session({ id: 'stale' }), () => false);
+    expect(await service.startSession(session({ id: 'stale' }), () => false)).toBe(false);
     await service.cancelSession('session-123', () => false);
     expect(await service.completeSession('session-123', 100, () => false)).toBe(false);
     expect(await db.pomodoroSessions.toArray()).toEqual([session()]);
@@ -73,21 +73,40 @@ describe('PomodoroStorageService', () => {
     });
     await acquired;
     let allowed = true;
-    const saving = Dexie.ignoreTransaction(() => service.saveSession(session({ id: 'queued' }), () => allowed));
+    const starting = Dexie.ignoreTransaction(() => service.startSession(session({ id: 'queued' }), () => allowed));
     const cancelling = Dexie.ignoreTransaction(() => service.cancelSession('session-123', () => allowed));
     const completing = Dexie.ignoreTransaction(() => service.completeSession('session-123', 100, () => allowed));
     allowed = false;
     unlock();
-    await Promise.all([blocking, saving, cancelling, completing]);
+    await Promise.all([blocking, starting, cancelling, completing]);
     expect(await Dexie.ignoreTransaction(() => db.pomodoroSessions.toArray())).toEqual([session()]);
     expect(await Dexie.ignoreTransaction(() => balance())).toBe(INITIAL_BALANCE);
   });
 
-  it('should save and retrieve a session', async () => {
-    await service.saveSession(session());
+  it('should save and retrieve a started session', async () => {
+    expect(await service.startSession(session())).toBe(true);
 
     await expect(storedSession()).resolves.toEqual(session());
     await expect(service.getSession('session-123')).resolves.toEqual(session());
+  });
+
+  it('should start only one of two sessions started at the same time', async () => {
+    const results = await Promise.all([
+      service.startSession(session()),
+      service.startSession(session({ id: 'session-456' })),
+    ]);
+
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await db.pomodoroSessions.count()).toBe(1);
+  });
+
+  it('should start a session next to ones that have ended', async () => {
+    await db.pomodoroSessions.bulkAdd([
+      session({ id: 'completed', status: PomodoroSessionStatus.COMPLETED }),
+      session({ id: 'cancelled', status: PomodoroSessionStatus.CANCELLED }),
+    ]);
+
+    expect(await service.startSession(session())).toBe(true);
   });
 
   describe('completeSession', () => {
@@ -153,22 +172,23 @@ describe('PomodoroStorageService', () => {
     expect(await db.pomodoroSessions.toCollection().primaryKeys()).toEqual(['session-456']);
   });
 
-  it('should retrieve all sessions ordered by startTime descending', async () => {
+  it('should retrieve the active sessions, latest first', async () => {
     await db.pomodoroSessions.bulkAdd([
       session({ id: 'middle', startTime: 2000000 }),
       session({ id: 'latest', startTime: 3000000 }),
       session({ id: 'earliest', startTime: 1000000 }),
+      session({ id: 'ended', startTime: 4000000, status: PomodoroSessionStatus.COMPLETED }),
     ]);
 
-    const result = await service.getAllSessions();
+    const result = await service.getActiveSessions();
 
     expect(result.map((s) => s.id)).toEqual(['latest', 'middle', 'earliest']);
   });
 
   it.each([
-    ['saveSession', () => service.saveSession(session())],
+    ['startSession', () => service.startSession(session())],
     ['getSession', () => service.getSession('session-123')],
-    ['getAllSessions', () => service.getAllSessions()],
+    ['getActiveSessions', () => service.getActiveSessions()],
     ['completeSession', () => service.completeSession('session-123', 25)],
     ['cancelSession', () => service.cancelSession('session-123')],
     ['deleteSession', () => service.deleteSession('session-123')],

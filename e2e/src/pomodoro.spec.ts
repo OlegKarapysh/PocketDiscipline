@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { readBalance, readStores } from './indexed-db';
+import { putRows, readBalance, readStores } from './indexed-db';
 
 // A whole session on a real IndexedDB, without waiting for it: the page's clock is fast-forwarded
 // past the end, and the earned amount must reach the stored balance.
@@ -38,6 +38,52 @@ test.describe('Pomodoro', () => {
     await expect.poll(() => readBalance(page)).toBe(balance + 100);
     const { pomodoroSessions } = await readStores(page, ['pomodoroSessions']);
     expect(pomodoroSessions).toEqual([expect.objectContaining({ status: 'completed', rewardEarned: 100 })]);
+  });
+
+  test('should pay a session that ended while the app was closed on the page that opens next', async ({ page }) => {
+    await page.goto('tasks');
+    await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+    const balance = await readBalance(page);
+    await putRows(page, {
+      pomodoroSessions: [
+        {
+          id: 'left-running',
+          durationMinutes: 25,
+          engagementType: 'work',
+          startTime: new Date('2026-03-10T08:00:00').getTime(),
+          status: 'active',
+        },
+      ],
+    });
+
+    await page.goto('goals');
+
+    await expect(page.locator('app-celebration-dialog app-amount')).toHaveText(/^\+100\s*₴$/);
+    await expect.poll(() => readBalance(page)).toBe(balance + 100);
+  });
+
+  test('should run one session at a time across two tabs', async ({ page, context }) => {
+    const other = await context.newPage();
+    await other.goto('tasks');
+    await expect(other.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
+    const third = await context.newPage();
+    await third.goto('pomodoro');
+    const thirdStart = third.getByRole('button', { name: /^Start/ });
+    await expect(thirdStart).toBeEnabled();
+    await page.goto('pomodoro');
+    await page.getByRole('button', { name: /^Start/ }).click();
+    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+
+    // A tab that was open on another page shows the running session on the Pomodoro page.
+    await other.getByRole('link', { name: 'Pomodoro' }).first().click();
+    await expect(other.getByRole('button', { name: 'Stop' })).toBeVisible();
+
+    // A tab that still offers Start joins the running session rather than starting a second one.
+    await thirdStart.click();
+    await expect(third.getByText('A session is already running.')).toBeVisible();
+    await expect(third.getByRole('button', { name: 'Stop' })).toBeVisible();
+    const { pomodoroSessions } = await readStores(page, ['pomodoroSessions']);
+    expect(pomodoroSessions).toEqual([expect.objectContaining({ status: 'active' })]);
   });
 
   test('should pay the work rate set in Settings', async ({ page }) => {

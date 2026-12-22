@@ -60,7 +60,7 @@ describe('DailyScoreReminderService', () => {
 
     expect(notificationsMock.show).toHaveBeenCalledWith(
       'Pocket Discipline',
-      expect.objectContaining({ body: 'Time to set your daily score!' }),
+      expect.objectContaining({ body: 'Time to set your daily score!', page: 'daily-scores' }),
     );
   });
 

@@ -68,7 +68,7 @@ To refresh or add a font, request its css2 URL from Google Fonts with a current 
 
 ## Navigation
 
-- **Below 840px:** `app-bottom-nav` shows Today, Tasks, Goals, Rewards and More (a menu with Pomodoro, Daily Scores and Settings). `app-speed-dial` sits above it with Start focus and New task.
+- **Below 840px:** `app-bottom-nav` shows Today, Tasks, Pomodoro, Scores and More (a menu with Goals, Rewards and Settings). `app-speed-dial` sits above it with Start focus and New task.
 - **Toasts below 840px** sit above the bottom nav, never on it, so the tabs stay usable while one shows. The speed dial moves up above the open toast (`Layout` reads `SnackBarService.height`).
 - **840px and up:** a persistent `mat-sidenav` rail with every section.
 
@@ -138,7 +138,7 @@ Rules:
 
 - Money is always `app-amount`. Never interpolate `{{ x }} ₴` by hand. Where a component cannot render (SVG `<text>`, attribute bindings, aria labels) use the `money` pipe (`MoneyPipe`, `shared/pipes/money.pipe.ts`); in TypeScript strings such as snackbar messages use `MONEY_FORMAT` from `shared/constants/money-format.const.ts`. All three show the stored whole hryvnias with no decimals (see Money in [schema.md](./schema.md#money)).
 - Use `CelebrationService` for earning moments, and `SnackBarService` for everything else ("Morning run done · +200 ₴").
-- One `app-page-header` per routed page.
+- One `app-page-header` per routed page. The route's `title` has the same text; `AppTitleStrategy` adds the app name for the browser tab.
 - An empty state, a zero or a "None" appears only once the data has been read. Until then the frame (header, filters, card headings) stays and the data's place is blank. How to wire it: [code_style.md, Not loaded is not empty](./code_style.md#not-loaded-is-not-empty).
 
 ## Responsive layout

@@ -45,7 +45,7 @@ agent that "restores" them is working from a pre-v22 memory:
 | `changeDetection: ChangeDetectionStrategy.OnPush` | `OnPush` is the default in v22. `@angular-eslint/prefer-on-push-component-change-detection` is obsolete here and is deliberately **not** enabled. |
 | `standalone: true`                                | Default since v20.                                                                                                                                |
 | `provideZonelessChangeDetection()`                | Zoneless is the default; `zone.js` is not installed.                                                                                              |
-| `@Injectable({ providedIn: 'root' })`             | Use `@Service()` for singleton services (v22+). All 20 services do; there are no holdouts left.                                                   |
+| `@Injectable({ providedIn: 'root' })`             | Use `@Service()` for singleton services (v22+). Every service does; there are no holdouts left.                                                   |
 | `toSignal(x$, { initialValue: undefined })`       | `toSignal` without options already starts `undefined`. See [Not loaded is not empty](#not-loaded-is-not-empty).                                   |
 
 Also standing Angular rules: `inject()` over constructor injection, `input()` / `output()` /
@@ -545,7 +545,8 @@ import { DailyScoresService } from '../../features/daily-scores/services/daily-s
    The second pass split the service along the seam between mechanism and policy:
 
    - `core/services/browser-notification.service.ts` — `BrowserNotificationService`, the generic
-     mechanism: permission handling plus `show(title, options)`. Nothing about scores. Core is the
+     mechanism: permission handling plus `show(title, content)`, where `content.page` is the page a tap
+     opens. Nothing about scores. Core is the
      right home because pomodoro needs the same mechanism.
    - `features/daily-scores/services/daily-score-reminder.service.ts` —
      `DailyScoreReminderService`, the policy: _remind me at 21:30 if today has no score_. It lives
