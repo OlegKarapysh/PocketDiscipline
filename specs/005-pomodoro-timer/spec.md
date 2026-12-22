@@ -78,7 +78,8 @@ As a user on a phone, I want the timer, its settings and the start button groupe
 ### Edge Cases
 
 - What happens when the user navigates to another tab while the timer is running?
-- **App Backgrounding/Closure**: If the app is closed or backgrounded while a timer is active, the system MUST schedule an OS local notification to alert the user when the timer fires. Upon reopening, the app calculates elapsed time to resume the timer state accurately.
+- **App Backgrounding/Closure**: If the app is closed or backgrounded while a timer is active, the system MUST schedule an OS local notification to alert the user when the timer fires. Upon reopening, on whichever page opens first, the app calculates elapsed time to resume the timer state accurately. Tapping the alert opens the Pomodoro page.
+- **Several tabs**: Only one session runs at a time. Pressing Start while another tab is running a session shows that session instead of starting a second one.
 - What happens if a user stops or cancels the timer before it finishes?
 - **Quick actions button**: On a phone, the floating quick actions button must not cover any control or figure on the Pomodoro page's first screen, and scrolling to the bottom of the page must bring everything clear of it.
 - **Restoring after a reload**: While a session left running before a reload is being restored, the start button stays disabled, as it does today.

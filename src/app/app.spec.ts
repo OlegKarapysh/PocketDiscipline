@@ -12,6 +12,7 @@ import { NotificationTapService } from './shared/services/notification-tap.servi
 import { AppUpdateService } from './shared/services/app-update.service';
 import { StoragePersistenceService } from './core/services/storage-persistence.service';
 import { DailyScoreReminderService } from './features/daily-scores/services/daily-score-reminder.service';
+import { PomodoroStorageService } from './features/pomodoro/services/pomodoro-storage.service';
 import { PomodoroTimerService } from './features/pomodoro/services/pomodoro-timer.service';
 import { QuickSpendDialog } from './features/rewards/components/quick-spend-dialog/quick-spend-dialog';
 import { openEmptyDb } from './shared/testing/empty-db';
@@ -22,6 +23,7 @@ describe('App', () => {
   let dialog: { open: ReturnType<typeof vi.fn> };
   let storagePersistence: { protect: ReturnType<typeof vi.fn> };
   let notificationTap: { watch: ReturnType<typeof vi.fn> };
+  let pomodoroStorage: { getActiveSessions: ReturnType<typeof vi.fn> };
 
   const start = () => {
     const fixture = TestBed.createComponent(App);
@@ -35,6 +37,7 @@ describe('App', () => {
     dialog = { open: vi.fn() };
     storagePersistence = { protect: vi.fn().mockResolvedValue(undefined) };
     notificationTap = { watch: vi.fn() };
+    pomodoroStorage = { getActiveSessions: vi.fn().mockResolvedValue([]) };
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -45,6 +48,7 @@ describe('App', () => {
         { provide: MatDialog, useValue: dialog },
         { provide: StoragePersistenceService, useValue: storagePersistence },
         { provide: NotificationTapService, useValue: notificationTap },
+        { provide: PomodoroStorageService, useValue: pomodoroStorage },
         { provide: PomodoroTimerService, useValue: {} },
       ],
     }).compileComponents();
@@ -89,6 +93,7 @@ describe('App', () => {
   });
 
   it('should pay a pomodoro that ended while the app was closed, whichever page opens', async () => {
+    TestBed.overrideProvider(PomodoroStorageService, { useFactory: () => new PomodoroStorageService(), deps: [] });
     TestBed.overrideProvider(PomodoroTimerService, { useFactory: () => new PomodoroTimerService(), deps: [] });
     dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
     const db = await openEmptyDb();
@@ -109,6 +114,20 @@ describe('App', () => {
       status: PomodoroSessionStatus.COMPLETED,
       rewardEarned: 100,
     });
+  });
+
+  // Created now, it would miss a session that another tab starts before this one opens the Pomodoro page.
+  it('should not create the pomodoro timer when no session is waiting', async () => {
+    const createTimer = vi.fn(() => ({}));
+    TestBed.overrideProvider(PomodoroTimerService, { useFactory: createTimer, deps: [] });
+
+    await start().whenStable();
+    // The import the app would load the timer with, already resolved.
+    await import('./features/pomodoro/services/pomodoro-timer.service');
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(pomodoroStorage.getActiveSessions).toHaveBeenCalled();
+    expect(createTimer).not.toHaveBeenCalled();
   });
 
   it('should open Quick spend when it is requested from anywhere in the app', async () => {

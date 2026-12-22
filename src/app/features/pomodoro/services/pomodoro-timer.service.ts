@@ -156,12 +156,21 @@ export class PomodoroTimerService implements OnDestroy {
     };
 
     try {
-      await this.storage.saveSession(session, valid);
-      if (valid()) this.startInterval();
+      const started = await this.storage.startSession(session, valid);
+      if (!valid()) return;
+      if (started) {
+        this.startInterval();
+        return;
+      }
     } catch (error) {
       if (valid()) this.resetTimer();
       throw error;
     }
+
+    // Another tab is running one: show that session here too.
+    this.resetTimer();
+    await this.restoreActiveSession();
+    if (this.isActive()) this.snackBar.show('A session is already running.');
   }
 
   stopTimer(): Promise<void> {
@@ -279,13 +288,12 @@ export class PomodoroTimerService implements OnDestroy {
   private async restoreActiveSession(): Promise<void> {
     const valid = this.operationGuard();
     try {
-      const sessions = await this.storage.getAllSessions();
+      const sessions = await this.storage.getActiveSessions();
       if (!valid()) {
         return;
       }
-      const activeSessions = sessions.filter((s) => s.status === PomodoroSessionStatus.ACTIVE);
-      const active = activeSessions.at(0);
-      const orphaned = activeSessions.slice(1);
+      const active = sessions.at(0);
+      const orphaned = sessions.slice(1);
 
       if (active) {
         const expectedEnd = active.startTime + active.durationMinutes * 60 * 1000;
@@ -306,8 +314,8 @@ export class PomodoroTimerService implements OnDestroy {
         }
       }
 
-      // Only one session runs at a time. An older active row never ran as a timer (it was started
-      // while an earlier restore was still loading), so it is cancelled rather than paid out later.
+      // Only one session runs at a time. An older active row is left from before that was checked when a
+      // session starts, so it is cancelled rather than paid out later.
       for (const session of orphaned) {
         if (valid()) await this.storage.cancelSession(session.id, valid);
       }
