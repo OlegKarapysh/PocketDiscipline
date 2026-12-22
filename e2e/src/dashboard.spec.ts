@@ -59,6 +59,7 @@ test('Dashboard should open from a URL that no page has', { tag: '@smoke' }, asy
 
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveTitle('Today · PocketDiscipline');
 });
 
 test.describe('Dashboard totals', () => {
