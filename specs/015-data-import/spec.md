@@ -15,6 +15,10 @@
 - Q: Existing app actions can delete daily tasks or rewards while retaining their history. Should restore reject those missing references? → A: Allow historical references to deleted rows. This also covers a completion's removed difficulty level after a task is edited. Required category relationships remain checked.
 - Q: Should an imported active pomodoro stay stopped across reloads? → A: Stop for this import; normal stored-session recovery on a later reload remains unchanged. No durable suppression marker is required.
 
+## Later changes
+
+- 2026-12-20 (spec 016, PR #47): an encrypted backup is no longer refused. The page asks for its passphrase, decrypts it on the device and continues with the same review.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Review and Restore a Backup (Priority: P1)
@@ -70,7 +74,7 @@ The user receives a clear explanation for an invalid, incompatible or encrypted 
 2. **Given** a supported same-version file, **When** it is checked, **Then** it reaches review without a compatibility warning.
 3. **Given** a newer app version, backup format version or database schema version, **When** the file is checked, **Then** import is refused with "Update the app first" before replacement is possible.
 4. **Given** an older supported schema, **When** the file is checked, **Then** its data is transformed to the current schema and fully validated before review and before any device write.
-5. **Given** a recognised header with `encrypted: true`, **When** the file is selected, **Then** the page clearly says encrypted backups are not supported until passphrase encryption (spec 016); it does not report a missing plaintext data block as the cause.
+5. **Given** a recognised header with `encrypted: true`, **When** the file is selected, **Then** the page asks for its passphrase (spec 016); it does not report a missing plaintext data block as an error.
 6. **Given** a storage failure after tables have begun changing, **When** replacement fails, **Then** all changes roll back, a clear error is shown, the app stays on the import page, and the previous local timer remains unaffected.
 7. **Given** history referring to a deleted daily task, a removed difficulty or a deleted reward, **When** the backup is validated and restored, **Then** those historical rows and their stored values are preserved without inventing replacement parent rows.
 
@@ -124,7 +128,7 @@ The user receives a clear explanation for an invalid, incompatible or encrypted 
 
 - **FR-009**: Read the versioned envelope and table payload defined in [spec 014's backup contract](../014-data-export/contracts/backup-file.md). Validate the exact marker, supported positive integer format/schema versions, valid app-version string, unambiguous valid export timestamp, boolean encryption flag and correct payload structure.
 - **FR-010**: A newer app version, format version or schema version MUST be refused with "Update the app first". Same versions MUST be accepted when the rest of the file is valid. Older app versions MUST NOT be rejected solely for age.
-- **FR-011**: Recognised encrypted files MUST be explicitly refused as unsupported until spec 016, before expecting plaintext table data. This feature MUST NOT request a passphrase or attempt decryption.
+- **FR-011**: Recognised encrypted files MUST be handled as spec 016 says, before expecting plaintext table data: the file stays locked until its passphrase is given, and the decrypted data goes through the same validation as a plain file.
 - **FR-012**: For an older schema, apply the defined ordered transformations to the current schema before replacement; validate both the source shape and the complete transformed result. A missing transformation or unsupported older format MUST yield a clear compatibility error and no writes.
 - **FR-013**: `docs/schema.md` MUST require every new database schema version to define and test the corresponding backup-import transformation, including an explicit identity transformation when the stored backup shape is unchanged.
 - **FR-014**: Check every table and every row before writing: required and allowed fields, types, enums, primary keys and their uniqueness, nested values, valid dates/timestamps, required single-user profile, money and reference rules. Missing required tables, unknown tables or fields not allowed by the declared schema MUST be rejected rather than silently discarded.
@@ -158,7 +162,7 @@ The user receives a clear explanation for an invalid, incompatible or encrypted 
 - **SC-002**: For a same-schema export → purge → import round trip, 100% of table rows and stored values match the exported snapshot, including balance and streaks, with only the documented last-backup override.
 - **SC-003**: In 100% of invalid, incompatible, cancelled or failed replacement cases, all device data matches its state immediately before that attempt; a failure during replacement also preserves data after reopening.
 - **SC-004**: A safety backup can restore 100% of the original rows, balance and streaks after a mistaken replacement, subject to the same metadata override.
-- **SC-005**: All supported older-schema fixtures reach the expected current values; newer app/format/schema and encrypted fixtures produce their specific refusal messages without writes.
+- **SC-005**: All supported older-schema fixtures reach the expected current values; newer app/format/schema fixtures produce their specific refusal messages, and locked encrypted fixtures ask for the passphrase, without writes.
 - **SC-006**: No import-page or confirmation content overflows horizontally, clips required information or becomes unreachable from 360px through 1920px; verify light and dark themes.
 - **SC-007**: Every successful restore ends on the dashboard with a success message and no running destination timer; repeated taps never produce duplicate restores or rewards.
 

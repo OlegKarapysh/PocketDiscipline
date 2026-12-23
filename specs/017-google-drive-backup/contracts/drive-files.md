@@ -9,7 +9,7 @@ sources: [research.md](../research.md) §2–§5 and §10.
 - A visible folder at the top of My Drive, named `PocketDiscipline Backups` at creation.
 - One plain-text file per backup, named like `pocket-discipline-2026-12-16-1930.txt`, holding exactly what
   "Export data" would produce (spec 014's [backup-file contract](../../014-data-export/contracts/backup-file.md)).
-  Not encrypted until spec 016.
+  Encrypted when "Encrypt backups" (spec 016) is on, plain otherwise.
 - The app never edits, overwrites, moves, trashes or deletes a file or the folder.
 - The user may rename, move, download or delete anything. A renamed or moved backup is still listed for restore.
   A trashed one is not.

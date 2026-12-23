@@ -14,6 +14,9 @@ Built on `app-section-card` with heading **Backup**.
 | Primary action   | "Export data" (icon `ios_share`); "Share" (icon `ios_share`) in the ready state           | `mat-flat-button`                                        |
 | Secondary action | "Download" (icon `download`)                                                               | `mat-stroked-button`; always present (FR-012)            |
 
+The note above is the one shown while "Encrypt backups" is off. Spec 016 adds that switch to the card and the
+note for when it is on.
+
 ## States
 
 | State       | Primary                                    | Download                      | Accessible feedback                    |
