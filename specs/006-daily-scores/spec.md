@@ -1,10 +1,10 @@
 # Feature Specification: daily-scores
 
-**Feature Branch**: `[###-daily-scores]`
+**Feature Branch**: `feat/005-daily-score`
 
 **Created**: 2026-08-28
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "new feature: daily scores. User should be able to set a daily score from 1 to 10 each day. The daily scores information must be displayed on a separate tab. Every day only one daily score can be set. High daily score gives a reward: 9 gives 100₴, 10 gives 500₴. The reward increases by +10% up to 100% for each high daily score in a row (the same incremental reward as daily tasks have). The new tab also should also display the average score for the days in the current month, a chart with scores for the current week and the current streak"
 

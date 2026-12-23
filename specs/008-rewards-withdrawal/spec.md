@@ -4,7 +4,7 @@
 
 **Created**: 2026-09-05
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Introduce a comprehensive Rewards and Balance Withdrawal system that allows users to redeem their earned discipline balance for real-world rewards and track personal spending: 1. Ad-Hoc Money Withdrawal (Quick Spend); 2. Reward Store & Wishlist; 3. Dedicated 'Rewards' Hub (in Navigation); 4. Category Management in Settings; 5. Data Integrity"
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-16
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "right now the app doesn't have functionality to manage (add, remove, edit) one-off tasks. there is a functionality to add initial tasks, but this functionality is useless and should be removed"
 

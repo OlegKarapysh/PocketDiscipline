@@ -4,7 +4,7 @@
 
 **Created**: 2026-09-02
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "i want to see a chart showing how much money was earned each day (for the last 7 days by default, but the date range or period can be selected) and also statistics about average amount of money earned per day in the current month (or other month). This information should be should displayed on the Dashboard tab"
 

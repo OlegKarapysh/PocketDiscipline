@@ -4,7 +4,7 @@
 
 **Created**: 2026-08-25
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "new feature: add daily tasks. Daily tasks - recurring everyday tasks with incrementing reward. Their purpose is to build habits, therefore they should be completed every day. The reward is scaled by 10% from the base reward each day in a row. The maximum bonus is 100% for a daily task completed 11 days in a row. Daily tasks also have different difficulty levels, because the skill is growing. For example: easy daily training, medium training, difficult training. the more difficult the daily task is - the more base reward it provides. User can choose which difficulty level they completed"
 

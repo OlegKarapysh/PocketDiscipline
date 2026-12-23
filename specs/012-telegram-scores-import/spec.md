@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-22
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Add a Telegram daily scores import page in Settings (`/settings/telegram-import`) to import historical daily scores from a Telegram Desktop JSON chat export (`result.json`).
 
