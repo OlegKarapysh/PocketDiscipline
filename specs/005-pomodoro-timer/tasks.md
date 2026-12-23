@@ -127,6 +127,7 @@
 ## Phase 7: Convergence
 
 - [x] T020 Schedule OS local notification for when timer fires upon app backgrounding per spec.md Edge Cases (missing)
+  - Removed on 2026-12-24: it relied on the Notification Triggers API, which Chrome never launched. The running timer raises the alert while the app is open in the background; see `research.md`.
 - [x] T021 Apply Math.trunc() or Math.floor() to reward calculation to drop decimal parts per FR-005 (partial)
 - [x] T022 Remove unused .html and .scss files from Pomodoro components per plan.md Structure (unrequested)
 
@@ -144,3 +145,7 @@
 - [X] T030 Update `e2e/src/layout-audit.spec.ts`: point the `pomodoro` screen's `ready` selector at the new timer card and add a `pomodoro: running` screen (session started, summary line and Stop shown); run the audit at every width in light and dark themes and check the 360px and 1280px screenshots per SC-006 (missing)
 - [X] T031 Update `e2e/src/pomodoro.spec.ts`: select Study through the segmented control instead of a dropdown option, and add a 360 × 640 test of User Story 3 covering a tap-only 25 → 30 change showing 30:00, the increase button disabled at 120 and the decrease button disabled at 15, the reward on Start for a 50-minute work session at the default rate, the running summary line and Stop, no `textbox`/`spinbutton` on the page, and the timer card ending far enough above the bottom nav to leave room for the 013 Today card per US3 Independent Test, SC-004, SC-005 (missing)
 - [X] T032 Update the unit specs `session-config.spec.ts`, `timer-controls.spec.ts`, `timer-display.spec.ts`, `pomodoro-container.spec.ts` and `pomodoro-timer.service.spec.ts` under `src/app/features/pomodoro/` for the stepper bounds, the one-tap engagement selection, the live reward preview, the running summary line and the absence of a status line when idle per US3 (missing)
+
+## Phase 9: Alert limits
+
+- [X] T033 Show a note above Stop in `src/app/features/pomodoro/components/timer-controls/` while a session runs, saying to leave the app open to get the alert; cover it in `timer-controls.spec.ts` and `e2e/src/pomodoro.spec.ts` per FR-016, US3/AC7

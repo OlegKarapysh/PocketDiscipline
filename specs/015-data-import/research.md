@@ -69,7 +69,7 @@ Validate source rows before transforming and current rows afterwards. A missing 
 
 ## 6. Timer work at replacement
 
-**Decision**: Add a production replacement-hold mechanism to PomodoroTimerService. It waits for initial recovery and already-started mutations, blocks new timer starts/completions while replacement runs, and leaves visible session state intact. On failure release the hold and recalculate remaining time from the original deadline. On success invalidate old async work and reset interval/session id/active state in memory, then best-effort cancel scheduled notifications. Do not call stopTimer() after restore.
+**Decision**: Add a production replacement-hold mechanism to PomodoroTimerService. It waits for initial recovery and already-started mutations, blocks new timer starts/completions while replacement runs, and leaves visible session state intact. On failure release the hold and recalculate remaining time from the original deadline. On success invalidate old async work and reset interval/session id/active state in memory, then best-effort close the completion notification. Do not call stopTimer() after restore.
 
 Track asynchronous start/recovery/completion work and check a generation token before queued storage mutations inside their transactions; guard finally blocks and notifications too. The restore's database transaction does not wait on timer/network APIs. A completion that finished before the hold changed device state and therefore triggers refreshed confirmation.
 

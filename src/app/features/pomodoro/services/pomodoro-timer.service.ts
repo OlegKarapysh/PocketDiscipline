@@ -104,7 +104,7 @@ export class PomodoroTimerService implements OnDestroy {
     }
 
     if (document.visibilityState === 'visible') {
-      void this.cancelScheduledNotifications();
+      void this.closeCompletionNotification();
       if (this.backgroundTimeStart && this.isActive()) {
         const remaining = Math.round((this.expectedEndTime - Date.now()) / 1000);
         if (remaining <= 0) {
@@ -115,11 +115,8 @@ export class PomodoroTimerService implements OnDestroy {
         }
         this.backgroundTimeStart = null;
       }
-    } else {
-      if (this.isActive()) {
-        this.backgroundTimeStart = Date.now();
-        void this.track(() => this.scheduleCompletionNotification());
-      }
+    } else if (this.isActive()) {
+      this.backgroundTimeStart = Date.now();
     }
   };
 
@@ -326,30 +323,11 @@ export class PomodoroTimerService implements OnDestroy {
     }
   }
 
-  private async scheduleCompletionNotification(): Promise<void> {
-    const valid = this.operationGuard();
-    // The tab may come back, and cancel the notifications, while the rate or the registration is read.
-    const stillInBackground = (): boolean =>
-      valid() && !this.replacementHeld && this.isActive() && document.visibilityState === 'hidden';
-    try {
-      const engagementType = this.engagementType();
-      const reward = await this.calculateReward(this.durationMinutes(), engagementType);
-      await this.notifications.schedule(
-        COMPLETION_TITLE,
-        this.completionNotification(reward, engagementType),
-        this.expectedEndTime,
-        stillInBackground,
-      );
-    } catch (err: unknown) {
-      console.error('Failed to schedule notification:', err);
-    }
-  }
-
-  private async cancelScheduledNotifications(): Promise<void> {
+  private async closeCompletionNotification(): Promise<void> {
     try {
       await this.notifications.close(NOTIFICATION_TAG);
     } catch (err: unknown) {
-      console.error('Failed to cancel scheduled notifications:', err);
+      console.error('Failed to close the completion notification:', err);
     }
   }
 
@@ -374,7 +352,7 @@ export class PomodoroTimerService implements OnDestroy {
         this.backgroundTimeStart = null;
         this.isRestoring.set(false);
         this.replacementHeld = false;
-        void this.cancelScheduledNotifications();
+        void this.closeCompletionNotification();
       },
       release: () => {
         if (finished) return;

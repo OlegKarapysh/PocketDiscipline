@@ -26,7 +26,13 @@
 ## Scenario 3: Background Notification
 
 1. Start a timer (e.g., 20 mins).
-2. Background the app or navigate to a different tab in the browser.
+2. Background the app or navigate to a different tab in the browser, without closing it.
 3. _Fast forward time._
 4. Verify that an OS/browser local notification is triggered when the time is up.
 5. Click the notification to return to the app and see the completion dialog.
+
+## Scenario 4: Session ends while the app is closed
+
+1. Start a timer (e.g., 15 mins) and close the app.
+2. Reopen it after the session's end. No notification comes in between.
+3. Verify that the completion dialog appears and the reward is added to the balance once.

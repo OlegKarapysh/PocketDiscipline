@@ -88,6 +88,19 @@ describe('TimerControls', () => {
     expect(fixture.debugElement.queryAll(By.css('button')).length).toBe(1);
   });
 
+  it('should say only while a session runs that the alert needs the app open', async () => {
+    const text = () => (fixture.nativeElement as HTMLElement).textContent;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(text()).not.toContain('Leave the app open');
+
+    timerServiceMock.isActive.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(text()).toContain('Leave the app open to get an alert at the end.');
+  });
+
   it('should disable Start while the running session is being restored', async () => {
     timerServiceMock.isRestoring.set(true);
     fixture.detectChanges();

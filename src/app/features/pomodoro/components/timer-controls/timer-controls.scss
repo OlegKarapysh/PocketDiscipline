@@ -9,6 +9,13 @@ button {
   width: 100%;
 }
 
+.note {
+  margin: 0 0 t.space(3);
+  text-align: center;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .reward {
   margin-left: t.space(2);
 }

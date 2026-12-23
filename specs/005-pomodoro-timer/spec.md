@@ -24,6 +24,11 @@
 - Q: Quick actions button over a page that scrolls (found implementing spec 013, whose History card makes the page scroll) → A: The standard floating-button rule: nothing covered on the first screen or at the bottom of the page; content may pass beneath the button while scrolling, as on the Today and Daily scores pages
 - Q: Base rewards → A: FR-005 names the default rates the app ships with, 100 ₴ for work and 125 ₴ for study, which Settings can change; the 25 and 20 points it stated before predate those rates
 
+### Session 2026-12-24
+
+- Q: Alert while the app is closed (the Background Behavior answer of 2026-08-26 promised one) → A: Not possible without a push server, which this app does not have. The alert comes only while the app is open, in front or in the background; a session that ends while the app is closed is completed and paid on the next open. See `research.md`
+- Q: How does the user learn that? → A: A short note in the timer card while a session runs, the moment they would leave the app
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Start and Complete a Pomodoro (Priority: P1)
@@ -72,13 +77,15 @@ As a user on a phone, I want the timer, its settings and the start button groupe
 4. **Given** the duration is 120 minutes, **When** the user looks at the increase button, **Then** it is disabled; likewise the decrease button at 15 minutes.
 5. **Given** a work session of 50 minutes is configured, **When** the user looks at the start button, **Then** it shows the reward that session will pay at the current rates, and the reward changes as soon as the duration or engagement type changes.
 6. **Given** a session is running, **When** the user looks at the card, **Then** the settings are replaced by a single line naming the running session's engagement type and duration, and the stop button is in the start button's place, styled as a destructive action.
+7. **Given** a session is running, **When** the user looks at the card, **Then** a one-line note says to leave the app open to get the alert at the end. No note shows when no session is running.
 
 ---
 
 ### Edge Cases
 
 - What happens when the user navigates to another tab while the timer is running?
-- **App Backgrounding/Closure**: If the app is closed or backgrounded while a timer is active, the system MUST schedule an OS local notification to alert the user when the timer fires. Upon reopening, on whichever page opens first, the app calculates elapsed time to resume the timer state accurately. Tapping the alert opens the Pomodoro page.
+- **App in the background**: If the app is open in the background when the timer fires, the system MUST alert the user with an OS local notification. The browser can delay it: a hidden page's timers may run only once a minute, and a page the browser has frozen runs none until the user returns. Tapping the alert opens the Pomodoro page.
+- **App closed**: No alert comes while the app is closed. Upon reopening, on whichever page opens first, the app calculates elapsed time to resume the timer state accurately; a session that ended in the meantime is completed and paid then, with its completion dialog.
 - **Several tabs**: Only one session runs at a time. Pressing Start while another tab is running a session shows that session instead of starting a second one.
 - What happens if a user stops or cancels the timer before it finishes?
 - **Quick actions button**: On a phone, the floating quick actions button must not cover any control or figure on the Pomodoro page's first screen, and scrolling to the bottom of the page must bring everything clear of it.
@@ -114,6 +121,7 @@ As a user on a phone, I want the timer, its settings and the start button groupe
 - **FR-013**: While a session is running, the engagement type and duration controls MUST be replaced by one line naming the running session's engagement type and duration, and the stop button MUST take the start button's place, styled as a destructive action. When no session is running, the card MUST NOT show a separate status line.
 - **FR-014**: The floating quick actions button MUST NOT cover any control or figure on the Pomodoro page's first screen, before it is scrolled. Content may scroll beneath the button, as on every other page, but scrolled to the bottom nothing is left under it, so every control and figure can be brought clear of it.
 - **FR-015**: On a phone, the start button MUST span the card's full width. At desktop widths (1280px and wider), the card MUST leave room beside it for the statistics of spec 013-pomodoro-stats.
+- **FR-016**: While a session is running, the card MUST tell the user, in a note above the stop button that takes one line on a phone, to leave the app open to get the alert at the end.
 
 ### Key Entities
 

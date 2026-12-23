@@ -8,7 +8,7 @@
 
 ## Summary
 
-Add a "Daily Scores" feature allowing users to set a score (1-10) once per day. It rewards high scores (9 or 10) with increasing streak bonuses and displays weekly/monthly statistics on a dedicated tab. Includes a local daily reminder notification at 21:30.
+Add a "Daily Scores" feature allowing users to set a score (1-10) once per day. It rewards high scores (9 or 10) with increasing streak bonuses and displays weekly/monthly statistics on a dedicated tab. Includes a local daily reminder notification at 21:30 while the app is open.
 
 ## Technical Context
 
@@ -26,7 +26,7 @@ Add a "Daily Scores" feature allowing users to set a score (1-10) once per day. 
 
 **Performance Goals**: Instant local interactions.
 
-**Constraints**: Offline-first, no backend. Must use local OS/browser scheduling for notifications.
+**Constraints**: Offline-first, no backend. Notifications run on the open app's own timer.
 
 **Scale/Scope**: Single local user.
 
