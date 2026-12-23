@@ -21,7 +21,7 @@ No service or model in core imports backup. Do not add a public method used only
 7. Enter one read-write transaction over db.tables. Read current full rows, compare synchronously with confirmed baseline. If changed, throw device-changed before any clear.
 8. Clear every table; bulk-add prepared rows. Set restored user.lastExportedAt from the envelope within the same transaction, without touching other profile values. Do not call purgeDatabase, populate, seedDefaults, reward-crediting APIs or legacy migration.
 9. Let any exception escape the transaction. On rejection, release timer hold, resume original deadline, report failure or refresh changed review. Remain on import page.
-10. On transaction resolution, invalidate old timer operation generation and reset only memory. Do not invoke stopTimer/cancelSession. Scheduled-notification cancellation is best effort and cannot turn a committed restore into a rollback claim.
+10. On transaction resolution, invalidate old timer operation generation and reset only memory. Do not invoke stopTimer/cancelSession. Closing the completion notification is best effort and cannot turn a committed restore into a rollback claim.
 11. Show success and route to dashboard. Keep committed outcome separate from page-transition errors.
 
 Only Dexie/database work is awaited inside step 7–8. Do not await File.text, dialogs, native sharing, notifications, timers, workers or cryptographic digest calls there. Synchronous canonical equality is safe after valid data has been read.

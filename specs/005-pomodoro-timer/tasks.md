@@ -127,6 +127,7 @@
 ## Phase 7: Convergence
 
 - [x] T020 Schedule OS local notification for when timer fires upon app backgrounding per spec.md Edge Cases (missing)
+  - Removed on 2026-12-24: it relied on the Notification Triggers API, which Chrome never launched. The running timer raises the alert while the app is open in the background; see `research.md`.
 - [x] T021 Apply Math.trunc() or Math.floor() to reward calculation to drop decimal parts per FR-005 (partial)
 - [x] T022 Remove unused .html and .scss files from Pomodoro components per plan.md Structure (unrequested)
 

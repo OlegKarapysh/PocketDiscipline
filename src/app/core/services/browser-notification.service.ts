@@ -56,30 +56,6 @@ export class BrowserNotificationService {
     new Notification(title, options);
   }
 
-  /**
-   * Shows a notification at `timestamp` even if the page is frozen by then. Does nothing where the
-   * browser has no notification triggers. `isStillWanted` is asked once the registration has been
-   * read, so a caller whose reason to notify went away in the meantime schedules nothing.
-   */
-  async schedule(
-    title: string,
-    content: NotificationContent,
-    timestamp: number,
-    isStillWanted: () => boolean = () => true,
-  ): Promise<void> {
-    if (!this.isSupported || Notification.permission !== 'granted' || !('showTrigger' in Notification.prototype)) {
-      return;
-    }
-
-    const registration = await this.registration();
-    if (registration && isStillWanted()) {
-      await registration.showNotification(title, {
-        ...this.withTapTarget(content),
-        showTrigger: new TimestampTrigger(timestamp),
-      } as NotificationOptions);
-    }
-  }
-
   /** Closes the notifications with this `tag` that were shown through the service worker registration. */
   async close(tag: string): Promise<void> {
     if (!this.isSupported) {

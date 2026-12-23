@@ -24,6 +24,10 @@
 - Q: Quick actions button over a page that scrolls (found implementing spec 013, whose History card makes the page scroll) → A: The standard floating-button rule: nothing covered on the first screen or at the bottom of the page; content may pass beneath the button while scrolling, as on the Today and Daily scores pages
 - Q: Base rewards → A: FR-005 names the default rates the app ships with, 100 ₴ for work and 125 ₴ for study, which Settings can change; the 25 and 20 points it stated before predate those rates
 
+### Session 2026-12-24
+
+- Q: Alert while the app is closed (the Background Behavior answer of 2026-08-26 promised one) → A: Not possible without a push server, which this app does not have. The alert comes only while the app is open, in front or in the background; a session that ends while the app is closed is completed and paid on the next open. See `research.md`
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Start and Complete a Pomodoro (Priority: P1)
@@ -78,7 +82,8 @@ As a user on a phone, I want the timer, its settings and the start button groupe
 ### Edge Cases
 
 - What happens when the user navigates to another tab while the timer is running?
-- **App Backgrounding/Closure**: If the app is closed or backgrounded while a timer is active, the system MUST schedule an OS local notification to alert the user when the timer fires. Upon reopening, on whichever page opens first, the app calculates elapsed time to resume the timer state accurately. Tapping the alert opens the Pomodoro page.
+- **App in the background**: If the app is open in the background when the timer fires, the system MUST alert the user with an OS local notification. The browser can delay it: a hidden page's timers may run only once a minute, and a page the browser has frozen runs none until the user returns. Tapping the alert opens the Pomodoro page.
+- **App closed**: No alert comes while the app is closed. Upon reopening, on whichever page opens first, the app calculates elapsed time to resume the timer state accurately; a session that ended in the meantime is completed and paid then, with its completion dialog.
 - **Several tabs**: Only one session runs at a time. Pressing Start while another tab is running a session shows that session instead of starting a second one.
 - What happens if a user stops or cancels the timer before it finishes?
 - **Quick actions button**: On a phone, the floating quick actions button must not cover any control or figure on the Pomodoro page's first screen, and scrolling to the bottom of the page must bring everything clear of it.

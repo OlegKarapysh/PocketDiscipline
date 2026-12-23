@@ -155,11 +155,14 @@ describe('PomodoroTimerService', () => {
       const hold = await service.holdForReplacement();
       Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
-      const rateReads = rewardRatesMock.getRates.mock.calls.length;
       hold.release();
-      await vi.advanceTimersByTimeAsync(0);
-      // Going hidden schedules the completion notification, which reads the configured rate.
-      expect(rewardRatesMock.getRates.mock.calls.length).toBe(rateReads + 1);
+
+      // A frozen page runs no timers, so only its return to the front can bring the countdown up to date.
+      vi.setSystemTime(Date.now() + 10 * 60 * 1000);
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      expect(service.timeRemaining()).toBe(15 * 60);
     });
     it('resets only memory on commit, blocking old completion and same-id cancellation', async () => {
       await service.startTimer();
@@ -459,6 +462,21 @@ describe('PomodoroTimerService', () => {
       const tag = show.mock.calls[0]?.[1].tag;
       expect(tag).toBeTruthy();
       expect(close.mock.calls).toEqual([[tag]]);
+    });
+
+    it('should notify when the session ends while the tab is still in the background', async () => {
+      const show = vi.spyOn(BrowserNotificationService.prototype, 'show').mockResolvedValue(undefined);
+      await service.startTimer();
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(show).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(25 * 60 * 1000);
+
+      expect(show).toHaveBeenCalledWith(
+        'Pomodoro complete',
+        expect.objectContaining({ body: 'You earned 100 ₴ for your work session.', page: 'pomodoro' }),
+      );
     });
 
     it('should synchronize elapsed time when tab returns from background to visible', async () => {
