@@ -3,7 +3,7 @@
 ## Technology Stack Confirmation
 
 - **Decision**: Use Angular v22, Angular Material, and Dexie.js.
-- **Rationale**: These are the project's established technologies. The feature requires local storage which is already handled by Dexie.js in `src/app/core/services/db.service.ts`.
+- **Rationale**: These are the project's established technologies. The feature requires local storage which is already handled by Dexie.js in `src/app/database/db.service.ts`.
 - **Alternatives considered**: N/A, adhering to existing stack constraints.
 
 ## Data Storage Strategy for Streak

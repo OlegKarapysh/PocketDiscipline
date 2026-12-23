@@ -149,7 +149,7 @@ export interface SpendingAnalyticsSummary {
 
 ---
 
-## Database Schema Migration (`DbService.ts`)
+## Database Schema Migration (`db.service.ts`)
 
 ```typescript
 // Version 8: Rewards and Withdrawals

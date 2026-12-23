@@ -106,7 +106,7 @@ export interface DailyTaskCompletion {
 
 ### Schema Upgrade (`version(6)`)
 
-In `src/app/core/services/db.service.ts`:
+In `src/app/database/db.service.ts`:
 
 ```typescript
 const SCHEMA_DAILY_TASK_COMPLETIONS = 'id, date, taskId';
@@ -150,8 +150,8 @@ dailyTaskCompletions!: Table<DailyTaskCompletion, string>;
                                v
 +-------------------------------------------------------------+
 |                     Dashboard View                          |
-|  - EarningsFilterComponent (updates filter observable)      |
-|  - EarningsChartComponent (renders SVG stacked bars)        |
-|  - EarningsStatsComponent (renders monthly average card)    |
+|  - PeriodFilter (shared; emits the selected period)         |
+|  - EarningsChart (renders SVG stacked bars)                 |
+|  - EarningsStats (renders monthly average card)             |
 +-------------------------------------------------------------+
 ```
