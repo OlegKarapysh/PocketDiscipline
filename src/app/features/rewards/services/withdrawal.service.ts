@@ -123,6 +123,12 @@ export class WithdrawalService {
     );
   }
 
+  /** Category of the latest quick spend or claimed reward, or undefined when there is none. */
+  async getLastCategoryId(): Promise<string | undefined> {
+    const last = await this.db.withdrawals.orderBy('timestamp').last();
+    return last?.categoryId;
+  }
+
   async getWithdrawalById(id: string): Promise<WithdrawalRecord | undefined> {
     return this.db.withdrawals.get(id);
   }

@@ -281,6 +281,27 @@ describe('WithdrawalService', () => {
     expect(empty).toHaveLength(0);
   });
 
+  it('should give the category of the latest withdrawal', async () => {
+    await db.withdrawals.add({ ...mockWithdrawal, id: 'w-older', categoryId: 'cat-books', timestamp: 1600000000000 });
+
+    expect(await service.getLastCategoryId()).toBe('cat-food');
+  });
+
+  it('should go back to the previous category once the latest withdrawal is reverted', async () => {
+    const latest = await service.withdraw({ amount: 10, title: 'Book', categoryId: 'cat-books' });
+    expect(await service.getLastCategoryId()).toBe('cat-books');
+
+    await service.revertWithdrawal(latest.id);
+
+    expect(await service.getLastCategoryId()).toBe('cat-food');
+  });
+
+  it('should give no last category when nothing was withdrawn yet', async () => {
+    await db.withdrawals.clear();
+
+    expect(await service.getLastCategoryId()).toBeUndefined();
+  });
+
   it('should get withdrawal by id', async () => {
     const result = await service.getWithdrawalById('w-1');
     expect(result).toEqual(mockWithdrawal);

@@ -5,7 +5,7 @@ import { MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { fakeSnackBarRef } from '../../../../shared/testing/snack-bar-ref.fake';
 import type { Observable } from 'rxjs';
-import { of, throwError } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { QuickSpendDialog } from './quick-spend-dialog';
 import { WithdrawalService } from '../../services/withdrawal.service';
@@ -20,7 +20,7 @@ describe('QuickSpendDialog', () => {
   let fixture: ComponentFixture<QuickSpendDialog>;
 
   let mockDialogRef: { close: ReturnType<typeof vi.fn> };
-  let mockWithdrawalService: { withdraw: ReturnType<typeof vi.fn> };
+  let mockWithdrawalService: { withdraw: ReturnType<typeof vi.fn>; getLastCategoryId: ReturnType<typeof vi.fn> };
   let mockCategoryService: { getCategories: ReturnType<typeof vi.fn> };
   let mockUserService: { user$: Observable<User | undefined> };
   let mockSnackBar: { open: ReturnType<typeof vi.fn> };
@@ -60,7 +60,10 @@ describe('QuickSpendDialog', () => {
     };
 
     mockDialogRef = { close: vi.fn() };
-    mockWithdrawalService = { withdraw: vi.fn().mockResolvedValue(mockRecord) };
+    mockWithdrawalService = {
+      withdraw: vi.fn().mockResolvedValue(mockRecord),
+      getLastCategoryId: vi.fn().mockResolvedValue(undefined),
+    };
     mockCategoryService = { getCategories: vi.fn().mockReturnValue(of(mockCategories)) };
     mockUserService = {
       user$: of({ id: 1, name: 'Current', balance: 500, createdAt: 0, updatedAt: 0 }),
@@ -81,7 +84,17 @@ describe('QuickSpendDialog', () => {
     fixture = TestBed.createComponent(QuickSpendDialog);
     component = fixture.componentInstance;
     fixture.detectChanges();
+    await fixture.whenStable();
   });
+
+  const reopen = () => {
+    fixture = TestBed.createComponent(QuickSpendDialog);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  };
+
+  const selectedCategory = () =>
+    (fixture.nativeElement as HTMLElement).querySelector('.mat-mdc-select-value')?.textContent.trim();
 
   it('should create and initialize form with defaults, keeping submit button disabled', () => {
     expect(component).toBeTruthy();
@@ -92,6 +105,55 @@ describe('QuickSpendDialog', () => {
     const submitBtn = fixture.debugElement.query(By.css('mat-dialog-actions button:last-child'))
       .nativeElement as HTMLButtonElement;
     expect(submitBtn.disabled).toBe(true);
+  });
+
+  it('should preselect the category of the last reward', async () => {
+    mockWithdrawalService.getLastCategoryId.mockResolvedValue('cat-food');
+
+    reopen();
+
+    await vi.waitFor(() => {
+      expect(selectedCategory()).toContain('Food & Treats');
+    });
+    expect(component.model().categoryId).toBe('cat-food');
+  });
+
+  it('should show no category until the last one is read', async () => {
+    const lastCategory = new Subject<string>();
+    mockWithdrawalService.getLastCategoryId.mockReturnValue(firstValueFrom(lastCategory));
+
+    reopen();
+    await fixture.whenStable();
+    expect(selectedCategory()).toBe('');
+
+    lastCategory.next('cat-food');
+    await vi.waitFor(() => {
+      expect(selectedCategory()).toContain('Food & Treats');
+    });
+  });
+
+  it('should keep what was entered while the last category was being read', async () => {
+    const lastCategory = new Subject<string>();
+    mockWithdrawalService.getLastCategoryId.mockReturnValue(firstValueFrom(lastCategory));
+
+    reopen();
+    component.spendForm.title().value.set('Coffee');
+    component.spendForm.categoryId().value.set('cat-general');
+    lastCategory.next('cat-food');
+    await fixture.whenStable();
+
+    expect(component.model().title).toBe('Coffee');
+    expect(component.model().categoryId).toBe('cat-general');
+  });
+
+  it('should report a failed last category read and fall back to General', async () => {
+    mockWithdrawalService.getLastCategoryId.mockRejectedValue(new Error('Database connection lost'));
+
+    reopen();
+    await fixture.whenStable();
+
+    expect(mockSnackBar.open).toHaveBeenCalledWith('Database connection lost', 'Close', expect.any(Object));
+    expect(component.model().categoryId).toBe('cat-general');
   });
 
   it('should show the current balance in the header', () => {
