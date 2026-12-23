@@ -40,7 +40,7 @@ All through `SnackBarService`:
 
 - One column at 360px. The actions sit in a `flex-wrap` row; each button may grow to the full width of a
   phone column and keeps its 44px height. No `t.up()`/`t.down()` for the card's own layout.
-- Registered in `e2e/src/layout-audit.spec.ts` (see [quickstart](../quickstart.md#layout-audit)).
+- Registered in `e2e/src/layout-audit.spec.ts` (see [quickstart](../quickstart.md#3-layout-audit)).
 
 ## Test hooks
 
