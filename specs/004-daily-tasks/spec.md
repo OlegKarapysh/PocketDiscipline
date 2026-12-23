@@ -15,6 +15,10 @@
 - Q: A strict reset to 0 after missing one day can be demotivating for long streaks. Should we include a "streak freeze" (grace day) mechanism in this MVP? → A: (Recommended) Strict reset: Keep the MVP simple; reset to 0 immediately upon missing a day.
 - Q: The reward bonus caps at 100% (11 days). Should the visible streak counter keep growing indefinitely (e.g., "Day 45") to motivate the user, or should it cap at 11? → A: (Recommended) Grow indefinitely: The counter keeps tracking total consecutive days for motivation, even though the reward is capped.
 
+## Later changes
+
+- 2026-10-07 (PR #18) and 2026-10-11 (PR #21): daily tasks can be edited, deleted and reordered. See `DailyTask.sortOrder` in `docs/schema.md`.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Complete a daily task with difficulty selection (Priority: P1)
@@ -87,7 +91,7 @@ As a user, I want to create and configure my own recurring daily tasks, setting 
 ### Key Entities
 
 - **DailyTask**: Represents the habit definition. Contains name, and configuration for difficulty levels and their corresponding base rewards.
-- **DailyTaskCompletion**: Records a specific completion event. Contains the date, reference to the DailyTask, the difficulty level chosen, the streak at the time of completion, and the final reward granted.
+- **DailyTaskCompletion**: Records a specific completion event. Contains the date, reference to the DailyTask, the difficulty level chosen, the time of completion, and the final reward granted.
 
 ## Success Criteria _(mandatory)_
 

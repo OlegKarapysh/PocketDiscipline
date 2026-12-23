@@ -27,12 +27,14 @@ export interface Goal {
 
 ### Dexie Schema
 
-We will add the `goals` table to `db.service.ts`:
+The `goals` table was added to `db.service.ts` in version 2, and version 7 indexed `completedAt`:
 
 ```typescript
-this.version(1).stores({
-  users: 'id',
-  tasks: 'id, type, isCompleted',
+this.version(2).stores({
   goals: 'id, status', // Indexed by status for quick Active/Completed separation
+});
+
+this.version(7).stores({
+  goals: 'id, status, completedAt',
 });
 ```
