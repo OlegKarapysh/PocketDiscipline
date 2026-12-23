@@ -51,7 +51,8 @@ app, so sums and differences are exact. Up to version 8 nothing stopped a fracti
 (`database/money-rounding-migration.service.ts`) rounds every existing money value with `Math.round`,
 including each `dailyTasks.difficulties[].baseReward`, and leaves a value that is not a number as it
 is. The legacy `PomodoroDatabase` import, which runs on `ready` after the upgrade, rounds its rewards
-the same way as it copies them.
+the same way as it copies them. It is skipped once the profile has `lastExportedAt`: a profile that has
+been backed up is authoritative, and old sessions must not be written over it.
 
 What is stored is what is shown: `MONEY_FORMAT` (`shared/constants/money-format.const.ts`), which
 `<app-amount>` and the `money` pipe use, shows no decimals. Every calculation that can produce a
@@ -108,7 +109,7 @@ export interface User {
 #### `goals`
 
 **Primary Key**: `id`  
-**Indexed Properties**: `id`, `status`  
+**Indexed Properties**: `id`, `status`, `completedAt` (since version 7)  
 **Description**: Long-term or specific one-off goals with a fixed reward value.
 
 ```typescript
@@ -258,18 +259,18 @@ export interface WithdrawalRecord {
 
 #### `rewards` _(Version 8)_
 
-Restore preserves documented legacy optional `description` and `icon` strings and the legacy
-`archived` status. Current producers emit `active`/`claimed`, omit `description`/`icon`, and allow
-`updatedAt` to be absent. Stored money can be zero after the version-9 rounding migration, including
-reward costs and withdrawal amounts; restore validates stored domains rather than creation-form limits.
-
 **Primary Key**: `id`  
 **Indexed Properties**: `id`, `categoryId`, `status`, `type`, `createdAt`  
 **Description**: Reward store catalog items defining repeatable or one-time milestone rewards and their costs.
 
+Rows written by older builds can also hold optional `description` and `icon` strings and the status
+`archived`. The model no longer has them, but a restore accepts and keeps them. Stored money can be zero
+after the version 9 rounding, including reward costs and withdrawal amounts, so a restore validates
+against what can be stored rather than the limits of the creation forms.
+
 ```typescript
 export type RewardType = 'repeatable' | 'one-time';
-export type RewardStatus = 'active' | 'claimed' | 'archived';
+export type RewardStatus = 'active' | 'claimed';
 
 export interface RewardItem {
   id: string; // UUID
@@ -277,9 +278,7 @@ export interface RewardItem {
   cost: number; // Whole hryvnias (1 or more)
   categoryId: string; // Foreign key to RewardCategory id
   type: RewardType; // 'repeatable' or 'one-time'
-  status: RewardStatus; // 'active' | 'claimed' | 'archived'
-  description?: string; // Optional details
-  icon?: string; // Material icon name
+  status: RewardStatus; // 'active' | 'claimed'
   claimCount: number; // Number of times claimed (for repeatable)
   claimedAt?: number | null; // Timestamp of first/milestone claim
   createdAt: number; // Creation timestamp
