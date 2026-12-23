@@ -9,7 +9,7 @@ No Dexie table, index, or version changes are required (`pocket-discipline-db` r
 | Field | Type | Constraints / Notes |
 |---|---|---|
 | `id` | `string` | Primary key (`crypto.randomUUID()`) |
-| `title` | `string` | Trimmed non-empty string, `1..120` characters (`TITLE_MAX_LENGTH`) |
+| `title` | `string` | Trimmed non-empty string, `1..100` characters (`TITLE_MAX_LENGTH`) |
 | `type` | `DisciplineItemType` | Always set to `DisciplineItemType.ONEOFF` for created tasks; not shown in UI |
 | `rewardValue` | `number` | Safe integer in whole hryvnias, `1..10_000_000` (`moneyAmount()`) |
 | `isCompleted` | `boolean` | `false` when pending, `true` when completed |
@@ -28,7 +28,7 @@ Emitted by `TaskForm` when the user submits a valid new or edited one-off task:
 
 | Field | Type | Validation |
 |---|---|---|
-| `title` | `string` | Required after `.trim()`, max length `TITLE_MAX_LENGTH` (`120`) |
+| `title` | `string` | Required after `.trim()`, max length `TITLE_MAX_LENGTH` (`100`) |
 | `rewardValue` | `number` | Validated by `moneyAmount()` (`1..10_000_000`, whole integer hryvnias) |
 
 ## State Transitions

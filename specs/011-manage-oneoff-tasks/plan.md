@@ -24,7 +24,7 @@ Replace the placeholder one-off task list and its hardcoded `"Add initial tasks"
 
 **Performance Goals**: Instant local IndexedDB reads/writes via Dexie `liveQuery`; zero horizontal overflow at all 7 layout-audit reference widths (`360px` to `1920px`).
 
-**Constraints**: Money in whole hryvnias (`1` to `10,000,000` ₴) validated via `moneyAmount()`. Titles trimmed (`1` to `120` chars via `TITLE_MAX_LENGTH`). No new Dexie schema version. UI built strictly with shared components, M3 tokens, and `_tokens.scss`.
+**Constraints**: Money in whole hryvnias (`1` to `10,000,000` ₴) validated via `moneyAmount()`. Titles trimmed (`1` to `100` chars via `TITLE_MAX_LENGTH`). No new Dexie schema version. UI built strictly with shared components, M3 tokens, and `_tokens.scss`.
 
 **Scale/Scope**: One vertical slice (`src/app/features/tasks/`) with 1 routed page (`TasksPage`), 3 components (`TaskList`, `TaskForm`, `TaskItem`), 1 model (`TaskDraft`), and 1 service (`TaskService`).
 
