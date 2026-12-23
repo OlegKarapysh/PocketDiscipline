@@ -30,9 +30,9 @@ This guide explains how to validate the Daily Scores feature locally.
 
 ### Scenario 4: Validating Statistics
 
-1. Using browser DevTools, insert several past scores in the current week and month.
+1. Using browser DevTools, insert several past scores, some within the last 7 days and some within the last 30.
 2. Reload the application and open the **Daily Scores** tab.
-3. **Expected Outcome**: The monthly average correctly reflects the average of all entries for the current month. The weekly chart correctly plots the scores for the last 7 days.
+3. **Expected Outcome**: The average and the chart cover the last 7 days. Switch the period to 30 days: both now include the older scores.
 
 ### Scenario 5: Validating Notifications
 
