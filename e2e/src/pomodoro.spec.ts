@@ -138,7 +138,7 @@ test.describe('Pomodoro on a phone', () => {
     const targets = page
       .locator('main')
       .locator(
-        'button, [role="radio"], app-timer-display, .value, .summary, app-pomodoro-stats > *, ' +
+        'button, [role="radio"], app-timer-display, .value, .summary, .note, app-pomodoro-stats > *, ' +
           'app-pomodoro-history .empty, app-pomodoro-history-chart',
       );
 
@@ -215,11 +215,13 @@ test.describe('Pomodoro on a phone', () => {
     await expect(page.locator('main').getByRole('spinbutton')).toHaveCount(0);
     await expectQuickActionsClear(page);
 
-    // Scenario 6: one line names the session, and Stop takes Start's place.
+    // Scenarios 6 and 7: one line names the session, Stop takes Start's place, and a note says the alert
+    // needs the app open.
     await start.click();
     const stop = page.getByRole('button', { name: 'Stop' });
     await expect(stop).toBeVisible();
     await expect(page.locator('app-session-config')).toHaveText('Study · 15 min');
+    await expect(card.getByText('Leave the app open to get an alert at the end.')).toBeVisible();
     await expect(card.getByRole('radio')).toHaveCount(0);
     await expect(start).toHaveCount(0);
     await expectQuickActionsClear(page);

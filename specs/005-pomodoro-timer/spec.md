@@ -27,6 +27,7 @@
 ### Session 2026-12-24
 
 - Q: Alert while the app is closed (the Background Behavior answer of 2026-08-26 promised one) → A: Not possible without a push server, which this app does not have. The alert comes only while the app is open, in front or in the background; a session that ends while the app is closed is completed and paid on the next open. See `research.md`
+- Q: How does the user learn that? → A: A short note in the timer card while a session runs, the moment they would leave the app
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -76,6 +77,7 @@ As a user on a phone, I want the timer, its settings and the start button groupe
 4. **Given** the duration is 120 minutes, **When** the user looks at the increase button, **Then** it is disabled; likewise the decrease button at 15 minutes.
 5. **Given** a work session of 50 minutes is configured, **When** the user looks at the start button, **Then** it shows the reward that session will pay at the current rates, and the reward changes as soon as the duration or engagement type changes.
 6. **Given** a session is running, **When** the user looks at the card, **Then** the settings are replaced by a single line naming the running session's engagement type and duration, and the stop button is in the start button's place, styled as a destructive action.
+7. **Given** a session is running, **When** the user looks at the card, **Then** a one-line note says to leave the app open to get the alert at the end. No note shows when no session is running.
 
 ---
 
@@ -119,6 +121,7 @@ As a user on a phone, I want the timer, its settings and the start button groupe
 - **FR-013**: While a session is running, the engagement type and duration controls MUST be replaced by one line naming the running session's engagement type and duration, and the stop button MUST take the start button's place, styled as a destructive action. When no session is running, the card MUST NOT show a separate status line.
 - **FR-014**: The floating quick actions button MUST NOT cover any control or figure on the Pomodoro page's first screen, before it is scrolled. Content may scroll beneath the button, as on every other page, but scrolled to the bottom nothing is left under it, so every control and figure can be brought clear of it.
 - **FR-015**: On a phone, the start button MUST span the card's full width. At desktop widths (1280px and wider), the card MUST leave room beside it for the statistics of spec 013-pomodoro-stats.
+- **FR-016**: While a session is running, the card MUST tell the user, in a note above the stop button that takes one line on a phone, to leave the app open to get the alert at the end.
 
 ### Key Entities
 
