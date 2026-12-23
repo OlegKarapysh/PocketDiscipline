@@ -75,6 +75,40 @@ test.describe('Rewards: money out and back', () => {
     await expect(page.locator('.ledger-item', { hasText: 'Lunch' }).locator('app-amount')).toHaveText(/^-120\s*₴$/);
   });
 
+  test('should preselect the category of the last quick spend for the next one and for a new reward', async ({
+    page,
+  }) => {
+    const dialog = page.locator('app-quick-spend-dialog');
+    const category = dialog.getByRole('combobox', { name: 'Category' });
+    const openQuickSpend = () =>
+      openDialog(
+        page.locator('app-rewards-hub').getByRole('button', { name: 'Quick spend' }),
+        dialog.getByLabel('Amount', { exact: true }),
+      );
+
+    await openQuickSpend();
+    await expect(category).toContainText('General');
+    await dialog.getByPlaceholder('0', { exact: true }).fill('60');
+    await dialog.getByPlaceholder('e.g. Protein bar, coffee, lunch').fill('Ice cream');
+    await category.click();
+    await page.getByRole('option', { name: 'Food & Treats' }).click();
+    await dialog.getByRole('button', { name: 'Withdraw' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.reload();
+    await openQuickSpend();
+    await expect(category).toContainText('Food & Treats');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+
+    const rewardDialog = page.locator('app-reward-form-dialog');
+    await openDialog(
+      page.locator('app-reward-store').getByRole('button', { name: 'Add reward' }),
+      rewardDialog.getByLabel('Title', { exact: true }),
+    );
+    await expect(rewardDialog.getByRole('combobox', { name: 'Category' })).toContainText('Food & Treats');
+  });
+
   test('should spend 100 ₴ down to exactly zero: 99 ₴, then 1 ₴', async ({ page }) => {
     await putRows(page, { users: [userRow(100)] });
     await page.reload();

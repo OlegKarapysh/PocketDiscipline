@@ -4,12 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { fakeSnackBarRef } from '../../../../shared/testing/snack-bar-ref.fake';
-import { of, throwError } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import type { RewardFormDialogData } from './reward-form-dialog';
 import { RewardFormDialog } from './reward-form-dialog';
 import { ERROR_TYPE_LOCKED, RewardsService } from '../../services/rewards.service';
 import { CategoryService } from '../../services/category.service';
+import { WithdrawalService } from '../../services/withdrawal.service';
 import type { RewardItem } from '../../../../core/models/reward.model';
 import type { RewardCategory } from '../../../../core/models/reward-category.model';
 
@@ -24,12 +25,17 @@ describe('RewardFormDialog', () => {
     isTypeLocked: ReturnType<typeof vi.fn>;
   };
   let mockCategoryService: { getCategories: ReturnType<typeof vi.fn> };
+  let mockWithdrawalService: { getLastCategoryId: ReturnType<typeof vi.fn> };
   let mockSnackBar: { open: ReturnType<typeof vi.fn> };
 
   let mockCategories: RewardCategory[];
   let existingReward: RewardItem;
 
-  const setupComponent = async (data: RewardFormDialogData = {}, typeLocked = false) => {
+  const setupComponent = async (
+    data: RewardFormDialogData = {},
+    typeLocked = false,
+    lastCategoryId: Promise<string | undefined> = Promise.resolve(undefined),
+  ) => {
     TestBed.resetTestingModule();
     mockDialogRef = { close: vi.fn() };
     mockRewardsService = {
@@ -38,6 +44,7 @@ describe('RewardFormDialog', () => {
       isTypeLocked: vi.fn().mockReturnValue(typeLocked),
     };
     mockCategoryService = { getCategories: vi.fn().mockReturnValue(of(mockCategories)) };
+    mockWithdrawalService = { getLastCategoryId: vi.fn().mockReturnValue(lastCategoryId) };
     mockSnackBar = { open: vi.fn(fakeSnackBarRef) };
 
     await TestBed.configureTestingModule({
@@ -47,6 +54,7 @@ describe('RewardFormDialog', () => {
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: RewardsService, useValue: mockRewardsService },
         { provide: CategoryService, useValue: mockCategoryService },
+        { provide: WithdrawalService, useValue: mockWithdrawalService },
         { provide: MatSnackBar, useValue: mockSnackBar },
       ],
     }).compileComponents();
@@ -55,6 +63,9 @@ describe('RewardFormDialog', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
   };
+
+  const selectedCategory = () =>
+    (fixture.nativeElement as HTMLElement).querySelector('.mat-mdc-select-value')?.textContent.trim();
 
   beforeEach(async () => {
     mockCategories = [
@@ -104,6 +115,55 @@ describe('RewardFormDialog', () => {
       .nativeElement as HTMLButtonElement;
     expect(submitBtn.disabled).toBe(true);
     expect(submitBtn.textContent.trim()).toBe('Create reward');
+  });
+
+  it('should preselect the category of the last reward for a new one', async () => {
+    const lastCategory = new Subject<string>();
+    await setupComponent({}, false, firstValueFrom(lastCategory));
+    await fixture.whenStable();
+    expect(selectedCategory()).toBe('');
+
+    lastCategory.next('cat-tech');
+
+    await vi.waitFor(() => {
+      expect(selectedCategory()).toContain('Gear & Tech');
+    });
+    expect(component.model().categoryId).toBe('cat-tech');
+  });
+
+  it('should preselect General for a new reward when nothing was spent yet', async () => {
+    await fixture.whenStable();
+
+    expect(component.model().categoryId).toBe('cat-general');
+  });
+
+  it('should keep a category picked while the last one was being read', async () => {
+    const lastCategory = new Subject<string>();
+    await setupComponent({}, false, firstValueFrom(lastCategory));
+    component.rewardForm.categoryId().value.set('cat-general');
+
+    lastCategory.next('cat-tech');
+    await fixture.whenStable();
+
+    expect(component.model().categoryId).toBe('cat-general');
+  });
+
+  it('should keep the own category of a reward being edited', async () => {
+    await setupComponent({ reward: existingReward }, false, Promise.resolve('cat-general'));
+    await fixture.whenStable();
+
+    expect(component.model().categoryId).toBe('cat-tech');
+  });
+
+  it('should report a failed last category read and fall back to General', async () => {
+    const lastCategory = new Subject<string>();
+    await setupComponent({}, false, firstValueFrom(lastCategory));
+
+    lastCategory.error(new Error('Database connection lost'));
+    await fixture.whenStable();
+
+    expect(mockSnackBar.open).toHaveBeenCalledWith('Database connection lost', 'Close', expect.any(Object));
+    expect(component.model().categoryId).toBe('cat-general');
   });
 
   it('should prefill form fields when editing an existing reward and show "Save changes"', async () => {

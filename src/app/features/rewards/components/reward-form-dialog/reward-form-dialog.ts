@@ -7,10 +7,11 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { EMPTY, catchError } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { EMPTY, catchError, from, of } from 'rxjs';
 import { ERROR_TYPE_LOCKED, RewardsService } from '../../services/rewards.service';
 import { CategoryService } from '../../services/category.service';
+import { WithdrawalService } from '../../services/withdrawal.service';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 import { TITLE_MAX_LENGTH } from '../../../../shared/constants/text-length.const';
 import { moneyAmount } from '../../../../shared/validators/money-amount';
@@ -48,6 +49,7 @@ export class RewardFormDialog {
   private readonly data = inject<RewardFormDialogData>(MAT_DIALOG_DATA, { optional: true });
   private readonly rewardsService = inject(RewardsService);
   private readonly categoryService = inject(CategoryService);
+  private readonly withdrawalService = inject(WithdrawalService);
   private readonly snackBar = inject(SnackBarService);
 
   readonly isSubmitting = signal(false);
@@ -73,6 +75,25 @@ export class RewardFormDialog {
     moneyAmount(path.cost, 'Cost');
     required(path.categoryId, { message: 'Category is required' });
   });
+
+  constructor() {
+    if (this.data?.reward) return;
+
+    from(this.withdrawalService.getLastCategoryId())
+      .pipe(
+        catchError((err: unknown) => {
+          this.snackBar.error(err, 'Failed to load the last category');
+          return of(undefined);
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((lastCategoryId) => {
+        // A category picked while the read was running wins over the default.
+        this.model.update((model) =>
+          model.categoryId ? model : { ...model, categoryId: lastCategoryId ?? FALLBACK_CATEGORY_ID },
+        );
+      });
+  }
 
   async submit(): Promise<void> {
     const { title, cost, categoryId, type } = this.model();
@@ -109,6 +130,7 @@ export class RewardFormDialog {
     if (existing) {
       return { title: existing.title, cost: existing.cost, categoryId: existing.categoryId, type: existing.type };
     }
-    return { title: '', cost: null, categoryId: FALLBACK_CATEGORY_ID, type: 'repeatable' };
+    // The category stays empty until the last one is read, so the form never shows a default it then swaps.
+    return { title: '', cost: null, categoryId: '', type: 'repeatable' };
   }
 }

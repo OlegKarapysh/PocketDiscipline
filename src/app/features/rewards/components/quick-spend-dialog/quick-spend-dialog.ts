@@ -6,9 +6,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
-import { EMPTY, catchError, from } from 'rxjs';
+import { EMPTY, catchError, from, of } from 'rxjs';
 import { WithdrawalService } from '../../services/withdrawal.service';
 import { CategoryService } from '../../services/category.service';
 import { UserService } from '../../../../core/services/user.service';
@@ -70,7 +70,8 @@ export class QuickSpendDialog {
     ),
   );
 
-  readonly model = signal<QuickSpendModel>({ amount: null, title: '', categoryId: FALLBACK_CATEGORY_ID, notes: '' });
+  // The category stays empty until the last one is read, so the form never shows a default it then swaps.
+  readonly model = signal<QuickSpendModel>({ amount: null, title: '', categoryId: '', notes: '' });
 
   readonly spendForm = form(this.model, (path) => {
     moneyAmount(path.amount, 'Amount');
@@ -80,6 +81,23 @@ export class QuickSpendDialog {
     required(path.categoryId, { message: 'Category is required' });
     maxLength(path.notes, NOTES_MAX_LENGTH, { message: 'Notes are too long' });
   });
+
+  constructor() {
+    from(this.withdrawalService.getLastCategoryId())
+      .pipe(
+        catchError((err: unknown) => {
+          this.snackBar.error(err, 'Failed to load the last category');
+          return of(undefined);
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((lastCategoryId) => {
+        // A category picked while the read was running wins over the default.
+        this.model.update((model) =>
+          model.categoryId ? model : { ...model, categoryId: lastCategoryId ?? FALLBACK_CATEGORY_ID },
+        );
+      });
+  }
 
   async submit(): Promise<void> {
     const { amount, title, categoryId, notes } = this.model();
