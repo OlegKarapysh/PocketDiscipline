@@ -3,10 +3,11 @@
 This file is the **single source of truth** for code conventions in this project. `AGENTS.md` links
 here and must not restate or paraphrase these rules — if a rule changes, it changes here only.
 
-Every Angular claim below was verified on 2026-09-20 against the installed packages
-(`@angular/core`, `@angular/forms`, `@angular/material` all at 22.1.3) and the `angular-cli` MCP
-server's `get_best_practices`. **Do not change a version-dependent rule from memory** — re-verify
-against `node_modules/@angular/` or the MCP server first.
+The Angular claims below were first verified on 2026-09-20 at 22.1.3. The `OnPush`, zoneless and
+signal-forms claims were checked again on 2026-12-24 against the installed packages (`@angular/core`,
+`@angular/forms`, `@angular/material` all at 22.3.4) and the `angular-cli` MCP server's
+`get_best_practices`. **Do not change a version-dependent rule from memory** — re-verify against
+`node_modules/@angular/` or the MCP server first.
 
 Each rule below carries a real anti-example from this repository. **All eight rules have been
 swept**: 1–3 and 8 on 2026-09-20, 4–7 on 2026-09-29. Rule 8 is additionally enforced as an error,
@@ -21,7 +22,7 @@ its anti-example is kept as the record of what was wrong, so the shape is recogn
   are shared across multiple files, or when their meaning is not immediately obvious (e.g.
   `86_400_000` -> `ONE_DAY_MS`). Do NOT extract literal values if they are used locally only once and
   are self-documenting in context, or if they are arbitrary mock values in unit tests. See
-  [5. Constants](#5-constants) for how far this has drifted.
+  [5. Constants](#5-constants) for what to extract and what to leave inline.
 - **SOLID Principles**: Code must satisfy the Single Responsibility Principle (SRP) and Dependency
   Inversion Principle (DIP).
 - **Angular Components**: All Angular components must have HTML templates and CSS styles in separate
@@ -223,9 +224,7 @@ readonly withdrawals = toSignal(
 ```
 
 **Why.** Three mechanisms for one concern means every reader has to prove to themselves that the
-stream is torn down once — not zero times, not twice. Repo-wide now: 9 files use `toSignal`, 8 use
-`takeUntilDestroyed`, none store a `Subscription`, and one `ngOnDestroy` remains for the
-non-Angular-owned resources described above.
+stream is torn down once — not zero times, not twice.
 
 ### Not loaded is not empty
 
@@ -265,10 +264,10 @@ on screen. It must not be an answer the database could give.
   `console.error` is left for background work with nobody to tell (a reminder, a migration, a
   notification).
 
-**Status: swept 2026-10-30.** Every `toSignal` over a Dexie read starts `undefined`. The two other
-initial values are not Dexie reads: `bottom-nav.ts` (the router's URL) and `layout.ts` (a
-breakpoint match). `daily-scores-page.ts` does not use `toSignal`: it loads with `forkJoin` and
-gates on a `loading` signal, which keeps the same promise.
+**Status: swept 2026-10-30.** Every `toSignal` over a Dexie read starts `undefined`. The three
+initial values in the app are not Dexie reads: `bottom-nav.ts` (the router's URL), `layout.ts` (a
+breakpoint match) and `online-status.service.ts` (`navigator.onLine`). `daily-scores-page.ts` does not
+use `toSignal`: it loads with `forkJoin` and gates on a `loading` signal, which keeps the same promise.
 
 **What it looked like.** `goals-page.ts` fed `{ initialValue: [] }` into `goal-list.html`, two files
 away, which showed `app-empty-state` for any empty list. Every visit opened on "No active goals
@@ -286,14 +285,14 @@ looked wrong on its own.
 - New forms: signal forms, no exceptions.
 - `ReactiveFormsModule` and `FormsModule` are not to be added to any component.
 
-**Status: swept.** All nine forms use `form()` and `[formField]`; no `FormsModule`,
+**Status: swept.** Every form uses `form()` and `[formField]`; no `FormsModule`,
 `ReactiveFormsModule`, `FormBuilder` or `ngModel` remains in `src/app`. Field errors render from the
 schema's messages (`@for (error of f.title().errors(); track error.kind)`).
 
 `[(ngModel)]` on a plain field is banned outright by [rule 2](#2-component-state-is-signals-only),
 independent of this rule.
 
-**Resolution of the open question.** This was undecided; it is decided now, on three verified facts:
+**Why signal forms.** Decided on three verified facts:
 
 1. `get_best_practices` for this workspace states: _"Prefer Signal Forms (`@angular/forms/signals`)
    for new forms. They are stable in Angular v22+ [...] When not using Signal Forms, prefer Reactive
@@ -304,10 +303,10 @@ independent of this rule.
    integration. _(The angular.dev signal-forms **tutorial** still carries a stale "Signal Forms is
    experimental" banner. The typings and the version-specific best-practices guide are
    authoritative; that banner is out of date.)_
-3. Angular Material 22.1.3 supports signal forms first-class, so `mat-form-field` error state works
+3. Angular Material 22 supports signal forms first-class, so `mat-form-field` error state works
    without a compat layer: `_ErrorStateTracker` accepts `NgControl | FormField<unknown>`
-   (`node_modules/@angular/material/types/core.d.ts:62`) and `ErrorStateMatcher` gained
-   `isSignalErrorState(field)` (`_error-options-chunk.d.ts:8`). `@angular/forms/signals/compat`
+   (`core.d.ts` in `node_modules/@angular/material/types/`) and `ErrorStateMatcher` gained
+   `isSignalErrorState(field)` (`_error-options-chunk.d.ts`). `@angular/forms/signals/compat`
    exists for CVA-only controls, but this project should not need it.
 
 **Do this instead.**
@@ -326,11 +325,11 @@ readonly rewardForm = form(this.model, (path) => {
 <input matInput [formField]="rewardForm.title" />
 ```
 
-**Why.** The split is 5 reactive (`earnings-filter.ts`, `goal-form-dialog.ts`,
+**Why.** Before the sweep the split was 5 reactive (`earnings-filter.ts`, `goal-form-dialog.ts`,
 `category-form-dialog.ts`, `quick-spend-dialog.ts`, `reward-form-dialog.ts`) against 4
 template-driven (`daily-task-form.ts`, `session-config.ts`, `reward-store.ts`,
-`withdrawal-ledger.ts`) — no form in the app is a model for any other. Picking reactive forms as the
-target would mean converting four components to an API the framework has already superseded, then
+`withdrawal-ledger.ts`) — no form in the app was a model for any other. Picking reactive forms as the
+target would have meant converting four components to an API the framework had already superseded, then
 converting all nine again later. Signal forms also collapse two other rules at once: form state
 becomes signals ([rule 2](#2-component-state-is-signals-only)), and field errors become signal reads
 instead of `form.get('x')?.hasError(...)` calls in templates
@@ -350,8 +349,9 @@ index, a colour); or the value is a genuine domain rule (`MIN_WITHDRAWAL_AMOUNT`
 Do not extract when: the literal is self-evident at the call site (`0`, `2`, `''`, `'granted'`); it
 is used once in one file; or it is mock data in a spec.
 
-**Status: swept.** 262 module-level `SCREAMING_CASE` constants outside specs went down to 68, every one
-shared, opaque or a domain rule. Dexie's `'rw'` and `'granted'` are inlined, and snackbar durations
+**Status: swept.** The sweep took 262 module-level `SCREAMING_CASE` constants outside specs down to 68,
+every one shared, opaque or a domain rule. The count has grown with the app since; the rule has not
+changed. Dexie's `'rw'` and `'granted'` are inlined, and snackbar durations
 live only in `SnackBarService`. `DATE_LOCALE_CA` is gone: the local `YYYY-MM-DD` day key has one home,
 `toDateKey()` in `core/dates/date-key.ts`. Use it rather than formatting a date by hand or through a
 locale.
@@ -377,8 +377,8 @@ const PERMISSION_GRANTED = 'granted'; // notification.service.ts:11
 const PERMISSION_GRANTED = 'granted'; // pomodoro-timer.service.ts:38
 ```
 
-This one is the real failure. It _is_ shared, so it qualified for extraction — and was then
-copy-pasted into two files instead of being shared. `TRANSACTION_READ_WRITE` appears in 7 files,
+This one was the real failure. It _was_ shared, so it qualified for extraction — and was then
+copy-pasted into two files instead of being shared. `TRANSACTION_READ_WRITE` appeared in 7 files,
 `DATE_LOCALE_CA` in 5, `SNACKBAR_DURATION_MS` in 4, `ONE_DAY_MS` in 4.
 
 The fix for `SNACKBAR_DURATION_MS`: `shared/services/snack-bar.service.ts` owns the canonical copy, and
@@ -386,8 +386,8 @@ The fix for `SNACKBAR_DURATION_MS`: `shared/services/snack-bar.service.ts` owns 
 `snackBar.open(msg, 'Close', { duration })` triple plus the
 `e instanceof Error ? e.message : fallback` dance.
 
-A fourth shape to watch for: `withdrawal-ledger.ts` declares `SNACKBAR_DURATION_MS = 3000` on line 21
-and then writes `{ duration: 3000 }` inline on line 77 anyway.
+A fourth shape to watch for: `withdrawal-ledger.ts` declared `SNACKBAR_DURATION_MS = 3000` and then
+wrote `{ duration: 3000 }` inline further down anyway.
 
 **Scale before the sweep.** 262 module-level `SCREAMING_CASE` constants outside specs; about 150 were
 referenced once or never inside their own file. A sweep deletes names, it does not add them.
@@ -415,7 +415,7 @@ all come from the token layer.
 carrying a fallback, and exactly one `@use` in the whole project — `src/styles.scss:1`, for Material
 itself.
 
-The fallbacks are actively wrong, not merely redundant:
+The fallbacks were actively wrong, not merely redundant:
 
 ```scss
 /* category-form-dialog.scss:79 */
@@ -427,7 +427,7 @@ mode, `#9da1f2` in dark (`src/styles.scss`). The fallback was copied from a
 generic template, never matched this theme, and would paint a purple border the moment the token
 failed to resolve. It also silently defeats any future re-theme.
 
-Breakpoints are in the same state — three media queries, two values, and an overlap:
+Breakpoints were in the same state — three media queries, two values, and an overlap:
 
 ```
 score-input.component.scss:238   @media (max-width: 560px)
@@ -435,9 +435,9 @@ dashboard.scss:9                 @media (max-width: 600px)
 session-config.scss:20           @media (min-width: 600px)
 ```
 
-Both 600px rules match at exactly 600px. Spacing tells the same story from the other direction: the
-literals already cluster on a 4px scale (16px used 38 times, 8px 37, 12px 19, 6px 15, 4px 15) — the
-scale exists, it is just not named. `border-radius` has not converged at all: 12px, 8px, 6px, 16px,
+Both 600px rules matched at exactly 600px. Spacing told the same story from the other direction: the
+literals already clustered on a 4px scale (16px used 38 times, 8px 37, 12px 19, 6px 15, 4px 15) — the
+scale existed, it was just not named. `border-radius` had not converged at all: 12px, 8px, 6px, 16px,
 20px, 10px, 4px, 2px.
 
 **Do this instead.** `@use` `src/styles/_tokens.scss`, which holds the spacing scale, the radius
@@ -462,8 +462,8 @@ baseline grew. The rules it checks are listed under
 Precompute with `computed()` — and for per-item values in an `@for`, precompute the shaped rows in a
 `computed()` and iterate those. Event handlers (`(click)="save()"`) are of course unaffected.
 
-**Anti-example.** `withdrawal-ledger.html` calls `getCategory(withdrawal.categoryId)` three times per
-row — lines 73, 74 and 79 — for the colour, the icon and the name:
+**Anti-example (before the sweep).** `withdrawal-ledger.html` called `getCategory(withdrawal.categoryId)`
+three times per row, for the colour, the icon and the name:
 
 ```html
 <div class="category-indicator" [style.backgroundColor]="getCategory(withdrawal.categoryId)?.color || '#9e9e9e'">
@@ -473,7 +473,7 @@ row — lines 73, 74 and 79 — for the colour, the icon and the name:
 </div>
 ```
 
-(That first line also carries a raw hex, against [rule 6](#6-scss).)
+(That first line also carried a raw hex, against [rule 6](#6-scss).)
 
 **Do this instead.** Shape the rows once:
 
@@ -592,7 +592,8 @@ Not one of the eight swept rules: these are the testing conventions every agent 
 **Where tests live.**
 
 - Unit specs (Vitest via `@angular/build:unit-test`, jsdom) sit next to the file they cover as
-  `<file>.spec.ts`. `npm test -- --watch=false` runs them; CI runs them on every push.
+  `<file>.spec.ts`. `npm test -- --watch=false` runs them, and `--include <path>` narrows it to
+  one spec. CI runs them on every pull request to `main` and every push to it.
 - End-to-end specs (Playwright) live in `e2e/src/<feature>.spec.ts`, one file per feature, plus
   regression files named for the bug they guard (`goal-concurrency`, `long-text`, …).
 - Test-only helpers go in a `testing/` folder: `src/app/shared/testing/` when shared,
@@ -642,22 +643,21 @@ without changing the rule here first.
 - **`no-restricted-imports`** (see [rule 8](#8-layering)) — bans `features/**` from
   `src/app/core/**`, including `import type`, at `error`. Currently zero violations.
 - **`@typescript-eslint/unbound-method: ['error', { ignoreStatic: true }]`**, scoped to
-  `src/app/**/*.ts`. `Validators.required` is a _static_ method
-  (`@angular/forms/types/forms.d.ts:5246`), so the default rule fires when it is passed by
+  `src/app/**/*.ts`. It was added for the reactive forms the app used to have.
+  `Validators.required` is a _static_ method, so the default rule fired when it was passed by
   reference — which is exactly how Angular's validator API is designed to be used. Without this, the
-  only way to stay lint-clean is to wrap every validator in an arrow:
+  only way to stay lint-clean was to wrap every validator in an arrow:
 
   ```ts
-  // reward-form-dialog.ts:52 — what the rule forced
+  // reward-form-dialog.ts — what the rule forced
   validators: [(control) => Validators.required(control), (control) => Validators.maxLength(100)(control)];
   ```
 
-  That is 13 wrappers across three dialogs, and the `maxLength` one wraps a function that was already
-  bound. With `ignoreStatic`, `validators: [Validators.required, Validators.maxLength(100)]` passes.
-  Instance methods are still checked, which is what the rule is actually for.
+  That was 13 wrappers across three dialogs. Instance methods are still checked, which is what the rule
+  is actually for.
 
-  This is a stopgap for the reactive forms that remain. Signal forms ([rule 4](#4-forms)) use free
-  functions and never trip `unbound-method` at all.
+  No reactive form is left. Signal forms ([rule 4](#4-forms)) use free functions and never trip
+  `unbound-method`, and nothing in `src/app` needed the exception when checked on 2026-12-24.
 
 `@angular-eslint/prefer-on-push-component-change-detection` is **deliberately not enabled** — see the
 v22 defaults table above.
