@@ -1,6 +1,6 @@
 # PocketDiscipline design system
 
-Visual reference: `PocketDiscipline Design System.dc.html` and direction **1a · Cards** in `PocketDiscipline Screens.dc.html`.
+Visual reference: `PocketDiscipline Design System.dc.html` and direction **1a · Cards** in `PocketDiscipline Screens.dc.html`. Neither file is in this repository; this document and the `/design-system` gallery (dev builds) are what you can check against here.
 
 Everything is built on Angular Material 22 (M3). The theme lives in `src/styles.scss`; the shared scale lives in `src/styles/_tokens.scss`. This extends [code_style.md rule 6](./code_style.md#6-scss): component styles never contain hex, never use `var()` fallbacks, and `@use` the token layer for spacing, radius and breakpoints.
 
@@ -82,7 +82,7 @@ To refresh or add a font, request its css2 URL from Google Fonts with a current 
 | Card               | `mat-card appearance="outlined"` (default elevated is also restyled flat-white)                                      |
 | Hero balance card  | `mat-card` + local `mat.card-overrides` (see `balance-widget.scss`)                                                  |
 | Difficulty buttons | `mat-stroked-button.pd-difficulty` with an `app-amount size="sm" tone="reward" [showSign]="true"` as the second line |
-| Period filter      | `app-segmented-control` (checkmark hidden globally in `app.config.ts`)                                               |
+| Period filter      | `app-period-filter`; for other 2–4 option views `app-segmented-control`, which hides the checkmark itself            |
 | Badges             | `app-badge`                                                                                                          |
 | Progress bar       | `mat-progress-bar`                                                                                                   |
 | Progress ring      | `app-progress-ring` (wraps `mat-progress-spinner` and adds a track)                                                  |
@@ -123,7 +123,7 @@ Use these before reaching for raw Material in a feature. A live gallery is at `/
 | SectionCard           | `app-section-card`                  | `heading?`, `actionLabel?`, `(action)`; project `[sectionTools]` + body | Any titled card block (Earnings, Up next…)        |
 | StatCard              | `app-stat-card`                     | `label`, `hint?`, `hintTone`; project the value                         | Small KPI tiles                                   |
 | Amount                | `app-amount`                        | `value`, `size` sm/md/lg/xl, `tone`, `showSign`, `unit` = ₴             | Every money value. Formats with uk-UA grouping    |
-| Badge                 | `app-badge`                         | `tone` neutral/primary/reward/success/danger, `icon?`                   | Status and reward pills                           |
+| Badge                 | `app-badge`                         | `tone` neutral/primary/reward/success/danger, `icon?`, `filledIcon`     | Status and reward pills                           |
 | StreakBadge           | `app-streak-badge`                  | `days`, `compact`                                                       | Streaks; shows "Start a streak today" at 0        |
 | SegmentedControl      | `app-segmented-control`             | `options`, `[(value)]`, `ariaLabel`, `fullWidth`                        | Period and view filters (2–4 options)             |
 | PeriodFilter          | `app-period-filter`                 | `filter`, `ariaLabel?`, `(filterChange)`                                | 7/14/30-day presets with custom date range picker |
@@ -158,7 +158,7 @@ One codebase serves a phone held in one hand and a wide desktop window, and both
 
 - Inside a page, use layouts that respond to their own width: `grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr))`, or `flex-wrap: wrap` with a `flex-basis`. No breakpoint is involved, so they are right in any container.
 - Take the minimum from the worst content, not from a round number: a stat tile is 228px because that is "9 999 999 ₴/day" plus the tile's padding, and a little slack for Linux, which rounds each glyph to a whole pixel.
-- Where a full-row item sits in the same container, use `flex-wrap`. `auto-fit` only drops a column that nothing crosses, so an item spanning `1 / -1` leaves an empty third column on a wide screen (`dashboard.scss`, `daily-scores-page.scss`).
+- Where a full-row item sits in the same container, use `flex-wrap`. `auto-fit` only drops a column that nothing crosses, so an item spanning `1 / -1` leaves an empty third column on a wide screen (`dashboard.scss`).
 - Where the count must step (five or ten buttons, two or four tiles) rather than be whatever fits, group the items and let the groups wrap. Plain `auto-fit` leaves a ragged last row: nine buttons and one (`score-input.scss`, `spending-analytics.scss`).
 - Keep `t.up()` and `t.down()` for what really depends on the screen: the shell, page padding, type size, and a phone's full-width action button.
 
@@ -209,7 +209,7 @@ Titles, names and notes are data. A layout has to survive the longest value a fo
 
 ## Enforcement
 
-`scripts/check-ui.mjs` runs first in `npm run lint`. It records legacy violations per file and rule in `scripts/ui-baseline.json`, and fails any file that gains one. The baseline may only shrink.
+`scripts/check-ui.mjs` runs in `npm run lint`, after the skills check and before Prettier and ESLint. It records legacy violations per file and rule in `scripts/ui-baseline.json`, and fails any file that gains one. The baseline may only shrink.
 
 | Rule                                    | Fails on                                                                       | Use instead                                               |
 | --------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------- |
