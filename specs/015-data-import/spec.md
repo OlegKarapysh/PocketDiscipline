@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-03
 
-**Status**: Draft
+**Status**: Implemented; the real-phone checks (T043, T048) are still open
 
 **Input**: User description: "Data import (restore), spec 015; second of the three Phase 0 backup specs: 014 export, 015 replace-only restore, 016 passphrase encryption. Restore an exported backup to recover lost data or move to another device. Review the file beside this device's values, offer a safety export, confirm replacement, and restore atomically."
 

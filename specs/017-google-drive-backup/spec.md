@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Draft
+**Status**: Implemented; the real-account checks (T003, T040) have no recorded results
 
 **Input**: User description: "upload backups to google drive"
 
@@ -18,6 +18,7 @@
 
 ## Later changes
 
+- 2026-12-18 (PR #46): the feature was merged and deployed from `main` while T003 and T040, the checks against a real Google account, were still open. The plan's merge gate asked for T040 first. No results are recorded for either.
 - 2026-12-20 (spec 016, PR #47): uploads follow "Encrypt backups", and an encrypted Drive backup is restored by entering its passphrase.
 
 ## User Scenarios & Testing _(mandatory)_

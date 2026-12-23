@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-01
 
-**Status**: Draft
+**Status**: Implemented; the real-phone checks (T028) are still open
 
 **Input**: User description: "Data export (backup), spec 014. Phase 0 of docs/sync-server-plan.md, first of three specs (014 export, 015 import, 016 passphrase encryption). Keep this spec to export only. Goal: the user (one person, several devices, phone and desktop) can back up all app data and carry it to another device. An "Export data" button on the Settings page produces one file holding every table, so a later import can restore the device exactly, balance included. On phones the system share sheet opens; where file sharing is not supported (desktop), the file is downloaded. Cancelling the share sheet is not an error and does not count as a backup. File name carries the local date and time, e.g. pocket-discipline-2026-11-01-1930.json. Settings shows when data was last exported ("Last backup: 3 days ago" / "Never"). Format is versioned JSON with an envelope (format marker, format version, database schema version, app version, exported-at timestamp, an "encrypted" flag, always false here, and the table data); encryption must fit without a format break and import must tell a newer file from an older one. The export is a consistent snapshot of all tables taken at one moment. The last-export time is stored on the users row as an unindexed field, recorded only after the share or download succeeds. A test must fail if a table is added and left out of the export."
 
