@@ -15,5 +15,5 @@
 ## Notification Mechanism
 
 - **Decision**: Use the browser's standard `Notification` API combined with a local scheduling check (e.g., inside an Angular service or Service Worker) that evaluates if it's 21:30 and the score is unset.
-- **Rationale**: The specification explicitly forbids a backend push server (FR-012) and accepts the tradeoff that if the app is entirely closed and has no active service worker, it won't fire.
+- **Rationale**: The specification explicitly forbids a backend push server (FR-012) and accepts the tradeoff that if the app is closed, it won't fire. A service worker does not change that: it cannot wait for a set time, and the Notification Triggers API that would have let it was never launched (checked on 2026-12-24, see `specs/005-pomodoro-timer/research.md`). `DailyScoreReminderService` therefore runs on the open app's timer.
 - **Alternatives considered**: Backend push server (explicitly rejected by clarification).

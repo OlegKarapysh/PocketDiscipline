@@ -14,6 +14,10 @@
 
 - Q: Should the 21:30 reminder rely entirely on the local device or use a backend push server? → A: Local device scheduling (simpler, no backend needed, aligns with local Dexie DB architecture)
 
+### Session 2026-12-24
+
+- Q: Does the reminder come while the app is closed? → A: No. Browsers offer no way to schedule a notification on the device for a closed web app, and a push server is ruled out above, so the open app's own timer sends it. See `research.md`
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Set Daily Score (Priority: P1)
@@ -74,7 +78,7 @@ As a user, I want to receive a notification at 21:30 if I haven't set my daily s
 
 **Acceptance Scenarios**:
 
-1. **Given** the user has not set a daily score today, **When** the time reaches 21:30, **Then** the app sends a reminder notification.
+1. **Given** the app is open, in front or in the background, and the user has not set a daily score today, **When** the time reaches 21:30, **Then** the app sends a reminder notification.
 2. **Given** the user has already set a daily score today, **When** the time reaches 21:30, **Then** no notification is sent.
 3. **Given** the reminder is shown, **When** the user taps it, **Then** the app opens on Daily scores. An app that is already open is not reloaded, and stays on its page while a dialog is open.
 
@@ -83,7 +87,7 @@ As a user, I want to receive a notification at 21:30 if I haven't set my daily s
 - What happens if the user misses a day? Does it reset the streak of high scores?
 - What happens at midnight when the day changes while the app is open?
 - How is the start of the week defined for the chart?
-- If the device is completely powered off or the browser/app is forcefully killed by the OS, the local notification may not fire. This is an accepted tradeoff of using a local-only architecture.
+- If the app is closed or the device is off at 21:30, no reminder comes, and opening the app later that evening does not send the missed one. If the browser has frozen the app in the background, the reminder waits until the app runs again. This is an accepted tradeoff of using a local-only architecture.
 
 ## Requirements _(mandatory)_
 
@@ -105,8 +109,8 @@ As a user, I want to receive a notification at 21:30 if I haven't set my daily s
 - **FR-008**: System MUST award 500₴ when a score of 10 is set.
 - **FR-009**: System MUST apply a compounding +10% bonus to the reward for each consecutive day a high score (9 or 10) is achieved, capped at +100%.
 - **FR-010**: System MUST reset the current streak to 0 if a day is missed or if a score of 8 or lower is set.
-- **FR-011**: System MUST send a notification every day at 21:30 to remind the user to set their daily score if it has not been set for the current day, once the user has allowed notifications. The app MUST NOT ask for that permission on startup; Settings offers it.
-- **FR-012**: The notification system MUST use local device scheduling (e.g., Service Worker or local OS alarms) rather than a backend push server.
+- **FR-011**: While the app is open, in front or in the background, System MUST send a notification every day at 21:30 to remind the user to set their daily score if it has not been set for the current day, once the user has allowed notifications. The app MUST NOT ask for that permission on startup; Settings offers it, and says that the reminder comes while the app is open.
+- **FR-012**: The notification system MUST run on the device, on the open app's own timer, rather than on a backend push server.
 
 ### Key Entities
 
@@ -121,7 +125,7 @@ As a user, I want to receive a notification at 21:30 if I haven't set my daily s
 - **SC-002**: The average score correctly includes all scores from the 1st of the month to the current day.
 - **SC-003**: High score rewards and streak bonuses correctly update the user's balance immediately upon submission.
 - **SC-004**: The weekly chart accurately plots scores for the past 7 days or current week boundaries.
-- **SC-005**: The daily reminder notification is delivered at 21:30 (with >95% reliability) if notifications are allowed and the score is unset, and reliably suppressed if already set.
+- **SC-005**: The daily reminder notification is delivered at 21:30 (with >95% reliability) if the app is open and running, notifications are allowed and the score is unset, and reliably suppressed if already set.
 
 ## Assumptions
 
