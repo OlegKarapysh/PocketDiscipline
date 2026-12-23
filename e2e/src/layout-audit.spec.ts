@@ -41,6 +41,13 @@ const NOW = new Date('2026-01-01T12:00:00');
 
 const OVERLAY = '.cdk-overlay-container';
 
+declare global {
+  interface Window {
+    // Set once the "data import: replacing" screen holds the import's transaction open.
+    importHeld?: boolean;
+  }
+}
+
 interface Screen {
   name: string;
   path: string;
@@ -144,6 +151,7 @@ const SCREENS: Screen[] = [
                   },
                   { once: true },
                 );
+                window.importHeld = true;
               }
               return request;
             };
@@ -155,6 +163,9 @@ const SCREENS: Screen[] = [
         if (state === 'replacing') {
           await page.getByRole('dialog').getByRole('button', { name: 'Replace data', exact: true }).click();
           await expect(page.getByText('Replacing data…', { exact: true })).toBeVisible();
+          // The message shows before the import has read the device's data and cleared the first table.
+          // Until then there is no transaction for `close` to abort.
+          await page.waitForFunction(() => window.importHeld);
         }
       }
     },
