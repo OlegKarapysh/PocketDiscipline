@@ -37,7 +37,7 @@ To validate the GitHub Actions CI pipeline:
 
 1. Create a new branch and make a small commit.
 2. Push the branch to the remote repository.
-3. Open a Pull Request on GitHub.
+3. Open a Pull Request to `main` on GitHub. A push alone does not start CI.
 4. Navigate to the "Actions" tab or look at the PR checks.
 
-**Expected Outcome**: The `ci.yml` workflow should trigger automatically. It should install dependencies, run `npm run test`, run Playwright tests, and ultimately report a green checkmark indicating all tests passed.
+**Expected Outcome**: The `ci.yml` workflow should trigger automatically. It should install dependencies, run lint, the type check and the unit tests, run the `@smoke` Playwright tests against the production build, and ultimately report a green checkmark indicating all checks passed.

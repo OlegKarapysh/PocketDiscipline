@@ -56,7 +56,7 @@ As a team, we want automated tests to run on every code change in our CI pipelin
 
 **Acceptance Scenarios**:
 
-1. **Given** a new code branch, **When** it is pushed to the repository, **Then** the CI system automatically runs the unit and E2E test suites.
+1. **Given** a code branch, **When** a pull request to `main` is opened or updated, **Then** the CI system automatically runs the unit tests and the `@smoke` subset of the E2E tests.
 2. **Given** a test failure in CI, **When** the pipeline finishes, **Then** the CI status for the branch is marked as failed.
 
 ### Edge Cases
@@ -73,7 +73,7 @@ As a team, we want automated tests to run on every code change in our CI pipelin
 - **FR-002**: System MUST include an end-to-end testing framework capable of simulating user interactions in a browser environment.
 - **FR-003**: Developers MUST be able to execute unit tests via a single command.
 - **FR-004**: Developers MUST be able to execute E2E tests via a single command.
-- **FR-005**: System MUST run both unit and E2E tests automatically on code integration events (e.g., Pull Requests) using GitHub Actions.
+- **FR-005**: System MUST run the unit tests and the `@smoke` subset of the E2E tests automatically on code integration events (pull requests to `main` and pushes to it) using GitHub Actions. The full E2E suite is a local gate (`npm run e2e`), because it is too slow for CI.
 - **FR-006**: System MUST fail the automated build process immediately if any test fails, including flaky tests (no automatic retries).
 
 ## Success Criteria _(mandatory)_
