@@ -6,11 +6,35 @@ import { GoalList } from './goal-list';
 import type { Goal } from '../../../../core/models/goal.model';
 import { GOAL_STATUS } from '../../../../core/models/goal.model';
 import { GoalItem } from '../goal-item/goal-item';
-import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 
 describe('GoalList', () => {
-  let component: GoalList;
   let fixture: ComponentFixture<GoalList>;
+
+  const activeGoal: Goal = {
+    id: 'g-1',
+    title: 'do 50 push-ups on fists',
+    rewardValue: 2000,
+    status: GOAL_STATUS.ACTIVE,
+    completedAt: null,
+    createdAt: 1000,
+  };
+  const completedOn = (title: string, ...day: [number, number, number]): Goal => ({
+    ...activeGoal,
+    id: title,
+    title,
+    status: GOAL_STATUS.COMPLETED,
+    completedAt: new Date(...day).getTime(),
+  });
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const titles = (section: Element) =>
+    Array.from(section.querySelectorAll('mat-card-title'), (title) => title.textContent.trim());
+  const show = async (goals: { activeGoals?: Goal[]; completedGoals?: Goal[] }) => {
+    for (const [name, value] of Object.entries(goals)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    await fixture.whenStable();
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -18,87 +42,51 @@ describe('GoalList', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(GoalList);
-    component = fixture.componentInstance;
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('should render active goals and empty completed section when none completed', async () => {
-    const activeGoals: Goal[] = [
-      {
-        id: 'g-1',
-        title: 'do 50 push-ups on fists',
-        rewardValue: 2000,
-        status: GOAL_STATUS.ACTIVE,
-        completedAt: null,
-        createdAt: Date.now(),
-      },
-    ];
+  it('should show nothing before the goals are read', async () => {
+    await show({});
 
-    fixture.componentRef.setInput('activeGoals', activeGoals);
-    fixture.componentRef.setInput('completedGoals', []);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const items = fixture.debugElement.queryAll(By.directive(GoalItem));
-    expect(items.length).toBe(1);
-
-    const completedSection = fixture.debugElement.query(By.css('.completed-section'));
-    expect(completedSection).toBeNull();
+    expect(element().querySelector('section, app-empty-state')).toBeNull();
   });
 
-  it('should render nothing for the active goals before they are read', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
+  it('should list the active goals, without a completed section while there is none', async () => {
+    await show({ activeGoals: [activeGoal, { ...activeGoal, id: 'g-2', title: 'run 10 km' }], completedGoals: [] });
 
-    expect(fixture.debugElement.query(By.directive(EmptyState))).toBeNull();
-    expect(fixture.debugElement.query(By.css('.active-section'))).toBeNull();
+    expect(titles(element().querySelector('.active-section')!)).toEqual(['do 50 push-ups on fists', 'run 10 km']);
+    expect(element().querySelector('.completed-section')).toBeNull();
   });
 
-  it('should render empty state message when active goals list is empty', async () => {
-    fixture.componentRef.setInput('activeGoals', []);
-    fixture.detectChanges();
-    await fixture.whenStable();
+  it('should say when there are no active goals', async () => {
+    await show({ activeGoals: [] });
 
-    const emptyState = fixture.debugElement.query(By.directive(EmptyState));
-    expect(emptyState).toBeTruthy();
-    expect((emptyState.nativeElement as HTMLElement).textContent).toContain('No active goals right now');
+    expect(element().querySelector('app-empty-state')?.textContent).toContain('No active goals right now');
   });
 
-  it('should group completed goals by month and year', async () => {
-    const completedGoals: Goal[] = [
-      {
-        id: 'g-1',
-        title: 'do 50 push-ups on fists',
-        rewardValue: 2000,
-        status: GOAL_STATUS.COMPLETED,
-        completedAt: new Date(2026, 7, 25).getTime(),
-        createdAt: 1000,
-      },
-      {
-        id: 'g-2',
-        title: 'do 100 squats',
-        rewardValue: 1500,
-        status: GOAL_STATUS.COMPLETED,
-        completedAt: new Date(2026, 6, 25).getTime(),
-        createdAt: 1000,
-      },
-    ];
+  it('should group the completed goals by month, keeping their order', async () => {
+    await show({
+      activeGoals: [],
+      completedGoals: [
+        completedOn('swim', 2026, 7, 25),
+        completedOn('squats', 2026, 7, 1),
+        completedOn('read', 2026, 6, 31),
+        completedOn('run', 2025, 7, 25),
+      ],
+    });
 
-    fixture.componentRef.setInput('activeGoals', []);
-    fixture.componentRef.setInput('completedGoals', completedGoals);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const groups = component.groupedCompletedGoals();
-    expect(groups.length).toBe(2);
-    expect(groups[0].goals.length).toBe(1);
-    expect(groups[1].goals.length).toBe(1);
-
-    const monthHeaders = fixture.debugElement.queryAll(By.css('.month-group h3'));
-    expect(monthHeaders.length).toBe(2);
+    const months = Array.from(element().querySelectorAll('.month-group'), (month) => ({
+      month: month.querySelector('h3')?.textContent,
+      goals: titles(month),
+    }));
+    expect(months).toEqual([
+      { month: 'August 2026', goals: ['swim', 'squats'] },
+      { month: 'July 2026', goals: ['read'] },
+      { month: 'August 2025', goals: ['run'] },
+    ]);
   });
 
   it('should name the months in English whatever the language of the browser', async () => {
@@ -115,84 +103,32 @@ describe('GoalList', () => {
     vi.spyOn(Date.prototype, 'toLocaleString').mockImplementation(formatInUkrainianBrowser);
     vi.spyOn(Date.prototype, 'toLocaleDateString').mockImplementation(formatInUkrainianBrowser);
 
-    const completedGoals: Goal[] = [
-      {
-        id: 'g-1',
-        title: 'do 50 push-ups on fists',
-        rewardValue: 2000,
-        status: GOAL_STATUS.COMPLETED,
-        completedAt: new Date(2026, 7, 25).getTime(),
-        createdAt: 1000,
-      },
-    ];
-    fixture.componentRef.setInput('completedGoals', completedGoals);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await show({ completedGoals: [completedOn('swim', 2026, 7, 25)] });
 
-    const heading = fixture.debugElement.query(By.css('.month-group h3')).nativeElement as HTMLElement;
-    expect(heading.textContent).toBe('August 2026');
+    expect(element().querySelector('.month-group h3')?.textContent).toBe('August 2026');
   });
 
-  it('should forward complete, edit, and delete events when active goal item emits', async () => {
-    const activeGoals: Goal[] = [
-      {
-        id: 'g-1',
-        title: 'do 50 push-ups on fists',
-        rewardValue: 2000,
-        status: GOAL_STATUS.ACTIVE,
-        completedAt: null,
-        createdAt: Date.now(),
-      },
-    ];
+  it.each([
+    ['complete', 'g-1'],
+    ['edit', activeGoal],
+    ['delete', 'g-1'],
+  ] as const)('should pass on %s from an active goal', async (output, payload) => {
+    const emitted: unknown[] = [];
+    fixture.componentInstance[output].subscribe((value: unknown) => emitted.push(value));
+    await show({ activeGoals: [activeGoal] });
 
-    fixture.componentRef.setInput('activeGoals', activeGoals);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    fixture.debugElement.query(By.directive(GoalItem)).triggerEventHandler(output, payload);
 
-    let completedId = '';
-    let editedGoal: Goal | null = null;
-    let deletedId = '';
-
-    component.complete.subscribe((id) => (completedId = id));
-    component.edit.subscribe((g) => (editedGoal = g));
-    component.delete.subscribe((id) => (deletedId = id));
-
-    const goalItemEl = fixture.debugElement.query(By.directive(GoalItem));
-    const goalItemComponent = goalItemEl.componentInstance as GoalItem;
-
-    goalItemComponent.complete.emit('g-1');
-    expect(completedId).toBe('g-1');
-
-    goalItemComponent.edit.emit(activeGoals[0]);
-    expect(editedGoal).toEqual(activeGoals[0]);
-
-    goalItemComponent.delete.emit('g-1');
-    expect(deletedId).toBe('g-1');
+    expect(emitted).toEqual([payload]);
   });
 
-  it('should forward undo event when completed goal item emits', async () => {
-    const completedGoals: Goal[] = [
-      {
-        id: 'g-1',
-        title: 'do 50 push-ups on fists',
-        rewardValue: 2000,
-        status: GOAL_STATUS.COMPLETED,
-        completedAt: new Date(2026, 7, 25).getTime(),
-        createdAt: 1000,
-      },
-    ];
+  it('should pass on undo from a completed goal', async () => {
+    const undone: string[] = [];
+    fixture.componentInstance.undo.subscribe((id) => undone.push(id));
+    await show({ completedGoals: [completedOn('swim', 2026, 7, 25)] });
 
-    fixture.componentRef.setInput('completedGoals', completedGoals);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    fixture.debugElement.query(By.directive(GoalItem)).triggerEventHandler('undo', 'swim');
 
-    let undoneId = '';
-    component.undo.subscribe((id) => (undoneId = id));
-
-    const goalItemEl = fixture.debugElement.query(By.directive(GoalItem));
-    const goalItemComponent = goalItemEl.componentInstance as GoalItem;
-
-    goalItemComponent.undo.emit('g-1');
-    expect(undoneId).toBe('g-1');
+    expect(undone).toEqual(['swim']);
   });
 });

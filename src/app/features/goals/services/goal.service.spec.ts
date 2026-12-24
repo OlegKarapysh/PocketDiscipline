@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firstValueFrom } from 'rxjs';
 import { GoalService } from './goal.service';
 import type { DbService } from '../../../database/db.service';
@@ -18,9 +18,14 @@ describe('GoalService', () => {
   const balance = async () => (await db.users.get(CURRENT_USER_ID))?.balance;
 
   beforeEach(async () => {
+    vi.setSystemTime(new Date(2026, 8, 2, 12));
     db = await openEmptyDb();
     await db.users.add({ id: CURRENT_USER_ID, name: 'Current', balance: startingBalance, createdAt: 0, updatedAt: 0 });
     service = TestBed.inject(GoalService);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   function storedGoal(state: Pick<Goal, 'status' | 'completedAt'>): Goal {
@@ -157,6 +162,12 @@ describe('GoalService', () => {
       expect(await db.goals.count()).toBe(0);
     });
 
+    it('should accept the smallest reward, 1 ₴', async () => {
+      await service.addGoal('Read a page', 1);
+
+      expect((await db.goals.toArray()).map((goal) => goal.rewardValue)).toEqual([1]);
+    });
+
     it('should store only one of two goals added at the same time with the same title', async () => {
       const results = await Promise.allSettled([service.addGoal('Run 5 km', 300), service.addGoal('run 5 km ', 400)]);
 
@@ -232,16 +243,17 @@ describe('GoalService', () => {
 
   describe('completeGoal and undoCompleteGoal', () => {
     it('should complete an active goal, set timestamp, and add reward to user balance', async () => {
-      await db.goals.add(storedGoal({ status: GOAL_STATUS.ACTIVE, completedAt: null }));
+      const goal = storedGoal({ status: GOAL_STATUS.ACTIVE, completedAt: null });
+      await db.goals.add(goal);
+      vi.setSystemTime(new Date(2026, 8, 5, 18));
 
       await service.completeGoal('goal-123');
 
-      expect(await db.goals.get('goal-123')).toEqual(
-        expect.objectContaining({
-          status: GOAL_STATUS.COMPLETED,
-          completedAt: expect.any(Number) as number,
-        }),
-      );
+      expect(await db.goals.get('goal-123')).toEqual({
+        ...goal,
+        status: GOAL_STATUS.COMPLETED,
+        completedAt: new Date(2026, 8, 5, 18).getTime(),
+      });
       expect(await balance()).toBe(startingBalance + 2000);
     });
 
