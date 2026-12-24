@@ -72,7 +72,11 @@ src/app/
 │       ├── models/                                 # one model per file, see data-model.md
 │       ├── services/
 │       │   ├── jar-statement-parser.service.ts     # text → JarStatement. No dependencies.
-│       │   └── jar-import.service.ts               # suggestions + the one transaction
+│       │   ├── jar-import-suggestion.service.ts    # review rows with a suggested action each
+│       │   ├── jar-import.service.ts               # the one transaction; sessions, goals, withdrawals
+│       │   ├── jar-task-import.service.ts          # tasks, completions, streaks
+│       │   ├── jar-difficulty.service.ts           # difficulties from levels and reward tiers
+│       │   └── jar-score-import.service.ts         # daily scores and their streaks
 │       ├── components/
 │       │   ├── jar-statement-summary/              # counts, date range, kinds
 │       │   └── jar-review-list/                    # the editable grouping (signal form)
