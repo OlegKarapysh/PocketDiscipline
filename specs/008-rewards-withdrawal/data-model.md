@@ -25,7 +25,7 @@ export interface WithdrawalRecord {
 
 **Validation Rules**:
 
-- `amount` MUST be a positive number (`> 0`) and MUST NOT exceed user's current balance at execution time.
+- `amount` MUST be a positive whole number (`> 0`) and MUST NOT exceed user's current balance at execution time.
 - `title` MUST NOT be empty or whitespace-only (maximum 100 characters).
 - `categoryId` MUST reference a valid existing `RewardCategory`.
 - `date` MUST conform to `YYYY-MM-DD` format.
@@ -72,7 +72,7 @@ export interface RewardItem {
 
 **Validation Rules**:
 
-- `cost` MUST be a positive number (`> 0`) with up to 2 decimal places or integer.
+- `cost` MUST be a positive whole number (`> 0`).
 - `title` MUST be non-empty (1-100 characters).
 - `categoryId` MUST reference an existing `RewardCategory`.
 
@@ -84,7 +84,7 @@ Represents a category classification for rewards and withdrawals.
 
 - **Storage**: Stored in Dexie table `rewardCategories`.
 - **Primary Key**: `id: string` (UUID or slug).
-- **Indexed Properties**: `id`, `name`, `isDefault`, `isProtected`.
+- **Indexed Properties**: `id`, `name`, `isProtected`.
 
 ```typescript
 export interface RewardCategory {
@@ -149,7 +149,7 @@ export interface SpendingAnalyticsSummary {
 
 ---
 
-## Database Schema Migration (`DbService.ts`)
+## Database Schema Migration (`db.service.ts`)
 
 ```typescript
 // Version 8: Rewards and Withdrawals
@@ -157,7 +157,7 @@ this.version(8)
   .stores({
     withdrawals: 'id, date, categoryId, timestamp, rewardId',
     rewards: 'id, categoryId, type, status, createdAt',
-    rewardCategories: 'id, name, isDefault, isProtected',
+    rewardCategories: 'id, name, isProtected',
   })
   .upgrade(async (tx) => {
     const categoriesCount = await tx.table('rewardCategories').count();

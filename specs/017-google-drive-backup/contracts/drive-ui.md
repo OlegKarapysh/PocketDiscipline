@@ -17,6 +17,8 @@ card tracks each child's `busy` output separately and derives one `computed()` `
 | Note    | "Back up to a "PocketDiscipline Backups" folder in your Google Drive. The files there are not encrypted."   |
 | Button  | `matButton="tonal"`, icon `add_to_drive`, "Connect Google Drive"                                           |
 
+With "Encrypt backups" (spec 016) on, the note says that the files are encrypted instead.
+
 ### Connected
 
 | Element        | Content                                                                                       |

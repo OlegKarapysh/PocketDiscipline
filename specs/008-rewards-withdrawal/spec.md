@@ -4,7 +4,7 @@
 
 **Created**: 2026-09-05
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Introduce a comprehensive Rewards and Balance Withdrawal system that allows users to redeem their earned discipline balance for real-world rewards and track personal spending: 1. Ad-Hoc Money Withdrawal (Quick Spend); 2. Reward Store & Wishlist; 3. Dedicated 'Rewards' Hub (in Navigation); 4. Category Management in Settings; 5. Data Integrity"
 
@@ -16,6 +16,12 @@
 - Q: If a user deletes a custom reward from their Store / Wishlist that was previously claimed, how should the system handle the deletion and associated ledger records? → A: Snapshot preservation: Withdrawal records retain their title, amount, category, and timestamp snapshots; deleting the reward removes it from the Store without altering or deleting historical ledger records.
 - Q: Can users delete or rename the built-in system default categories in Settings, or are they protected? → A: Editable defaults, locked fallback: Users can rename or delete any default category except "General", which is permanently locked from deletion as the system fallback target for reassignment.
 - Q: What time periods and grouping granularity should the Spending Analytics tab offer for category breakdown and spending over time? → A: Flexible timeframe presets ("This Month" [default], "Last 30 Days", "This Year", "All Time") with auto-granularity: daily grouping for 30-day/monthly views, and monthly grouping for yearly/all-time views.
+
+## Later changes
+
+- 2026-10-07 (PR #18): money is whole hryvnias everywhere, so amounts and costs take no kopecks.
+- 2026-12-23 (PR #50): Quick Spend and a new reward start on the category of the last withdrawal.
+- The Rewards tabs are labelled "Store", "History" and "Analytics". Categories have their own page, `/rewards/categories`, linked from Settings.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -110,7 +116,7 @@ As a user with personalized spending habits, I want to manage withdrawal and rew
 
 **Acceptance Scenarios**:
 
-1. **Given** the user navigates to the Settings page, **When** viewing the Categories management section, **Then** all default and custom categories are listed, with the "General" category clearly designated as protected (deletion disabled).
+1. **Given** the user is on the Settings page, **When** they open "Manage reward categories", **Then** all default and custom categories are listed, with the "General" category clearly designated as protected (deletion disabled).
 2. **Given** the user enters a category name and confirms, **When** saved, **Then** the new category immediately appears in reward creation forms, quick spend dialogs, and ledger filter dropdowns.
 3. **Given** a category that is currently assigned to existing rewards or withdrawals, **When** the user attempts to delete it, **Then** the system prompts the user to reassign existing items to the fallback "General" category or cancel the deletion.
 
@@ -125,7 +131,7 @@ As a user with personalized spending habits, I want to manage withdrawal and rew
 - **Category deletion safeguards**: Deleting a category does not leave orphaned records; associated rewards and withdrawals are automatically reassigned to the default "General" category. The "General" category is permanently protected from deletion.
 - **Reward deletion with claim history**: When a reward that has historical claim entries is deleted, the reward is removed from the Store/Wishlist, while all corresponding historical ledger entries remain fully intact with their captured title, amount, and category snapshot.
 - **Empty state handling**: Friendly, descriptive empty states are displayed when no rewards exist in the wishlist, no withdrawals exist in the ledger, or no spending data exists for the selected analytics period.
-- **Large values and decimals**: Currency values display formatted numbers with Ukrainian Hryvnia symbol (₴) consistently. Currency inputs allow positive numbers up to 2 decimal places (kopecks) or integers, displayed uniformly with Angular's `number` pipe (`1.0-2`).
+- **Large values and decimals**: Currency values display formatted numbers with Ukrainian Hryvnia symbol (₴) consistently. Currency inputs allow whole hryvnias only, and amounts are displayed through `app-amount` or the `money` pipe (see "Money" in `docs/schema.md`).
 
 ## Requirements _(mandatory)_
 
@@ -138,7 +144,7 @@ As a user with personalized spending habits, I want to manage withdrawal and rew
 ### Functional Requirements
 
 - **FR-001**: System MUST provide a Quick Spend action on the Dashboard's balance widget and within the Rewards Hub to record an ad-hoc balance deduction.
-- **FR-002**: Quick Spend form MUST validate that the amount is a positive number and does not exceed the user's current balance.
+- **FR-002**: Quick Spend form MUST validate that the amount is a positive whole number and does not exceed the user's current balance.
 - **FR-003**: Quick Spend form MUST require Amount, Title, and Category, and accept an optional Notes field.
 - **FR-004**: System MUST automatically record the exact calendar date (YYYY-MM-DD) and timestamp for every withdrawal transaction.
 - **FR-005**: System MUST deduct the specified withdrawal amount from the user's total balance atomically upon recording a withdrawal.
@@ -147,13 +153,13 @@ As a user with personalized spending habits, I want to manage withdrawal and rew
 - **FR-008**: System MUST display a visual progress bar on each reward card reflecting savings progress (`currentBalance / rewardCost`), visually capping at 100%.
 - **FR-009**: System MUST allow users to claim any active reward whose cost is less than or equal to their current balance.
 - **FR-010**: Claiming a reward MUST atomically deduct the reward cost from the balance, log a corresponding withdrawal record (with the reward's title, category, and reference), and mark one-time rewards as `claimed`.
-- **FR-011**: System MUST provide a dedicated "Rewards" Hub accessible from the main navigation, containing three sub-sections/tabs: "Store / Wishlist", "History / Ledger", and "Analytics".
+- **FR-011**: System MUST provide a dedicated "Rewards" Hub accessible from the main navigation, containing three sub-sections/tabs: "Store" (the Store / Wishlist view), "History" (the History / Ledger view), and "Analytics".
 - **FR-012**: History / Ledger tab MUST display a searchable and filterable list of all past withdrawals in reverse chronological order.
 - **FR-013**: History / Ledger tab MUST allow filtering withdrawals by category and date range, as well as text searching by title and notes.
 - **FR-014**: System MUST allow users to revert/delete any past withdrawal, which atomically removes the record and restores the deducted amount back to the user's balance.
 - **FR-015**: Reverting a withdrawal linked to a one-time milestone reward MUST atomically reset that reward's status to unclaimed (`active`) if the reward still exists. If linked to a repeatable reward, reverting MUST decrement `claimCount` by 1 (floored at 0). If the referenced reward has been deleted, reverting MUST still refund the balance and delete the withdrawal record safely.
 - **FR-016**: Analytics tab MUST display spending metrics, including total amount spent within a selected period, a category breakdown donut/pie visualization, and a spending over time trend chart. System MUST provide timeframe filters ("This Month" [default], "Last 30 Days", "This Year", "All Time"), automatically grouping trend data by day for monthly/30-day views and by month for yearly/all-time views.
-- **FR-017**: Settings page MUST provide a Category Management section allowing users to create, view, edit, and delete custom categories.
+- **FR-017**: Settings page MUST link to a Category Management page allowing users to create, view, edit, and delete custom categories.
 - **FR-018**: System MUST provide built-in default categories ("Food & Treats", "Entertainment", "Gear & Tech", "Books & Learning", "Health & Fitness", "General") available out-of-the-box.
 - **FR-019**: System MUST permanently protect the default "General" category from deletion as the system fallback target. Users MAY rename or delete any other default or custom category. Deleting any category MUST automatically reassign all associated rewards and withdrawals to "General" to preserve data integrity.
 - **FR-020**: Store / Wishlist view MUST provide a filter/toggle (or distinct section) allowing users to view and distinguish active wishlist rewards and claimed one-time milestone rewards, displaying completion timestamps and badges on claimed items.

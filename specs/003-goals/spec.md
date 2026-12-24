@@ -4,7 +4,7 @@
 
 **Created**: 2026-08-25
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "new feature: add goals. Goals are difficult non-recurring tasks which have fixed reward. When a goal is achieved, it is marked as completed and its reward is added to the total money balance. System must remember the date when goal was achieved. There should be a separate tab in the menu to show the list of goals. System should contain these goals upfront: - do 50 push-ups on fists: reward 2000 - do 100 squats: reward 1500 - do 12 pomodorro a day: reward 1500. System should provide a functionality of adding new goals. Completed goals should be grouped under a month they were completed"
 

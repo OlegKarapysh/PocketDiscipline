@@ -4,7 +4,7 @@
 
 **Created**: 2026-08-26
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "new feature: pomodorro timer. I want to have an ability to start a pomodorro timer with a specified time (default is 25 minutes) and a specified engagement (work, study). when the timer fires, a user sees a pop-up dialog which informs about the completed pomodorro and the reward. Reward is added to the current balance. Reward is determined by the time spent and the type of engagement. The pomodorro timer feature should have a separate tab in the menu"
 

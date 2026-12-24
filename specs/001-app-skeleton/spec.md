@@ -4,7 +4,7 @@
 
 **Created**: 2026-08-24
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "I want to build a web app for developing discipline. The app must: - be optimized for both mobile and laptopts - use Angular for frontend - use speckit for working with new features"
 
@@ -79,4 +79,4 @@ As a user, I want to see a Dashboard showing my balance and a Tasks tab where I 
 - We assume modern browsers (Chrome, Safari, Firefox, Edge) will be used; legacy browsers (e.g., IE11) are out of scope.
 - We assume the frontend will be built as a Single Page Application (SPA) using Angular.
 - We assume standard material design or similar modern UI component library will be used to speed up development.
-- We assume basic local storage is sufficient for MVP; manual export/import features are deferred to a future version.
+- We assume basic local storage is sufficient for MVP; manual export/import features are deferred to a future version. _(They shipped later as specs 014 and 015.)_

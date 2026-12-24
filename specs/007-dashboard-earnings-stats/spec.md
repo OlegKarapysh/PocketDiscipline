@@ -4,9 +4,13 @@
 
 **Created**: 2026-09-02
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "i want to see a chart showing how much money was earned each day (for the last 7 days by default, but the date range or period can be selected) and also statistics about average amount of money earned per day in the current month (or other month). This information should be should displayed on the Dashboard tab"
+
+## Later changes
+
+- 2026-10-29 (PR #28): the chart draws at most 90 bars. A longer period is grouped by week, then month, then year.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -37,7 +41,7 @@ As a user tracking my long-term discipline trends, I want to change the date ran
 **Acceptance Scenarios**:
 
 1. **Given** the user is viewing the 7-day default chart on the Dashboard, **When** the user selects a different preset period (e.g., Last 14 Days or Last 30 Days), **Then** the chart immediately refreshes to display daily earnings across the newly selected period.
-2. **Given** the user selects the custom date range option and specifies a start date and end date, **When** applied, **Then** the chart displays daily earnings for every date within that interval in chronological order.
+2. **Given** the user selects the custom date range option and specifies a start date and end date, **When** applied, **Then** the chart displays the earnings of the whole interval in chronological order: one bar per day up to 90 days, and one per week, month or year for a longer interval.
 3. **Given** a period selection with no earnings in the selected range, **When** rendered, **Then** the chart displays zero values for each day without crashing or showing error messages.
 
 ---
@@ -93,7 +97,7 @@ As an analytical user, I want to see which discipline activities contributed to 
 - **FR-001**: Dashboard MUST display a visual chart representing total money/rewards earned per day.
 - **FR-002**: Daily earnings chart MUST display the last 7 days by default upon loading the Dashboard.
 - **FR-003**: Dashboard MUST provide controls allowing the user to select the chart period, including quick presets (Last 7 Days, Last 14 Days, Last 30 Days) and a custom date range picker (start and end date).
-- **FR-004**: Each day within the selected period MUST be displayed chronologically, showing zero if no rewards were earned on that day.
+- **FR-004**: Each day within the selected period MUST be displayed chronologically, showing zero if no rewards were earned on that day. A period of more than 90 days MUST be grouped by week, month or year, whichever is the finest that fits in 90 bars, without leaving out an empty group.
 - **FR-005**: Interacting with or hovering over a chart point or bar MUST display the exact date, total earnings, and breakdown per activity source.
 - **FR-006**: Dashboard MUST display a statistics card showing the average money earned per day for the current calendar month.
 - **FR-007**: Monthly average daily earnings for the current (in-progress) month MUST be calculated using days elapsed so far in the month (Day 1 through current day) as the denominator. For completed past months, the denominator MUST be the total number of calendar days in that month.
@@ -119,7 +123,7 @@ As an analytical user, I want to see which discipline activities contributed to 
 - **SC-002**: 100% of user reward earnings (from all completed tasks, goals, scores, and sessions) are accurately tallied and reflected in the daily chart and monthly statistics without discrepancy.
 - **SC-003**: Switching between preset periods or selecting a custom date range updates the chart presentation immediately (under 200 milliseconds).
 - **SC-004**: Users can switch to any prior or current month and view the corresponding average daily earnings with 100% mathematical accuracy.
-- **SC-005**: Days with zero earnings are visually identifiable on the chart to clearly convey non-earning days without skipping calendar dates.
+- **SC-005**: Days with zero earnings are visually identifiable on the chart to clearly convey non-earning days without skipping calendar dates. The same holds for empty weeks, months and years when the chart is grouped.
 
 ## Assumptions
 

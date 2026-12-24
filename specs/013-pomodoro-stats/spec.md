@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-30
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "pomodoro-stats: show today's pomodoro state and statistics on the Pomodoro page. A "Today" card shows how many pomodoros were completed today, split by engagement type (work / study), total focused minutes and the reward earned today. A completed session counts on the local day its endTime falls on (same crediting rule as the Today earnings chart); stopped/cancelled sessions do not count. The card updates live when a session completes. A "History" card shows the same totals for a selectable period (7/14/30 days or custom range via the existing period filter) plus a per-day bar chart of completed pomodoros in a single primary colour, with the work/study split shown in the totals. No schema change: query by the indexed startTime. Layout changes to the timer itself are out of scope here (they amend spec 005-pomodoro-timer)."
 

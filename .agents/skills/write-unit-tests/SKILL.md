@@ -72,26 +72,20 @@ When writing tests, always adhere to the foundational principles from _Unit Test
 ```typescript
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { firstValueFrom, of } from 'rxjs';
+import { of } from 'rxjs';
 import { DailyScoreReminderService } from './daily-score-reminder.service';
 import { DailyScoresService } from './daily-scores.service';
 import { BrowserNotificationService } from '../../../core/services/browser-notification.service';
 
 describe('DailyScoreReminderService', () => {
   let service: DailyScoreReminderService;
-  let notificationsMock: {
-    requestPermission: ReturnType<typeof vi.fn>;
-    show: ReturnType<typeof vi.fn>;
-  };
+  let notificationsMock: { show: ReturnType<typeof vi.fn> };
   let dailyScoresMock: { getTodayScore: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     vi.useFakeTimers();
 
-    notificationsMock = {
-      requestPermission: vi.fn().mockResolvedValue(true),
-      show: vi.fn(),
-    };
+    notificationsMock = { show: vi.fn() };
     dailyScoresMock = {
       getTodayScore: vi.fn().mockReturnValue(of(undefined)),
     };
@@ -115,14 +109,12 @@ describe('DailyScoreReminderService', () => {
   it('should schedule reminder and trigger notification at 21:30 when score is missing', async () => {
     vi.setSystemTime(new Date(2026, 7, 28, 10, 0, 0));
 
-    const granted = await firstValueFrom(service.scheduleDailyReminder());
-    expect(granted).toBe(true);
-
+    service.scheduleDailyReminder();
     await vi.advanceTimersByTimeAsync(11.5 * 60 * 60 * 1000);
 
     expect(notificationsMock.show).toHaveBeenCalledWith(
       'Pocket Discipline',
-      expect.objectContaining({ body: 'Time to set your daily score!' }),
+      expect.objectContaining({ body: 'Time to set your daily score!', page: 'daily-scores' }),
     );
   });
 });
@@ -176,14 +168,25 @@ describe('DailyTasksService', () => {
 ### Pattern C: Component with Signals, DOM Events, and Template Branching
 
 ```typescript
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { By } from '@angular/platform-browser';
 import { TaskForm } from './task-form';
+import type { DisciplineItem } from '../../../../core/models/discipline-item.model';
+import { DisciplineItemType } from '../../../../core/models/discipline-item-type.enum';
+import type { TaskDraft } from '../../models/task-draft.model';
 
 describe('TaskForm', () => {
   let component: TaskForm;
   let fixture: ComponentFixture<TaskForm>;
+
+  const type = async (input: HTMLInputElement, value: string): Promise<void> => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -193,44 +196,38 @@ describe('TaskForm', () => {
     fixture = TestBed.createComponent(TaskForm);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    await fixture.whenStable();
   });
 
-  it('should enable submit button and emit output when valid title is typed', async () => {
-    let emittedTask: { title: string } | null = null;
-    component.taskCreated.subscribe((data) => (emittedTask = data));
+  it('should enable Save task and emit the draft when a valid title is typed', async () => {
+    const emitted: TaskDraft[] = [];
+    component.save.subscribe((draft) => emitted.push(draft));
 
-    const input = fixture.debugElement.query(By.css('input[name="title"]')).nativeElement;
-    input.value = 'Read 30 minutes';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    await fixture.whenStable();
+    const titleInput = fixture.debugElement.query(By.css('input')).nativeElement as HTMLInputElement;
+    await type(titleInput, 'Read 30 minutes');
 
-    const submitBtn = fixture.debugElement.query(By.css('button[type="submit"]'));
-    expect(submitBtn.nativeElement.disabled).toBe(false);
+    const saveBtn = fixture.debugElement.query(By.css('.actions .save')).nativeElement as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(false);
+    saveBtn.click();
 
-    submitBtn.nativeElement.click();
-
-    expect(emittedTask).toEqual(expect.objectContaining({ title: 'Read 30 minutes' }));
+    expect(emitted).toEqual([{ title: 'Read 30 minutes', rewardValue: 100 }]);
   });
 
-  it('should render empty state message when list is empty', async () => {
-    fixture.componentRef.setInput('items', []);
+  it('should offer Delete only when editing an existing task', () => {
+    const task: DisciplineItem = {
+      id: 'task-1',
+      title: 'Pay internet bill',
+      type: DisciplineItemType.ONEOFF,
+      rewardValue: 150,
+      isCompleted: false,
+      lastCompletedAt: null,
+      createdAt: 1000,
+    };
+    expect(fixture.debugElement.query(By.css('.actions .delete'))).toBeNull();
+
+    fixture.componentRef.setInput('task', task);
     fixture.detectChanges();
-    await fixture.whenStable();
 
-    const emptyMsg = fixture.debugElement.query(By.css('.empty-state'));
-    expect(emptyMsg).toBeTruthy();
-    expect(emptyMsg.nativeElement.textContent).toContain('No items found');
-  });
-
-  it('should hide configuration controls when isActive is true', async () => {
-    fixture.componentRef.setInput('isActive', true);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const configPanel = fixture.debugElement.query(By.css('.config-panel'));
-    expect(configPanel).toBeNull();
+    expect(fixture.debugElement.query(By.css('.actions .delete'))).not.toBeNull();
   });
 });
 ```
@@ -241,8 +238,9 @@ describe('TaskForm', () => {
 
 1. Run single test file:
    ```bash
-   npx vitest run src/app/path/to/target.spec.ts
+   npm test -- --watch=false --include src/app/path/to/target.spec.ts
    ```
+   Not `npx vitest run`: it skips the Angular builder's setup, and every `TestBed` test fails.
 2. Run full test suite:
    ```bash
    npm run test -- --watch=false

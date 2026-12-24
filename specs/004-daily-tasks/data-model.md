@@ -15,6 +15,7 @@ export interface DailyTask {
   id: string; // UUID
   title: string;
   createdAt: number; // Unix timestamp
+  sortOrder: number; // Position in the list, lowest first (added in version 10)
 
   // Configuration
   difficulties: DailyTaskDifficulty[];

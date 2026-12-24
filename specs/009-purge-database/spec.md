@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-01
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "i want to have a button inside settings tab that will purge all the data from the database. it should ask for confirmation before acting. this button will be useful for testing"
 

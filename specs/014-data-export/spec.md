@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-01
 
-**Status**: Draft
+**Status**: Implemented; the real-phone checks (T028) are still open
 
 **Input**: User description: "Data export (backup), spec 014. Phase 0 of docs/sync-server-plan.md, first of three specs (014 export, 015 import, 016 passphrase encryption). Keep this spec to export only. Goal: the user (one person, several devices, phone and desktop) can back up all app data and carry it to another device. An "Export data" button on the Settings page produces one file holding every table, so a later import can restore the device exactly, balance included. On phones the system share sheet opens; where file sharing is not supported (desktop), the file is downloaded. Cancelling the share sheet is not an error and does not count as a backup. File name carries the local date and time, e.g. pocket-discipline-2026-11-01-1930.json. Settings shows when data was last exported ("Last backup: 3 days ago" / "Never"). Format is versioned JSON with an envelope (format marker, format version, database schema version, app version, exported-at timestamp, an "encrypted" flag, always false here, and the table data); encryption must fit without a format break and import must tell a newer file from an older one. The export is a consistent snapshot of all tables taken at one moment. The last-export time is stored on the users row as an unindexed field, recorded only after the share or download succeeds. A test must fail if a table is added and left out of the export."
 
@@ -14,6 +14,10 @@
 
 - Q: On desktop browsers that can share files (Chrome or Edge on Windows and macOS), should Export open the share sheet, download the file, or offer both? → A: Share where supported, and always offer a separate "Download" action (FR-012)
 - Q: Chrome and Edge (Android included) refuse to share `.json` files; their share allowlist has `.txt`, `.csv`, `.pdf` and media only. What should the file be called? → A: Always `.txt`, shared or downloaded, with the same JSON content (found while planning; FR-005)
+
+## Later changes
+
+- 2026-12-20 (spec 016, PR #47): with "Encrypt backups" on, the file is locked with a passphrase and its header says it is encrypted. What this spec says about a plain file holds while that setting is off, which is the default.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -31,7 +35,7 @@ The user opens Settings and taps "Export data". The app gathers all of their dat
 2. **Given** a device that cannot share files, **When** the user taps "Export data", **Then** the same file is saved through the browser's normal download, with no share sheet.
 3. **Given** any device, including one that can share files, **When** the user taps the secondary "Download" action, **Then** the same file is saved through the browser's normal download, with no share sheet, and counts as a backup.
 4. **Given** the file was produced, **When** it is inspected, **Then** it holds every table of the database, each with all of its rows, and every stored value (numbers, text, dates, flags, optional fields) is identical to what the app holds — the balance included.
-5. **Given** the file was produced, **When** its header is inspected, **Then** it states that it is a PocketDiscipline backup, the backup format version, the database schema version, the app version, when it was exported, and that it is not encrypted.
+5. **Given** the file was produced, **When** its header is inspected, **Then** it states that it is a PocketDiscipline backup, the backup format version, the database schema version, the app version, when it was exported, and whether it is encrypted.
 6. **Given** an export is being prepared, **When** the user taps "Export data" or "Download" again, **Then** no second export starts.
 7. **Given** the device is offline, **When** the user exports, **Then** the export works exactly as it does online.
 
@@ -81,7 +85,7 @@ Next to the export button, Settings tells the user when they last backed up: "La
 
 **Export**
 
-- **FR-001**: Settings MUST offer an "Export data" action, together with a short note that the file holds all the user's data and is not encrypted.
+- **FR-001**: Settings MUST offer an "Export data" action, together with a short note that the file holds all the user's data and whether it is encrypted.
 - **FR-002**: An export MUST produce exactly one file containing every table of the app's database, each with all of its rows.
 - **FR-003**: Every stored value MUST appear in the file unchanged in meaning and type, so that a restore can reproduce the device exactly, the balance included. Optional fields that are absent on a row stay absent; they are not written as empty values.
 - **FR-004**: The rows of all tables MUST be read as one consistent snapshot, taken at a single moment; a write made during the export is either wholly in the file or wholly absent.
@@ -92,7 +96,7 @@ Next to the export button, Settings tells the user when they last backed up: "La
 
 **File format**
 
-- **FR-009**: The file MUST be a structured text document with a header (envelope) and the table data. The header MUST contain: a fixed marker identifying it as a PocketDiscipline backup, the backup format version (starting at 1), the database schema version of the exporting app, the app version, the export time as an unambiguous point in time, and an "encrypted" flag, which this feature always sets to false.
+- **FR-009**: The file MUST be a structured text document with a header (envelope) and the table data. The header MUST contain: a fixed marker identifying it as a PocketDiscipline backup, the backup format version (starting at 1), the database schema version of the exporting app, the app version, the export time as an unambiguous point in time, and an "encrypted" flag, which is false unless "Encrypt backups" (spec 016) is on.
 - **FR-010**: The header MUST stay readable on its own, independently of the table data, so that a later encrypted file (spec 016) can keep the same header with the data encrypted, without a new format version, and so that an import (spec 015) can recognise the file and tell whether it was written by a newer or an older app before reading any data.
 - **FR-011**: The table data MUST be grouped by table name, each table holding the list of its rows.
 

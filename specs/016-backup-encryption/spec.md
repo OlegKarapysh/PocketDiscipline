@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-19
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Spec 016: passphrase encryption for backups (export, Drive backup, import/restore). Third of the 014/015/016 split; must fit spec 014's format-1 envelope with no format break."
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-10
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Import daily-task history from a monobank jar statement. Before this app existed, every reward was paid into a monobank jar with a comment naming the habit, its difficulty, the streak bonus and sometimes a shift to yesterday. Turn that CSV into daily tasks with their full completion history, so past earnings show on the dashboard and streaks carry on in the app."
 

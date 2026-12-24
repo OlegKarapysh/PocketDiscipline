@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-16
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "right now the app doesn't have functionality to manage (add, remove, edit) one-off tasks. there is a functionality to add initial tasks, but this functionality is useless and should be removed"
 
@@ -69,7 +69,7 @@ As a user, I want to delete a pending one-off task I no longer need so that my t
 ### Edge Cases
 
 - What happens when the user submits a title with leading or trailing whitespace? The title is trimmed before validation and storage; whitespace-only titles are rejected.
-- What happens when the user enters a title exceeding the maximum allowed length (120 characters)? Validation prevents submission.
+- What happens when the user enters a title exceeding the maximum allowed length (100 characters)? Validation prevents submission.
 - What happens when all one-off tasks are deleted? The list transitions cleanly back to the empty state (without the legacy dummy task action).
 - What happens when all existing one-off tasks are completed and none are pending? An `"Everything is done."` indicator is shown above the collapsible "Completed" section, matching the Daily tasks tab pattern.
 - What happens if a user tries to complete an already completed one-off task, or undo an already pending task? The operation is a safe no-op so the user's balance cannot be double-credited or double-deducted.
@@ -87,7 +87,7 @@ As a user, I want to delete a pending one-off task I no longer need so that my t
 
 - **FR-001**: System MUST remove the "Add initial tasks" dummy data seeding action and its hardcoded sample tasks ("Drink 2L Water", "Read 10 pages", "Pay internet bill") from the One-off tasks view.
 - **FR-002**: System MUST display an informative empty state on the One-off tasks tab when no one-off tasks (neither pending nor completed) exist.
-- **FR-003**: System MUST allow users to create a new one-off task by specifying a required title (trimmed, 1–120 characters) and a required reward amount in whole hryvnias (`1` to `10,000,000` ₴).
+- **FR-003**: System MUST allow users to create a new one-off task by specifying a required title (trimmed, 1–100 characters) and a required reward amount in whole hryvnias (`1` to `10,000,000` ₴).
 - **FR-004**: System MUST allow users to edit the title and reward amount of any pending (uncompleted) one-off task with the same validation rules as task creation.
 - **FR-005**: System MUST allow users to delete any pending (uncompleted) one-off task after confirming the destructive action in a confirmation dialog, leaving the user's reward balance unchanged.
 - **FR-006**: System MUST allow users to mark a pending one-off task as completed, recording the completion timestamp and crediting its reward amount to the user's balance.
@@ -105,12 +105,12 @@ As a user, I want to delete a pending one-off task I no longer need so that my t
 ### Measurable Outcomes
 
 - **SC-001**: Users can add, edit, complete, undo, and delete a one-off task on the One-off tab in under 15 seconds per operation.
-- **SC-002**: 100% of invalid task submissions (empty/whitespace title, title over 120 characters, non-integer or out-of-range reward amount) are blocked with clear user feedback before persistence.
+- **SC-002**: 100% of invalid task submissions (empty/whitespace title, title over 100 characters, non-integer or out-of-range reward amount) are blocked with clear user feedback before persistence.
 - **SC-003**: The legacy "Add initial tasks" button and `HABIT`/`ONEOFF` badge are completely absent from the One-off tab across both mobile and desktop layouts.
 - **SC-004**: Completing a one-off task increases the user's balance by the exact task reward amount, undoing completion deducts that exact amount, and deleting a pending task leaves the user's balance unchanged.
 
 ## Assumptions
 
 - Existing database table `tasks` (`DisciplineItem`) will continue to store one-off tasks so existing IndexedDB schemas and stored tasks remain intact without requiring a destructive migration.
-- Validation bounds for task title (1–120 characters) and reward amount (whole hryvnias from 1 to 10,000,000 ₴) follow the established application-wide conventions (`TITLE_MAX_LENGTH` and `moneyAmount()`).
+- Validation bounds for task title (1–100 characters) and reward amount (whole hryvnias from 1 to 10,000,000 ₴) follow the established application-wide conventions (`TITLE_MAX_LENGTH` and `moneyAmount()`).
 - Dashboard earnings charts and monthly summaries remain scoped to their existing sources (Daily Tasks, Goals, Pomodoro, Daily Scores) unless specified otherwise.
