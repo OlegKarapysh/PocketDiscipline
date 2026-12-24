@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TelegramScoresParserService } from './telegram-scores-parser.service';
+import { toDateKey } from '../../../core/dates/date-key';
 
 describe('TelegramScoresParserService', () => {
   let parser: TelegramScoresParserService;
@@ -33,16 +34,32 @@ describe('TelegramScoresParserService', () => {
     expect(() => parser.parse(json)).toThrow('No daily scores (1/10–10/10) were found in this export.');
   });
 
-  it('rejects a message with an invalid or missing date', () => {
-    const invalidCalendar = exportOf([{ id: 1, type: 'message', date: '2026-02-31T22:00:00', text: '9/10' }]);
-    const invalidHours = exportOf([{ id: 1, type: 'message', date: '2026-09-01T25:00:00', text: '9/10' }]);
-    const invalidMinutes = exportOf([{ id: 1, type: 'message', date: '2026-09-01T12:60:00', text: '9/10' }]);
-    const missingDate = exportOf([{ id: 1, type: 'message', text: '9/10' }]);
+  it.each([
+    ['2026-02-31T22:00:00'],
+    ['2026-13-01T22:00:00'],
+    ['2026-09-01T24:00:00'],
+    ['2026-09-01T12:60:00'],
+    ['2026-09-01T12:00:60'],
+    ['yesterday'],
+  ])('rejects a message with the invalid date %s', (date) => {
+    const json = exportOf([{ id: 1, type: 'message', date, text: '9/10' }]);
 
-    expect(() => parser.parse(invalidCalendar)).toThrow('Invalid message date "2026-02-31T22:00:00" in export.');
-    expect(() => parser.parse(invalidHours)).toThrow('Invalid message date "2026-09-01T25:00:00" in export.');
-    expect(() => parser.parse(invalidMinutes)).toThrow('Invalid message date "2026-09-01T12:60:00" in export.');
-    expect(() => parser.parse(missingDate)).toThrow('Invalid message date "missing" in export.');
+    expect(() => parser.parse(json)).toThrow(`Invalid message date "${date}" in export.`);
+  });
+
+  it('rejects a message without a date', () => {
+    const json = exportOf([{ id: 1, type: 'message', text: '9/10' }]);
+
+    expect(() => parser.parse(json)).toThrow('Invalid message date "missing" in export.');
+  });
+
+  it.each([
+    ['first', '2026-09-01T00:00:00', new Date(2026, 8, 1, 0, 0, 0)],
+    ['last', '2026-09-01T23:59:59', new Date(2026, 8, 1, 23, 59, 59)],
+  ])('accepts a message in the %s second of a day', (_which, date, sentAt) => {
+    const json = exportOf([{ id: 1, type: 'message', date, text: '9/10' }]);
+
+    expect(parser.parse(json).scores).toEqual([{ date: '2026-09-01', score: 9, createdAt: sentAt.getTime() }]);
   });
 
   it('accepts messages on daylight saving time transition dates', () => {
@@ -103,36 +120,35 @@ describe('TelegramScoresParserService', () => {
   it('truncates long skipped messages to 40 characters', () => {
     const json = exportOf([
       { id: 1, type: 'message', date: '2026-09-01T22:00:00', text: '9/10' },
-      { id: 2, type: 'message', date: '2026-09-02T22:00:00', text: 'x'.repeat(100) },
+      { id: 2, type: 'message', date: '2026-09-02T22:00:00', text: 'x'.repeat(41) },
+      { id: 3, type: 'message', date: '2026-09-03T22:00:00', text: 'y'.repeat(40) },
     ]);
 
     const result = parser.parse(json);
 
-    expect(result.skippedMessages).toEqual([`2026-09-02: "${'x'.repeat(40)}…"`]);
+    expect(result.skippedMessages).toEqual([`2026-09-02: "${'x'.repeat(40)}…"`, `2026-09-03: "${'y'.repeat(40)}"`]);
   });
 
   it('parses a 400+ message export in under 1 second', () => {
-    const base = new Date(2025, 0, 1, 22, 0, 0).getTime();
-    const oneDayMs = 86_400_000;
-    const messages = Array.from({ length: 450 }, (_, index) => {
-      const d = new Date(base + index * oneDayMs);
-      const yyyy = String(d.getFullYear());
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      return {
+    const days = Array.from({ length: 450 }, (_, index) => ({
+      date: toDateKey(new Date(2025, 0, 1 + index)),
+      score: (index % 10) + 1,
+    }));
+    const json = exportOf(
+      days.map(({ date, score }, index) => ({
         id: index + 1,
         type: 'message',
-        date: `${yyyy}-${mm}-${dd}T22:00:00`,
-        text: `${String((index % 10) + 1)}/10`,
-      };
-    });
-    const json = exportOf(messages);
+        date: `${date}T22:00:00`,
+        text: `${String(score)}/10`,
+      })),
+    );
 
     const start = performance.now();
     const result = parser.parse(json);
     const elapsedMs = performance.now() - start;
 
-    expect(result.scores).toHaveLength(450);
+    expect(result.scores.map(({ date, score }) => ({ date, score }))).toEqual(days);
+    expect(result.skippedMessages).toEqual([]);
     expect(elapsedMs).toBeLessThan(1000);
   });
 });
