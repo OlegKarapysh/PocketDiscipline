@@ -45,11 +45,6 @@ export interface IWithdrawalService {
    * sorted in reverse chronological order.
    */
   getWithdrawals(filter?: WithdrawalFilter): Observable<WithdrawalRecord[]>;
-
-  /**
-   * Gets a single withdrawal by ID.
-   */
-  getWithdrawalById(id: string): Promise<WithdrawalRecord | undefined>;
 }
 ```
 
@@ -141,11 +136,6 @@ export interface ICategoryService {
    * Atomically reassigns all existing rewards and withdrawals with this category to 'General'.
    */
   deleteCategory(id: string): Promise<void>;
-
-  /**
-   * Gets the permanent fallback category ('General').
-   */
-  getFallbackCategory(): Promise<RewardCategory>;
 }
 ```
 

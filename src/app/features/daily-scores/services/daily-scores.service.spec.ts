@@ -55,20 +55,6 @@ describe('DailyScoresService', () => {
       expect(await firstValueFrom(service.getTodayScore())).toEqual(today);
     });
 
-    it('should retrieve current month scores', async () => {
-      await db.dailyScores.bulkAdd([
-        score('2026-07-31', 9),
-        score('2026-08-01', 9),
-        score('2026-08-15', 10),
-        score('2026-08-31', 8),
-        score('2026-09-01', 10),
-      ]);
-
-      const result = await firstValueFrom(service.getCurrentMonthScores());
-
-      expect(dates(result)).toEqual(['2026-08-01', '2026-08-15', '2026-08-31']);
-    });
-
     it('should retrieve last 7 days scores', async () => {
       await db.dailyScores.bulkAdd([
         score('2026-08-21', 9),

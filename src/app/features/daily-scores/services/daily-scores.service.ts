@@ -18,15 +18,6 @@ export class DailyScoresService {
     return from(this.db.dailyScores.get(date));
   }
 
-  getCurrentMonthScores(): Observable<DailyScore[]> {
-    const today = new Date();
-    const formattedMonth = String(today.getMonth() + 1).padStart(2, '0');
-    const startStr = `${today.getFullYear()}-${formattedMonth}-01`;
-    const endStr = `${today.getFullYear()}-${formattedMonth}-31`;
-
-    return from(this.db.dailyScores.where('date').between(startStr, endStr, true, true).toArray());
-  }
-
   getScoresInRange(startDate: string, endDate: string): Observable<DailyScore[]> {
     if (!startDate || !endDate || startDate > endDate) {
       return of([]);

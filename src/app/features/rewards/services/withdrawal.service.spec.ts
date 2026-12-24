@@ -370,9 +370,4 @@ describe('WithdrawalService', () => {
 
     expect(await service.getLastCategoryId()).toBeUndefined();
   });
-
-  it('should get withdrawal by id', async () => {
-    const result = await service.getWithdrawalById('w-1');
-    expect(result).toEqual(mockWithdrawal);
-  });
 });

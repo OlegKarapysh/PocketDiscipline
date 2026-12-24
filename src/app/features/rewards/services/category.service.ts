@@ -18,14 +18,6 @@ export class CategoryService {
     return from(liveQuery(() => this.db.rewardCategories.toArray()));
   }
 
-  async getFallbackCategory(): Promise<RewardCategory> {
-    const category = await this.db.rewardCategories.get(FALLBACK_CATEGORY_ID);
-    if (!category) {
-      throw new Error('Category not found');
-    }
-    return category;
-  }
-
   async createCategory(dto: CreateCategoryDto): Promise<RewardCategory> {
     const trimmedName = dto.name.trim();
     if (!trimmedName) {
