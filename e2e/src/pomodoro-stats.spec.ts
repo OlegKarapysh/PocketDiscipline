@@ -252,9 +252,48 @@ test.describe('Pomodoro stats', () => {
   });
 });
 
+async function cardBoxes(page: Page) {
+  const timerCard = page.locator('app-section-card').filter({ has: page.locator('app-timer-display') });
+  await expect(todayCard(page).locator('app-pomodoro-stats')).toBeVisible();
+  await expect(historyCard(page).locator('app-pomodoro-stats')).toBeVisible();
+  const [timer, today, history] = await Promise.all(
+    [timerCard, todayCard(page), historyCard(page)].map((card) => card.boundingBox()),
+  );
+  if (!timer || !today || !history) throw new Error('A card is not shown');
+  return { timer, today, history };
+}
+
+// The columns are described in specs/013-pomodoro-stats/research.md, "Page Layout".
+test.describe('Pomodoro stats on a desktop', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, contextOptions: { reducedMotion: 'reduce' } });
+
+  test('should show Today below the timer and History beside them', async ({ page }) => {
+    await page.clock.install({ time: NOW });
+    await page.goto('pomodoro');
+
+    const { timer, today, history } = await cardBoxes(page);
+    expect(today.y).toBeGreaterThanOrEqual(timer.y + timer.height);
+    expect(history.x).toBeGreaterThanOrEqual(timer.x + timer.width);
+  });
+});
+
 // SC-001: today's count and split are on the first screen of the smallest phone the app supports.
 test.describe('Pomodoro stats on a phone', () => {
-  test.use({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  test.use({
+    viewport: { width: 360, height: 640 },
+    isMobile: true,
+    hasTouch: true,
+    contextOptions: { reducedMotion: 'reduce' },
+  });
+
+  test('should stack Today and then History below the timer', async ({ page }) => {
+    await page.clock.install({ time: NOW });
+    await page.goto('pomodoro');
+
+    const { timer, today, history } = await cardBoxes(page);
+    expect(today.y).toBeGreaterThanOrEqual(timer.y + timer.height);
+    expect(history.y).toBeGreaterThanOrEqual(today.y + today.height);
+  });
 
   test('should show the Today count and split without scrolling', async ({ page }) => {
     await page.clock.install({ time: NOW });
