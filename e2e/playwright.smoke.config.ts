@@ -11,7 +11,6 @@ import { e2ePorts } from './ports';
 // Paths in a config resolve against its own folder, so everything outside e2e/ is spelled out.
 const ROOT = join(__dirname, '..');
 const BUILD = join(ROOT, 'dist/pocket-discipline/browser');
-// 4300 in the main checkout; a linked worktree gets its own port (see ./ports).
 const PORT = e2ePorts(ROOT).smokeServer;
 const BASE_PATH = builtBaseHref();
 // The address the server binds, not `localhost`, which may resolve to another server on ::1.

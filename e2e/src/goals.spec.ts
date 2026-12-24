@@ -9,7 +9,6 @@ test.describe('Goals Flow', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Goals');
     await expect(page.locator('h2').first()).toContainText('Active goals');
 
-    // Check for predefined goals
     await expect(page.getByText('do 50 push-ups on fists')).toBeVisible();
     await expect(page.getByText('do 100 squats')).toBeVisible();
     await expect(page.getByText('do 12 pomodoro a day')).toBeVisible();
@@ -18,18 +17,14 @@ test.describe('Goals Flow', () => {
   test('should add a new goal', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('goals');
 
-    // Click Add Goal
     const title = page.getByPlaceholder('e.g. Read a book');
     await openDialog(page.getByRole('button', { name: /Add Goal/i }), title);
 
-    // Fill the form
     await title.fill('Playwright Test Goal');
     await page.locator('input[type="number"]').fill('500');
 
-    // Save
     await page.getByRole('button', { name: 'Save' }).click();
 
-    // Verify it was added
     await expect(page.getByText('Playwright Test Goal')).toBeVisible();
     const card = page.locator('app-goal-item', { hasText: 'Playwright Test Goal' });
     await expect(card.locator('app-amount')).toHaveText(/\+500\s*₴/);

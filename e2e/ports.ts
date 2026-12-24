@@ -50,7 +50,6 @@ function portFromEnv(name: string): number | undefined {
   return port;
 }
 
-// `E2E_PORT` and `E2E_SMOKE_PORT` override the derived ports, for a port that is taken.
 export function e2ePorts(root: string): E2ePorts {
   const offset = worktreeOffset(root);
   return {

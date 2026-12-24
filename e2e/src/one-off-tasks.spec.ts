@@ -77,15 +77,12 @@ test.describe('One-Off Tasks Flow', () => {
     const form = page.locator('app-task-form');
     const saveBtn = form.getByRole('button', { name: 'Save task' });
 
-    // Empty title keeps Save task disabled
     await expect(saveBtn).toBeDisabled();
 
-    // Whitespace-only title is invalid
     const titleInput = form.getByPlaceholder('e.g. Pay internet bill');
     await titleInput.fill('   ');
     await expect(saveBtn).toBeDisabled();
 
-    // Fractional or zero reward is invalid
     await titleInput.fill('Pay internet bill');
     const rewardInput = form.getByLabel('Reward');
     await rewardInput.fill('0');
@@ -93,7 +90,6 @@ test.describe('One-Off Tasks Flow', () => {
     await rewardInput.fill('12.5');
     await expect(saveBtn).toBeDisabled();
 
-    // Valid title and whole-hryvnia reward
     await rewardInput.fill('150');
     await expect(saveBtn).toBeEnabled();
     await saveBtn.click();
@@ -111,7 +107,6 @@ test.describe('One-Off Tasks Flow', () => {
     await openOneOffTab(page);
     await createOneOffTask(page, 'Pay internet bill', '150');
 
-    // Open edit and cancel
     await taskItem(page, 'Pay internet bill').getByRole('button', { name: 'Edit one-off task' }).click();
     const form = page.locator('app-task-form');
     await expect(form.locator('mat-card-title')).toHaveText('Edit one-off task');
@@ -120,7 +115,6 @@ test.describe('One-Off Tasks Flow', () => {
     await expect(form).toHaveCount(0);
     await expect(taskItem(page, 'Pay internet bill')).toBeVisible();
 
-    // Open edit and save
     await taskItem(page, 'Pay internet bill').getByRole('button', { name: 'Edit one-off task' }).click();
     await form.getByPlaceholder('e.g. Pay internet bill').fill('File quarterly taxes');
     await form.getByLabel('Reward').fill('200');
@@ -143,7 +137,6 @@ test.describe('One-Off Tasks Flow', () => {
       const beforeStores = await readStores(page, ['users']);
       const initialBalance = Number(beforeStores['users'][0]?.['balance'] ?? 0);
 
-      // Complete task
       await taskItem(page, 'Pay internet bill').getByRole('button', { name: 'Complete' }).click();
       await expect(snackBar(page, 'Pay internet bill done · +150 ₴')).toBeVisible();
       await expect(page.locator('app-task-list .all-done')).toContainText('Everything is done.');
@@ -151,7 +144,6 @@ test.describe('One-Off Tasks Flow', () => {
       const afterCompleteStores = await readStores(page, ['users']);
       expect(afterCompleteStores['users'][0]?.['balance']).toBe(initialBalance + 150);
 
-      // Expand Completed section and verify no Edit/Delete actions on completed task
       const completedToggle = page.getByRole('button', { name: 'Completed (1)' });
       await completedToggle.click();
       await expect(completedToggle).toHaveAttribute('aria-expanded', 'true');
@@ -163,7 +155,6 @@ test.describe('One-Off Tasks Flow', () => {
       await expect(completedItem.getByRole('button', { name: 'Edit one-off task' })).toHaveCount(0);
       await expect(completedItem.getByRole('button', { name: 'Delete one-off task' })).toHaveCount(0);
 
-      // Undo completion
       await completedItem.getByRole('button', { name: 'Undo' }).click();
       await expect(snackBar(page, 'Completion undone')).toBeVisible();
       await expect(taskItem(page, 'Pay internet bill').getByRole('button', { name: 'Complete' })).toBeVisible();
@@ -180,14 +171,12 @@ test.describe('One-Off Tasks Flow', () => {
     const beforeStores = await readStores(page, ['users']);
     const confirm = page.locator('app-confirm-dialog');
 
-    // Cancel deletion
     await taskItem(page, 'Pay internet bill').getByRole('button', { name: 'Delete one-off task' }).click();
     await expect(confirm).toContainText('"Pay internet bill"');
     await confirm.getByRole('button', { name: 'Cancel' }).click();
     await expect(confirm).toHaveCount(0);
     await expect(taskItem(page, 'Pay internet bill')).toBeVisible();
 
-    // Confirm deletion
     await taskItem(page, 'Pay internet bill').getByRole('button', { name: 'Delete one-off task' }).click();
     await confirm.getByRole('button', { name: 'Delete' }).click();
 

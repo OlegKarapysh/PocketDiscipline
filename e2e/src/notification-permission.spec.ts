@@ -7,7 +7,6 @@ declare global {
   }
 }
 
-// A browser whose user has not decided about notifications yet and allows them when asked.
 async function stubNotifications(page: Page): Promise<void> {
   await page.addInitScript(() => {
     let permission: NotificationPermission = 'default';
