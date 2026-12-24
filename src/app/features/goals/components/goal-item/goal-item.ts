@@ -14,11 +14,11 @@ import { Amount } from '../../../../shared/components/amount/amount';
   templateUrl: './goal-item.html',
 })
 export class GoalItem {
-  goal = input.required<Goal>();
-  complete = output<string>();
-  undo = output<string>();
-  edit = output<Goal>();
-  delete = output<string>();
+  readonly goal = input.required<Goal>();
+  readonly complete = output<string>();
+  readonly undo = output<string>();
+  readonly edit = output<Goal>();
+  readonly delete = output<string>();
 
   readonly isActive = computed(() => this.goal().status === GOAL_STATUS.ACTIVE);
   readonly isCompleted = computed(() => this.goal().status === GOAL_STATUS.COMPLETED);

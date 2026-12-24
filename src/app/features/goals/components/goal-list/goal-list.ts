@@ -12,15 +12,15 @@ import type { MonthGoalGroup } from '../../models/month-goal-group.model';
   templateUrl: './goal-list.html',
 })
 export class GoalList {
-  activeGoals = input<Goal[]>();
-  completedGoals = input<Goal[]>();
+  readonly activeGoals = input<Goal[]>();
+  readonly completedGoals = input<Goal[]>();
 
-  complete = output<string>();
-  undo = output<string>();
-  edit = output<Goal>();
-  delete = output<string>();
+  readonly complete = output<string>();
+  readonly undo = output<string>();
+  readonly edit = output<Goal>();
+  readonly delete = output<string>();
 
-  groupedCompletedGoals = computed(() => {
+  readonly groupedCompletedGoals = computed(() => {
     const goals = this.completedGoals() ?? [];
     const groups: MonthGoalGroup[] = [];
     const map = new Map<string, Goal[]>();

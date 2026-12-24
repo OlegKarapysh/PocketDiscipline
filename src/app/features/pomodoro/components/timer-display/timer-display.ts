@@ -8,9 +8,9 @@ import { PomodoroTimerService } from '../../services/pomodoro-timer.service';
   styleUrl: './timer-display.scss',
 })
 export class TimerDisplay {
-  private timerService = inject(PomodoroTimerService);
+  private readonly timerService = inject(PomodoroTimerService);
 
-  formattedTime = computed(() => {
+  readonly formattedTime = computed(() => {
     const totalSeconds = this.timerService.timeRemaining();
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;

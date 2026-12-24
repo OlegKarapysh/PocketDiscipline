@@ -4,8 +4,8 @@ import { PomodoroTimerService } from '../../pomodoro/services/pomodoro-timer.ser
 
 @Service()
 export class DatabasePurgeService {
-  private db = inject(DbService);
-  private pomodoroTimer = inject(PomodoroTimerService);
+  private readonly db = inject(DbService);
+  private readonly pomodoroTimer = inject(PomodoroTimerService);
 
   // Live queries re-emit on their own once the tables change; the timer is the one piece of
   // in-memory state that would otherwise keep running against a session that no longer exists.

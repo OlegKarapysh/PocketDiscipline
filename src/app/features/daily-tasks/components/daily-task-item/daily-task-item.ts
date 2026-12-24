@@ -18,24 +18,24 @@ import type { DifficultyReward } from '../../models/difficulty-reward.model';
   templateUrl: './daily-task-item.html',
 })
 export class DailyTaskItem {
-  task = input.required<DailyTask>();
-  completed = input(false);
-  expanded = input(false);
+  readonly task = input.required<DailyTask>();
+  readonly completed = input(false);
+  readonly expanded = input(false);
   // What each difficulty pays if the task is completed now; only a pending task has any.
-  rewards = input<DifficultyReward[]>([]);
+  readonly rewards = input<DifficultyReward[]>([]);
   // What today's completion earned; null while the task is pending, or if no completion was found.
-  earned = input<number | null>(null);
-  expandedChange = output<boolean>();
-  complete = output<DailyTaskDifficulty>();
-  edit = output<DailyTask>();
+  readonly earned = input<number | null>(null);
+  readonly expandedChange = output<boolean>();
+  readonly complete = output<DailyTaskDifficulty>();
+  readonly edit = output<DailyTask>();
 
   // Null when no difficulty pays anything.
-  rewardRange = computed(() => {
+  readonly rewardRange = computed(() => {
     const rewards = this.rewards()
       .map((r) => r.reward)
       .filter((reward) => reward !== null);
     return rewards.length > 0 ? { min: Math.min(...rewards), max: Math.max(...rewards) } : null;
   });
 
-  detailsId = computed(() => `daily-task-${this.task().id}-details`);
+  readonly detailsId = computed(() => `daily-task-${this.task().id}-details`);
 }

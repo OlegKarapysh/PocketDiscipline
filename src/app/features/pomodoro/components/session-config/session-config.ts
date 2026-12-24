@@ -18,7 +18,7 @@ const DURATION_STEP_MINUTES = 5;
   styleUrl: './session-config.scss',
 })
 export class SessionConfig {
-  private timerService = inject(PomodoroTimerService);
+  private readonly timerService = inject(PomodoroTimerService);
 
   readonly isActive = this.timerService.isActive;
   readonly durationMinutes = this.timerService.durationMinutes;

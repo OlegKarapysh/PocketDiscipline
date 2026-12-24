@@ -24,10 +24,10 @@ const LOAD_FAILED = 'Could not load your scores.';
   styleUrl: './daily-scores-page.scss',
 })
 export class DailyScoresPage {
-  private dailyScoresService = inject(DailyScoresService);
-  private clock = inject(ClockService);
-  private snackBar = inject(SnackBarService);
-  private destroyRef = inject(DestroyRef);
+  private readonly dailyScoresService = inject(DailyScoresService);
+  private readonly clock = inject(ClockService);
+  private readonly snackBar = inject(SnackBarService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly reload = new Subject<void>();
   private readonly filterReload = new Subject<PeriodFilterValue>();
 
@@ -45,13 +45,13 @@ export class DailyScoresPage {
 
   readonly periodLabel = computed<string>(() => formatPeriodLabel(this.currentFilter()));
 
-  loading = signal<boolean>(true);
-  hasScoreToday = signal<boolean>(false);
-  currentScore = signal<number | null>(null);
-  successMessage = signal<string | null>(null);
+  readonly loading = signal<boolean>(true);
+  readonly hasScoreToday = signal<boolean>(false);
+  readonly currentScore = signal<number | null>(null);
+  readonly successMessage = signal<string | null>(null);
 
-  periodScores = signal<DailyScore[]>([]);
-  latestScore = signal<DailyScore | null>(null);
+  readonly periodScores = signal<DailyScore[]>([]);
+  readonly latestScore = signal<DailyScore | null>(null);
 
   constructor() {
     // Everything on this page is relative to today, so a new day reloads it like an explicit reload.
