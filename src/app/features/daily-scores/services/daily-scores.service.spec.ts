@@ -7,7 +7,6 @@ import { openEmptyDb } from '../../../shared/testing/empty-db';
 import type { DailyScore } from '../../../core/models/daily-score.model';
 import { CURRENT_USER_ID } from '../../../core/models/user.model';
 
-// The service reads "today" from the clock; the tests pin it to 2026-08-28, local noon.
 const TODAY = '2026-08-28';
 const YESTERDAY = '2026-08-27';
 

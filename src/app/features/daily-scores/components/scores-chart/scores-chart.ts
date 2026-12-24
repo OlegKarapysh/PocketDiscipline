@@ -67,7 +67,6 @@ export class ScoresChart {
     return datesInRange(range.startDate, range.endDate);
   });
 
-  // Every date of the range, oldest first, grouped into one bar per day, week or month.
   private readonly grouping = computed(() => groupByCalendarPeriod(this.rangeDates(), (date) => date));
   private readonly isDaily = computed(() => this.grouping().granularity === 'day');
   readonly heading = computed(() => HEADINGS[this.grouping().granularity]);

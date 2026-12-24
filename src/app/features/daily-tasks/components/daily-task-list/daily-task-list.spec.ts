@@ -558,7 +558,6 @@ describe('DailyTaskList', () => {
     });
   });
 
-  // Opens the first task, then its edit form, as the user does.
   async function openEdit(): Promise<void> {
     (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-daily-task-item button.summary')?.click();
     fixture.detectChanges();
@@ -569,7 +568,6 @@ describe('DailyTaskList', () => {
     await fixture.whenStable();
   }
 
-  // Types a title into the open form and presses its Save button, as the user does.
   async function saveThroughForm(title: string): Promise<void> {
     const input = fixture.debugElement.query(By.css('app-daily-task-form input')).nativeElement as HTMLInputElement;
     input.value = title;

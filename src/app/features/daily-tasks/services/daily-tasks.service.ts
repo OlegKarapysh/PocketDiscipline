@@ -51,7 +51,6 @@ export class DailyTasksService {
     }),
   );
 
-  // In the order the user gave them.
   get tasks$(): Observable<DailyTask[]> {
     return this._tasks$;
   }
@@ -78,7 +77,6 @@ export class DailyTasksService {
 
   async createTask(title: string, difficulties: DailyTaskDifficulty[]): Promise<void> {
     this.assertValidRewards(difficulties);
-    // A new task goes to the end of the list.
     await this.db.transaction('rw', this.db.dailyTasks, async () => {
       const tasks = await this.db.dailyTasks.toArray();
       await this.db.dailyTasks.add({
@@ -125,8 +123,6 @@ export class DailyTasksService {
     }
   }
 
-  // What completing the task now pays at each difficulty, the same as completeTask would. Empty once it is
-  // done today.
   rewardsFor(task: DailyTask): DifficultyReward[] {
     const streak = this.nextStreak(task, Date.now());
     if (streak === null) return [];

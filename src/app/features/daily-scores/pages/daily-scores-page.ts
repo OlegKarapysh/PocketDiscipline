@@ -65,7 +65,6 @@ export class DailyScoresPage {
       this.filterReload.pipe(map((filter) => ({ filter, fullReload: false }))),
     )
       .pipe(
-        // switchMap, not a stored Subscription: reloading cancels the in-flight load.
         switchMap(({ filter, fullReload }) => {
           if (!fullReload) {
             return this.dailyScoresService.getScoresInRange(filter.startDate, filter.endDate).pipe(

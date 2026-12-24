@@ -15,12 +15,10 @@ import {
  */
 @Service()
 export class DailyScoreRewardService {
-  /** The streak on the scored day: one longer than the day before after a good score, otherwise 0. */
   nextStreak(score: number, previousStreak: number): number {
     return score >= SCORE_GOOD ? previousStreak + 1 : 0;
   }
 
-  /** The reward in whole hryvnias, streak bonus included; 0 for a score that is not a good one. */
   rewardFor(score: number, previousStreak: number): number {
     if (score < SCORE_GOOD) return 0;
     const baseReward = score === SCORE_PERFECT ? REWARD_PERFECT : REWARD_GOOD;

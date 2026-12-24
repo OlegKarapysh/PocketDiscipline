@@ -32,7 +32,7 @@ describe('ScoreInput', () => {
     await fixture.whenStable();
 
     const buttons = fixture.debugElement.queryAll(By.css('button.score-btn'));
-    (buttons[4].nativeElement as HTMLElement).click(); // score 5
+    (buttons[4].nativeElement as HTMLElement).click();
     fixture.detectChanges();
 
     expect(component.internalSelectedScore()).toBe(5);
@@ -58,7 +58,7 @@ describe('ScoreInput', () => {
     });
 
     const buttons = fixture.debugElement.queryAll(By.css('button.score-btn'));
-    (buttons[9].nativeElement as HTMLElement).click(); // score 10
+    (buttons[9].nativeElement as HTMLElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -82,7 +82,7 @@ describe('ScoreInput', () => {
     await fixture.whenStable();
 
     const buttons = fixture.debugElement.queryAll(By.css('button.score-btn'));
-    (buttons[0].nativeElement as HTMLElement).click(); // score 1
+    (buttons[0].nativeElement as HTMLElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
 

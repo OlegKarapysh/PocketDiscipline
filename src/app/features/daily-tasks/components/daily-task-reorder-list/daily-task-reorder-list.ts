@@ -15,7 +15,6 @@ import type { DailyTask } from '../../../../core/models/daily-task.model';
 })
 export class DailyTaskReorderList {
   readonly tasks = input.required<DailyTask[]>();
-  // The ids in their new order, after every move.
   readonly reorder = output<string[]>();
 
   // Shows a move straight away; the next emission of the tasks, once it is saved, replaces it.
