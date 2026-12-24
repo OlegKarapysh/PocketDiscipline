@@ -1,15 +1,15 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { By } from '@angular/platform-browser';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { GoalFormDialog } from './goal-form-dialog';
 import type { GoalFormDialogData } from '../../models/goal-form-dialog-data.model';
 import type { Goal } from '../../../../core/models/goal.model';
 import { GOAL_STATUS } from '../../../../core/models/goal.model';
+import { TITLE_MAX_LENGTH } from '../../../../shared/constants/text-length.const';
+import { MAX_MONEY_AMOUNT } from '../../../../shared/validators/money-amount';
 
 describe('GoalFormDialog', () => {
-  let component: GoalFormDialog;
   let fixture: ComponentFixture<GoalFormDialog>;
   let dialogRefMock: { close: ReturnType<typeof vi.fn> };
 
@@ -25,134 +25,113 @@ describe('GoalFormDialog', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(GoalFormDialog);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   };
 
-  const saveButton = (): HTMLButtonElement =>
-    fixture.debugElement.query(By.css('.save')).nativeElement as HTMLButtonElement;
+  const element = () => fixture.nativeElement as HTMLElement;
+  const inputs = () => Array.from(element().querySelectorAll('input'));
+  const button = (label: string) =>
+    Array.from(element().querySelectorAll('button')).find((candidate) => candidate.textContent.trim() === label)!;
+  const errors = () => Array.from(element().querySelectorAll('mat-error'), (error) => error.textContent.trim());
+  const enter = async (title: string, reward: string) => {
+    const values = [title, reward];
+    inputs().forEach((input, index) => {
+      input.value = values[index];
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
+    });
+    await fixture.whenStable();
+  };
+  // On Enter in a field the browser clicks the submit button of the form, and without one does nothing.
+  const pressEnter = () => {
+    element().querySelector<HTMLButtonElement>('form button[type="submit"]')!.click();
+  };
 
-  it('should start empty and invalid for a new goal', async () => {
+  it('should start a new goal empty and not ready to be saved', async () => {
     await setup();
 
-    expect(component.model()).toEqual({ title: '', rewardValue: null });
-    expect(component.goalForm().valid()).toBe(false);
-    expect(saveButton().disabled).toBe(true);
+    expect(element().querySelector('h2')?.textContent).toContain('New goal');
+    expect(inputs().map((input) => input.value)).toEqual(['', '']);
+    expect(button('Save').disabled).toBe(true);
   });
 
-  it('should prefill and be valid when editing an existing goal', async () => {
-    const existingGoal: Goal = {
+  it('should start from the goal being edited', async () => {
+    const goal: Goal = {
       id: 'g-1',
       title: 'Run a Marathon',
       rewardValue: 5000,
       status: GOAL_STATUS.ACTIVE,
       completedAt: null,
-      createdAt: Date.now(),
+      createdAt: 0,
     };
 
-    await setup({ goal: existingGoal });
+    await setup({ goal });
 
-    expect(component.model()).toEqual({ title: 'Run a Marathon', rewardValue: 5000 });
-    expect(component.goalForm().valid()).toBe(true);
+    expect(element().querySelector('h2')?.textContent).toContain('Edit goal');
+    expect(inputs().map((input) => input.value)).toEqual(['Run a Marathon', '5000']);
+    expect(button('Save').disabled).toBe(false);
   });
 
-  it('should reject a title shorter than 3 characters', async () => {
+  it.each([
+    [
+      'Save',
+      () => {
+        button('Save').click();
+      },
+    ],
+    ['Enter', pressEnter],
+  ])('should close with the entered goal on %s', async (_action, submit) => {
     await setup();
-    component.goalForm.title().value.set('ab');
+    await enter('Run a Marathon', '5000');
 
-    expect(component.goalForm.title().invalid()).toBe(true);
-    expect(
-      component.goalForm
-        .title()
-        .errors()
-        .map((e) => e.kind),
-    ).toContain('minLength');
-  });
-
-  it('should reject a title made only of spaces', async () => {
-    await setup();
-    component.goalForm.title().value.set('     ');
-
-    expect(component.goalForm.title().invalid()).toBe(true);
-  });
-
-  it('should not count surrounding spaces towards the minimum title length', async () => {
-    await setup();
-    component.goalForm.title().value.set('  ab  ');
-
-    expect(component.goalForm.title().invalid()).toBe(true);
-  });
-
-  it('should reject a reward below 1', async () => {
-    await setup();
-    component.goalForm.rewardValue().value.set(0);
-
-    expect(component.goalForm.rewardValue().invalid()).toBe(true);
-    expect(
-      component.goalForm
-        .rewardValue()
-        .errors()
-        .map((e) => e.kind),
-    ).toContain('min');
-  });
-
-  it('should accept a reward of 1 ₴', async () => {
-    await setup();
-    component.goalForm.rewardValue().value.set(1);
-
-    expect(component.goalForm.rewardValue().errors()).toEqual([]);
-  });
-
-  it('should reject a reward with a fraction of a hryvnia', async () => {
-    await setup();
-    component.goalForm.rewardValue().value.set(10.5);
-
-    expect(
-      component.goalForm
-        .rewardValue()
-        .errors()
-        .map((e) => e.message),
-    ).toEqual(['Reward must be a whole number of hryvnias']);
-  });
-
-  it('should reject a reward above 10 000 000', async () => {
-    await setup();
-    component.goalForm.rewardValue().value.set(10_000_001);
-
-    expect(
-      component.goalForm
-        .rewardValue()
-        .errors()
-        .map((e) => e.kind),
-    ).toEqual(['max']);
-  });
-
-  it('should show the error message once a touched field is invalid', async () => {
-    await setup();
-    component.goalForm.title().value.set('ab');
-    component.goalForm.title().markAsTouched();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const error = fixture.debugElement.query(By.css('mat-error'));
-    expect((error.nativeElement as HTMLElement).textContent).toContain('at least 3 characters');
-  });
-
-  it('should close with the entered values when Save is clicked on a valid form', async () => {
-    await setup();
-    component.model.set({ title: 'Run a Marathon', rewardValue: 5000 });
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    saveButton().click();
+    submit();
 
     expect(dialogRefMock.close).toHaveBeenCalledWith({ title: 'Run a Marathon', rewardValue: 5000 });
   });
 
-  it('should not close when submitted while invalid', async () => {
+  it.each([
+    ['a title of 3 characters and a reward of 1 ₴', 'Run', 1],
+    ['a title and a reward at their limits', 'a'.repeat(TITLE_MAX_LENGTH), MAX_MONEY_AMOUNT],
+  ])('should accept %s', async (_case, title, rewardValue) => {
     await setup();
-    component.onSubmit();
+    await enter(title, String(rewardValue));
 
+    button('Save').click();
+
+    expect(dialogRefMock.close).toHaveBeenCalledWith({ title, rewardValue });
+  });
+
+  it('should ask for a title when it is blank', async () => {
+    await setup();
+    await enter('     ', '100');
+
+    pressEnter();
+
+    expect(errors()).toContain('Title is required');
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a title of 2 characters', 'ab', '100', ['Title must be at least 3 characters']],
+    ['spaces counted into a short title', '  ab  ', '100', ['Title must be at least 3 characters']],
+    [
+      'a title over the limit',
+      'a'.repeat(TITLE_MAX_LENGTH + 1),
+      '100',
+      [`Title cannot exceed ${TITLE_MAX_LENGTH} characters`],
+    ],
+    ['no reward', 'Run a Marathon', '', ['Reward is required']],
+    ['a reward of zero', 'Run a Marathon', '0', ['Reward must be at least 1 ₴']],
+    ['a fraction of a hryvnia', 'Run a Marathon', '10.5', ['Reward must be a whole number of hryvnias']],
+    ['a reward over the limit', 'Run a Marathon', String(MAX_MONEY_AMOUNT + 1), ['Reward is too large']],
+  ])('should not accept %s, and say why', async (_case, title, reward, messages) => {
+    await setup();
+    await enter(title, reward);
+
+    pressEnter();
+
+    expect(errors()).toEqual(messages);
+    expect(button('Save').disabled).toBe(true);
     expect(dialogRefMock.close).not.toHaveBeenCalled();
   });
 });

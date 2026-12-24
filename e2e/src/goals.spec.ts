@@ -30,6 +30,19 @@ test.describe('Goals Flow', () => {
     await expect(card.locator('app-amount')).toHaveText(/\+500\s*₴/);
   });
 
+  test('should add a goal on Enter in the form', async ({ page }) => {
+    await page.goto('goals');
+    const title = page.getByPlaceholder('e.g. Read a book');
+    await openDialog(page.getByRole('button', { name: /Add Goal/i }), title);
+
+    await page.locator('input[type="number"]').fill('500');
+    await title.fill('Goal saved with Enter');
+    await title.press('Enter');
+
+    await expect(page.locator('app-goal-item', { hasText: 'Goal saved with Enter' })).toBeVisible();
+    await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+  });
+
   test('should delete a goal only once the delete is confirmed, and leave the balance alone', async ({ page }) => {
     await page.goto('goals');
     const card = page.locator('app-goal-item', { hasText: 'do 100 squats' });
