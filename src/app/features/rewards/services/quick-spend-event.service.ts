@@ -24,7 +24,6 @@ export class QuickSpendEventService {
       .subscribe(() => void this.openDialog());
   }
 
-  // Lazy so the dialog and its form code stay out of the initial bundle.
   private openDialog(): Promise<void> {
     return import('../components/quick-spend-dialog/quick-spend-dialog')
       .then((m) => {

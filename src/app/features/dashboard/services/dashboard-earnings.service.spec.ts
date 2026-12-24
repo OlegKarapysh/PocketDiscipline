@@ -59,7 +59,6 @@ describe('DashboardEarningsService', () => {
     },
   ];
 
-  // Replaces the sample pomodoro sessions with the given ones.
   const storeSessions = async (sessions: PomodoroSession[]) => {
     await db.pomodoroSessions.clear();
     await db.pomodoroSessions.bulkAdd(sessions);
@@ -320,7 +319,6 @@ describe('DashboardEarningsService', () => {
 
       expect(summary.isCurrentMonth).toBe(true);
       expect(summary.daysCount).toBe(currentDay);
-      // 31 000 ₴ over the elapsed days, in whole hryvnias.
       expect(summary.averageEarnedPerDay).toBe(Math.round(31_000 / currentDay));
     });
 

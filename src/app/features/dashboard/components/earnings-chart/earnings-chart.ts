@@ -17,7 +17,6 @@ import {
 import type { ChartGranularity } from '../../../../shared/models/chart-granularity.type';
 import type { ChartPeriod } from '../../../../shared/models/chart-period.model';
 
-// The y-axis tops out at the next multiple of this, and never below it.
 const Y_SCALE_STEP = 500;
 const GRID_DIVISION_COUNT = 4;
 

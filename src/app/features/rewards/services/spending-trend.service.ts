@@ -79,7 +79,6 @@ export class SpendingTrendService {
     return date.toLocaleDateString('en-US', { month: 'short' });
   }
 
-  // 'YYYY-MM' of a 'YYYY-MM-DD' date.
   private monthOf(date: string): string {
     return date.slice(0, 7);
   }

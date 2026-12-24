@@ -43,7 +43,6 @@ describe('EarningsChart', () => {
   const tickLabels = () =>
     Array.from(host().querySelectorAll('.axis-label[text-anchor="end"]'), (label) => label.textContent.trim());
   const tooltip = () => host().querySelector('.chart-tooltip');
-  // Each row is a label followed by an <app-amount>, which owns number formatting and the ₴ unit.
   const tooltipRows = () =>
     Array.from(tooltip()?.querySelectorAll('.tooltip-row') ?? [], (row) => [
       row.querySelector('.row-label')?.textContent.trim(),
@@ -155,7 +154,6 @@ describe('EarningsChart', () => {
   });
 
   describe('ranges longer than 90 days', () => {
-    // Every day of the range earns 10 ₴, all of it from goals.
     const daysFrom = (year: number, monthIndex: number, day: number, count: number): DailyEarningsRecord[] =>
       Array.from({ length: count }, (_, i) => ({
         date: toDateKey(new Date(year, monthIndex, day + i)),
