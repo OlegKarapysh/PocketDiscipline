@@ -7,7 +7,7 @@ import type { ConfirmDialogData } from '../components/confirm-dialog/confirm-dia
 
 @Service()
 export class ConfirmService {
-  private dialog = inject(MatDialog);
+  private readonly dialog = inject(MatDialog);
 
   // Emits once if the user confirms, and never otherwise, so callers can pipe straight into the
   // action instead of re-testing the result.

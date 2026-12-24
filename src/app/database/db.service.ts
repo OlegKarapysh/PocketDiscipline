@@ -35,9 +35,9 @@ import { DailyTaskOrderMigrationService } from './daily-task-order-migration.ser
  */
 @Service()
 export class DbService extends Dexie {
-  private legacyPomodoroMigration = inject(LegacyPomodoroMigrationService);
-  private moneyRoundingMigration = inject(MoneyRoundingMigrationService);
-  private dailyTaskOrderMigration = inject(DailyTaskOrderMigrationService);
+  private readonly legacyPomodoroMigration = inject(LegacyPomodoroMigrationService);
+  private readonly moneyRoundingMigration = inject(MoneyRoundingMigrationService);
+  private readonly dailyTaskOrderMigration = inject(DailyTaskOrderMigrationService);
 
   users!: Table<User, number>;
   tasks!: Table<DisciplineItem, string>;

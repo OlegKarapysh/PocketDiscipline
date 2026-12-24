@@ -52,6 +52,9 @@ module.exports = defineConfig(
     files: ['src/app/**/*.ts'],
     rules: {
       '@typescript-eslint/unbound-method': ['error', { ignoreStatic: true }],
+      '@typescript-eslint/prefer-readonly': 'error',
+      '@angular-eslint/prefer-output-readonly': 'error',
+      '@angular-eslint/prefer-signals': ['error', { useTypeChecking: true }],
     },
   },
   {

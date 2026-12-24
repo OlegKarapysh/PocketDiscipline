@@ -9,7 +9,7 @@ export type { AppEvent };
 
 @Service()
 export class EventBusService {
-  private eventSubject = new Subject<AppEvent>();
+  private readonly eventSubject = new Subject<AppEvent>();
 
   emit(event: AppEvent): void {
     this.eventSubject.next(event);

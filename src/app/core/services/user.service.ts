@@ -5,7 +5,7 @@ import { CURRENT_USER_ID, CURRENT_USER_NAME, DEFAULT_INITIAL_BALANCE } from '../
 
 @Service()
 export class UserService {
-  private db = inject(DbService);
+  private readonly db = inject(DbService);
 
   readonly user$ = liveQuery(async () => {
     let user = await this.db.users.get(CURRENT_USER_ID);

@@ -15,8 +15,8 @@ const SWIPE_SETTLE_TRANSITION = 'transform 150ms ease-out, opacity 150ms ease-ou
 
 @Service()
 export class SnackBarService {
-  private snackBar = inject(MatSnackBar);
-  private overlayContainer = inject(OverlayContainer);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly overlayContainer = inject(OverlayContainer);
 
   private current: MatSnackBarRef<TextOnlySnackBar> | null = null;
   private readonly heightState = signal(0);

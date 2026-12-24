@@ -15,14 +15,14 @@ import { QuickSpendEventService } from './features/rewards/services/quick-spend-
   templateUrl: './app.html',
 })
 export class App implements OnInit {
-  private appUpdate = inject(AppUpdateService);
-  private dailyScoreReminderService = inject(DailyScoreReminderService);
-  private notificationTap = inject(NotificationTapService);
-  private pomodoroStorage = inject(PomodoroStorageService);
-  private quickSpendEventService = inject(QuickSpendEventService);
-  private storagePersistence = inject(StoragePersistenceService);
+  private readonly appUpdate = inject(AppUpdateService);
+  private readonly dailyScoreReminderService = inject(DailyScoreReminderService);
+  private readonly notificationTap = inject(NotificationTapService);
+  private readonly pomodoroStorage = inject(PomodoroStorageService);
+  private readonly quickSpendEventService = inject(QuickSpendEventService);
+  private readonly storagePersistence = inject(StoragePersistenceService);
   // Lazy so the timer and the dialog it opens stay out of the initial bundle.
-  private pomodoroTimer = injectAsync(() =>
+  private readonly pomodoroTimer = injectAsync(() =>
     import('./features/pomodoro/services/pomodoro-timer.service').then((m) => m.PomodoroTimerService),
   );
 
