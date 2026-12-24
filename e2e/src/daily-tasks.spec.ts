@@ -39,6 +39,11 @@ async function openEdit(page: Page, title: string): Promise<void> {
 }
 
 test.describe('Daily Tasks Flow', () => {
+  // A fixed noon: a task completed just before midnight would no longer count as done today.
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-09-10T12:00:00'));
+  });
+
   test('should create a new daily task with Save Task and display it in the list', async ({ page }) => {
     await page.goto('tasks');
 

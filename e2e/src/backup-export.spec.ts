@@ -28,6 +28,10 @@ async function stubShare(page: Page, outcomes: string[]): Promise<void> {
 }
 
 test.describe('Backup export', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-16T19:30:00'));
+  });
+
   test('downloads every store with a versioned envelope and records today', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('settings');
     await expect(page.getByText('Last backup: Never')).toBeVisible();
@@ -52,7 +56,7 @@ test.describe('Backup export', () => {
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export data' }).click();
     const download = await downloading;
-    expect(download.suggestedFilename()).toMatch(/^pocket-discipline-\d{4}-\d{2}-\d{2}-\d{4}\.txt$/);
+    expect(download.suggestedFilename()).toBe('pocket-discipline-2026-12-16-1930.txt');
     const path = await download.path();
     const envelope = JSON.parse(await readFile(path, 'utf8')) as BackupEnvelope;
     expect(envelope).toMatchObject({
@@ -123,9 +127,9 @@ test.describe('Backup export', () => {
   test('shows three calendar days ago after a reload', async ({ page }) => {
     await page.goto('settings');
     await expect(page.getByText('Last backup: Never')).toBeVisible();
-    const date = new Date();
-    date.setDate(date.getDate() - 3);
-    await putRows(page, { users: [{ ...userRow(100), lastExportedAt: date.getTime() }] });
+    await putRows(page, {
+      users: [{ ...userRow(100), lastExportedAt: new Date('2026-12-13T23:59:00').getTime() }],
+    });
     await page.reload();
     await expect(page.getByText('Last backup: 3 days ago')).toBeVisible();
   });
