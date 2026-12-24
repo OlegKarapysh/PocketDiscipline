@@ -3,9 +3,7 @@ import { expect, test } from '@playwright/test';
 import type { Row } from './indexed-db';
 import { putRows } from './indexed-db';
 
-// Spec 013: the Today and History cards on a real IndexedDB, with the page's clock fixed. The unit
-// specs mock Dexie, so only a browser shows that the query finds every session it should: one that
-// crosses midnight, and one completed on reopening the app days after it started.
+// Spec 013: the Today and History cards on a real IndexedDB, with the page's clock fixed.
 
 // A Friday, so the default 7 days run from Saturday 24 to Friday 30 October.
 const NOW = new Date('2026-10-30T12:00:00');

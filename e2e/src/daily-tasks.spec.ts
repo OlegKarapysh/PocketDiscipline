@@ -1,9 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '@playwright/test';
 
-// Edit and delete on a real IndexedDB: the unit specs mock Dexie, so only a browser can show that
-// the streak, the completion history and the balance survive them.
-
 const DATABASE = 'pocket-discipline-db';
 
 type Row = Record<string, unknown>;
