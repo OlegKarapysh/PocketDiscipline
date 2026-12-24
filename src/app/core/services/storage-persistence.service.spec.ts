@@ -8,7 +8,6 @@ const SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0';
 
-// A browser that keeps the data once persist() is granted, as real ones do.
 function stubStorage(options: { persisted?: boolean; grants?: boolean } = {}) {
   let persisted = options.persisted ?? false;
   const storage = {

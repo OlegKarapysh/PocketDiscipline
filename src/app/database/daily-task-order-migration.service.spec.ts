@@ -5,7 +5,6 @@ import { DailyTaskOrderMigrationService } from './daily-task-order-migration.ser
 
 type Row = Record<string, unknown>;
 
-// Stands in for the Dexie upgrade transaction: modify() runs its callback on every row in key order.
 const fakeTransaction = (rows: Row[]) =>
   ({
     table: () => ({

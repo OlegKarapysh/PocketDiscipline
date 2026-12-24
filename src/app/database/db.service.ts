@@ -103,7 +103,6 @@ export class DbService extends Dexie {
         }
       });
 
-    // Money is a whole number of hryvnias from here on. No store changes.
     this.version(9).upgrade((tx) => this.moneyRoundingMigration.migrate(tx));
 
     // Daily tasks keep the order the user gives them. No store changes: the list sorts in memory.
@@ -132,10 +131,6 @@ export class DbService extends Dexie {
     });
   }
 
-  /**
-   * Clears every table, then seeds the same defaults a fresh install gets. All in one transaction,
-   * so a failure leaves the existing data untouched.
-   */
   async purgeDatabase(): Promise<void> {
     await this.transaction('rw', this.tables, async () => {
       await Promise.all(this.tables.map((table) => table.clear()));

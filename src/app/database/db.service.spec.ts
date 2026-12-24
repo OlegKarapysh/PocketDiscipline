@@ -41,7 +41,6 @@ describe('DbService', () => {
     createdAt: 0,
   });
 
-  // A database left at version 8 by an older release, for this one to open.
   const stageVersion8 = async (seed: (db: Dexie) => Promise<unknown>) => {
     const db = new Dexie('pocket-discipline-db');
     db.version(8).stores({
