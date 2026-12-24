@@ -16,11 +16,8 @@ import {
 
 const FAKE_GIS_ENDPOINT = 'https://accounts.google.com/fake-gis/';
 
-/** What the fake Google window does on the next token request. */
 export type TokenOutcome = 'grant' | 'popup_closed' | 'popup_failed_to_open' | 'declined' | 'unticked';
-/** A Drive request the fake can fail or hold back. */
 export type DriveStep = 'about' | 'find-folder' | 'create-folder' | 'start-upload' | 'put' | 'list' | 'download';
-/** How a step fails: an HTTP status with Drive's reason, or the connection dropping. */
 export type DriveFailure = { status: number; reason?: string } | 'abort';
 
 export interface FakeFile {
@@ -46,7 +43,6 @@ export class GoogleFake {
   readonly requests: { method: string; url: string }[] = [];
   /** The options of every token request: one per Google window the app opened. */
   readonly tokenRequests: { prompt?: string; login_hint?: string }[] = [];
-  /** The tokens the app asked Google to revoke. */
   readonly revokes: string[] = [];
   readonly files = new Map<string, FakeFile>();
   revokeSucceeds = true;
@@ -66,12 +62,11 @@ export class GoogleFake {
     readonly displayName: string,
   ) {}
 
-  /** The access token Google issued last; valid until revoked or `removeAccess()`. */
   get currentToken(): string {
     return this.lastToken;
   }
 
-  /** Queues what the next Google windows do; once the queue is empty they grant access. */
+  /** Once the queue is empty, Google windows grant access. */
   nextTokens(...outcomes: TokenOutcome[]): void {
     this.outcomes.push(...outcomes);
   }
@@ -81,12 +76,10 @@ export class GoogleFake {
     this.validTokens.clear();
   }
 
-  /** Fails the next request of that step, once per failure given. */
   failNext(step: DriveStep, ...failures: DriveFailure[]): void {
     this.failures.set(step, [...(this.failures.get(step) ?? []), ...failures]);
   }
 
-  /** Holds every request of that step until the returned function is called. */
   hold(step: DriveStep): () => void {
     let release!: () => void;
     this.holds.set(
@@ -104,7 +97,6 @@ export class GoogleFake {
     return releaseHold;
   }
 
-  /** Stores a backup as the app would, tagged and in the tagged folder, unless told otherwise. */
   seedBackup(
     name: string,
     content: string,
@@ -124,7 +116,6 @@ export class GoogleFake {
     });
   }
 
-  /** The user trashed the backup folder, and with it every backup inside. */
   trashFolder(): void {
     for (const file of this.files.values()) if (file.mimeType === DRIVE_FOLDER_MIME_TYPE) file.trashed = true;
   }
@@ -145,14 +136,12 @@ export class GoogleFake {
     if (file) file.trashed = true;
   }
 
-  /** The backups the app can see, oldest first. */
   backups(): FakeFile[] {
     return [...this.files.values()].filter(
       (file) => this.visible(file) && file.appProperties[DRIVE_BACKUP_PROPERTY] === '1',
     );
   }
 
-  /** The folders the app can see, oldest first. */
   folders(): FakeFile[] {
     return [...this.files.values()].filter((file) => this.visible(file) && file.mimeType === DRIVE_FOLDER_MIME_TYPE);
   }
@@ -326,7 +315,7 @@ export class GoogleFake {
   }
 }
 
-/** Serves the fake Google script and Drive to the page. Install before the page loads the app. */
+/** Install before the page loads the app. */
 export async function installGoogleFake(page: Page, options: GoogleFakeOptions = {}): Promise<GoogleFake> {
   const fake = new GoogleFake(options.email ?? 'synthetic.tester@example.com', options.displayName ?? 'Synthetic');
   await fake.install(page);

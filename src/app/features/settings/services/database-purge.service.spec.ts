@@ -22,7 +22,6 @@ describe('DatabasePurgeService', () => {
       updatedAt: 0,
     });
 
-    // A pomodoro is running when the user purges.
     timer = TestBed.inject(PomodoroTimerService);
     await vi.waitFor(() => {
       expect(timer.isRestoring()).toBe(false);

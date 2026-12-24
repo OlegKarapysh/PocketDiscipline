@@ -50,7 +50,6 @@ export class SpendingTrendChart {
     ];
   });
 
-  // Wide enough for the longest y-axis label, so a large amount is never clipped.
   readonly marginLeft = computed(() => {
     const longest = Math.max(...this.gridLines().map((line) => line.label.length));
     return Math.ceil(longest * AXIS_CHAR_WIDTH) + AXIS_LABEL_GAP;

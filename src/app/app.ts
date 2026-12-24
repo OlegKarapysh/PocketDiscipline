@@ -21,7 +21,6 @@ export class App implements OnInit {
   private readonly pomodoroStorage = inject(PomodoroStorageService);
   private readonly quickSpendEventService = inject(QuickSpendEventService);
   private readonly storagePersistence = inject(StoragePersistenceService);
-  // Lazy so the timer and the dialog it opens stay out of the initial bundle.
   private readonly pomodoroTimer = injectAsync(() =>
     import('./features/pomodoro/services/pomodoro-timer.service').then((m) => m.PomodoroTimerService),
   );

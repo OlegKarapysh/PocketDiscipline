@@ -3,10 +3,8 @@ import type { ChartGranularity } from '../models/chart-granularity.type';
 import type { ChartPeriod } from '../models/chart-period.model';
 import type { ChartPeriodGrouping } from '../models/chart-period-grouping.model';
 
-// The most bars a chart draws per day, week or month. A longer range falls back to the next unit.
 const MAX_BARS = 90;
 
-// The first day of the calendar period a YYYY-MM-DD date falls in. Weeks run Monday to Sunday.
 const PERIOD_START: Record<ChartGranularity, (date: string) => string> = {
   day: (date) => date,
   week: (date) => {
@@ -17,7 +15,6 @@ const PERIOD_START: Record<ChartGranularity, (date: string) => string> = {
   year: (date) => `${date.slice(0, 4)}-01-01`,
 };
 
-// Every YYYY-MM-DD date from startDate to endDate, inclusive, or none for an invalid range.
 export function datesInRange(startDate: string, endDate: string): string[] {
   const start = parseDateKey(startDate);
   const end = parseDateKey(endDate);
@@ -48,13 +45,10 @@ export function groupByCalendarPeriod<T>(items: readonly T[], dateOf: (item: T) 
   return { granularity: 'year', periods: groupBy(items, dateOf, PERIOD_START.year) };
 }
 
-// The dates a bar covers, for its tooltip and its screen-reader label.
 export function formatPeriodRange(period: { startDate: string; endDate: string }): string {
   return period.startDate === period.endDate ? period.startDate : `${period.startDate} – ${period.endDate}`;
 }
 
-// A day or a week is labelled by its first day ("09/24"), a month by its name ("Sep '26"), a year
-// by its number.
 export function formatPeriodAxisLabel(startDate: string, granularity: ChartGranularity): string {
   const [year, month, day] = startDate.split('-');
   if (granularity === 'year') {

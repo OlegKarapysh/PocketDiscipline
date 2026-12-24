@@ -1,7 +1,6 @@
 import { Service } from '@angular/core';
 import type { Transaction } from 'dexie';
 
-// Rows as version 8 left them, whose money may hold a fraction of a hryvnia.
 type LegacyRow = Record<string, unknown>;
 
 // The one money field of each table. dailyTasks keeps its money inside the difficulties array, so it
@@ -19,7 +18,6 @@ const MONEY_FIELDS: Readonly<Record<string, string>> = {
 
 @Service()
 export class MoneyRoundingMigrationService {
-  /** The version 9 upgrade: rounds every stored money value to a whole number of hryvnias. */
   async migrate(tx: Transaction): Promise<void> {
     await Promise.all(
       [...Object.keys(MONEY_FIELDS), 'dailyTasks'].map((table) =>

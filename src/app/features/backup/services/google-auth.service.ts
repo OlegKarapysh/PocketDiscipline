@@ -77,7 +77,6 @@ export class GoogleAuthService {
     return pending;
   }
 
-  /** Forgets the token, after Drive refused it or on disconnect. */
   dropToken(): void {
     this.held = undefined;
   }

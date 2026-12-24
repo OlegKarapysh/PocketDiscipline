@@ -87,7 +87,6 @@ export class SpendingAnalyticsService {
       : this.db.withdrawals.toArray();
   }
 
-  // The first and last day a period covers, or null for all time.
   private rangeOf(period: AnalyticsPeriod, today: string): { startDate: string; endDate: string } | null {
     switch (period) {
       case 'thisMonth':

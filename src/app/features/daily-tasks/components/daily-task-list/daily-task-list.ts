@@ -120,7 +120,6 @@ export class DailyTaskList {
     this.editingTaskId.set(null);
   }
 
-  // One task is open at a time, so the list stays short.
   setExpanded(task: DailyTask, expanded: boolean): void {
     this.expandedTaskId.set(expanded ? task.id : null);
   }

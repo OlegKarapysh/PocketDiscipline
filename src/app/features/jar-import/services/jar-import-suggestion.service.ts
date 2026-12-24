@@ -9,7 +9,6 @@ import type { JarStatementRow } from '../models/jar-statement-row.model';
 import { capitalize } from '../text/capitalize';
 import { JarStatementParserService } from './jar-statement-parser.service';
 
-// The review lists the habits first, then everything else in this order.
 const GROUP_ORDER = ['task', 'milestone', 'one-off', 'score', 'pomodoro', 'top-up', 'withdrawal'];
 
 @Service()

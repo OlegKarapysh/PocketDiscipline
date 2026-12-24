@@ -34,7 +34,6 @@ export class PomodoroHistoryChart {
   private readonly grouping = computed(() => groupByCalendarPeriod(this.days(), (day) => day.date));
   readonly ariaLabel = computed(() => ARIA_LABELS[this.grouping().granularity]);
 
-  // Each day, week, month or year with its pomodoros in all and per engagement type.
   private readonly periods = computed(() =>
     this.grouping().periods.map((period) => ({
       startDate: period.startDate,

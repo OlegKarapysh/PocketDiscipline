@@ -2,7 +2,6 @@
 // and the "completed" flag around the text; the others classify what remains, first match wins, on a
 // folded body (whitespace collapsed, lower case, ё→е). Anything none of them match is free text.
 
-/** Day-shift marker, streak bonus and "completed" flag around the body. Always matches. */
 export const ENVELOPE =
   /^\s*(?:\((?<shiftBefore>yes+terday|вчера)\)\s*)?(?<body>.*?)(?:\s*\((?<doneParen>completed)!?\)|\s+(?<doneWord>completed))?(?:\s*\(\+?(?<bonus>\d{1,3})%(?:\s*(?<shiftInBonus>yes+terday))?\)?)?(?:\s*\((?<shiftAfter>вчера|yes+terday)\))?\s*$/iu;
 

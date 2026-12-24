@@ -21,10 +21,6 @@ export class BackupImportService {
   private readonly schema = inject(BackupSchemaService);
   private readonly timer = inject(PomodoroTimerService);
 
-  /**
-   * Checks a backup without writing anything. A plain file comes back ready for review; an encrypted one
-   * comes back locked, with only its readable header, until `unlock()` is given its passphrase.
-   */
   async prepare(file: File): Promise<ValidatedBackup | LockedBackup> {
     const envelope = await this.validation.validate(file, this.db.verno);
     if (envelope.encrypted) {
@@ -45,7 +41,6 @@ export class BackupImportService {
     return this.review(locked.header, this.validation.validateData(data, locked.header.schemaVersion));
   }
 
-  // The one path from data checked at its own schema to a reviewable backup, for plain and unlocked files alike.
   private review(header: BackupHeader, source: BackupData): ValidatedBackup {
     const transformed = header.schemaVersion !== this.db.verno;
     // A current-schema file was already validated against this schema; only upgraded data is checked again.

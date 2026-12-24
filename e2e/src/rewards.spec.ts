@@ -4,9 +4,6 @@ import { FALLBACK_CATEGORY_ID } from '../../src/app/core/constants/initial-rewar
 import { putRows, readBalance, readStores, userRow } from './indexed-db';
 import { openDialog } from './dialog';
 
-// Spending money on a real IndexedDB: claiming a reward, a quick spend, reverting a withdrawal and
-// deleting a reward, each checked against the stored balance.
-
 const START_BALANCE = 1000;
 
 const reward = {

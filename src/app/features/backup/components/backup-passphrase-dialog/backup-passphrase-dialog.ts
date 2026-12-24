@@ -9,7 +9,6 @@ import { PASSPHRASE_MAX_LENGTH, PASSPHRASE_MIN_LENGTH } from '../../constants/ba
 
 const EMPTY = { passphrase: '', confirmation: '' };
 
-/** Asks for a new backup's passphrase twice. Closes with it as typed, or with undefined when cancelled. */
 @Component({
   imports: [FormField, FormRoot, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule],
   selector: 'app-backup-passphrase-dialog',

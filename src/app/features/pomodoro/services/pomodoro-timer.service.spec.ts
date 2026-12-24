@@ -253,7 +253,7 @@ describe('PomodoroTimerService', () => {
     it('should decrement remaining time with each second tick', async () => {
       await service.startTimer();
 
-      await vi.advanceTimersByTimeAsync(5000); // 5 seconds
+      await vi.advanceTimersByTimeAsync(5000);
 
       expect(service.timeRemaining()).toBe(1500 - 5);
     });
@@ -277,7 +277,6 @@ describe('PomodoroTimerService', () => {
     it('should complete timer when countdown reaches zero, credit the reward and celebrate it', async () => {
       await service.startTimer();
 
-      // Fast forward full 25 minutes (1500 seconds)
       await vi.advanceTimersByTimeAsync(1500 * 1000);
 
       expect(service.isActive()).toBe(false);
@@ -412,7 +411,7 @@ describe('PomodoroTimerService', () => {
         id: 'restored-session-1',
         durationMinutes: 25,
         engagementType: EngagementType.WORK,
-        startTime: now - 5 * 60 * 1000, // started 5 mins ago
+        startTime: now - 5 * 60 * 1000,
         status: PomodoroSessionStatus.ACTIVE,
       };
 
@@ -423,7 +422,6 @@ describe('PomodoroTimerService', () => {
       expect(service.currentSessionId()).toBe('restored-session-1');
       expect(service.timeRemaining()).toBe(20 * 60);
 
-      // Verify timer continues to tick
       await vi.advanceTimersByTimeAsync(2000);
       expect(service.timeRemaining()).toBe(20 * 60 - 2);
     });
@@ -434,7 +432,7 @@ describe('PomodoroTimerService', () => {
         id: 'expired-session-1',
         durationMinutes: 25,
         engagementType: EngagementType.WORK,
-        startTime: now - 30 * 60 * 1000, // started 30 mins ago for 25 min duration
+        startTime: now - 30 * 60 * 1000,
         status: PomodoroSessionStatus.ACTIVE,
       };
 
@@ -482,14 +480,11 @@ describe('PomodoroTimerService', () => {
     it('should synchronize elapsed time when tab returns from background to visible', async () => {
       await service.startTimer();
 
-      // Tab goes to background
       Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
 
-      // 10 minutes pass while tab is in background
       await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
 
-      // Tab returns to foreground
       Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
 
@@ -500,14 +495,11 @@ describe('PomodoroTimerService', () => {
     it('should complete session if timer expired while tab was in background', async () => {
       await service.startTimer();
 
-      // Tab goes to background
       Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
 
-      // 26 minutes pass (timer duration is 25 minutes)
       await vi.advanceTimersByTimeAsync(26 * 60 * 1000);
 
-      // Tab returns to foreground
       Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
 

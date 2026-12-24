@@ -4,15 +4,13 @@ import type { StoragePersistenceState } from '../models/storage-persistence-stat
 @Service()
 export class StoragePersistenceService {
   private readonly stateValue = signal<StoragePersistenceState | undefined>(undefined);
-  /** Whether the browser keeps this site's data when space runs low. Undefined until first read. */
   readonly state = this.stateValue.asReadonly();
 
-  /** Reads the state at app start, and asks the browser to keep the data where asking shows no prompt. */
   async protect(): Promise<void> {
     if ((await this.refresh()) === 'not-persistent' && this.askingIsSilent()) await this.request();
   }
 
-  /** Reads the state again without asking for anything; it can change while the app runs (installing it). */
+  /** The state can change while the app runs, such as when the user installs it. */
   async refresh(): Promise<StoragePersistenceState> {
     let state: StoragePersistenceState = 'unsupported';
     try {
@@ -25,7 +23,7 @@ export class StoragePersistenceService {
     return state;
   }
 
-  /** Asks the browser to keep the data. Firefox shows a permission prompt, so call it only from a tap. */
+  /** Firefox shows a permission prompt, so call it only from a tap. */
   async request(): Promise<StoragePersistenceState> {
     let granted = false;
     try {

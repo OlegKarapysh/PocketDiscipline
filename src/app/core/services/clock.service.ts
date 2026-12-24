@@ -13,7 +13,6 @@ export class ClockService {
   private readonly todayState = signal(this.readToday());
   private midnightTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Today's local date as `YYYY-MM-DD`. */
   readonly today = this.todayState.asReadonly();
 
   constructor() {

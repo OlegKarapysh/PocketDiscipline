@@ -360,7 +360,6 @@ describe('GoalsPage', () => {
     expect(snackBarMock.open).toHaveBeenCalledWith('Dialog crashed', 'Close', expect.any(Object));
   });
 
-  // Presses the active goal's Delete button, as the user does.
   async function clickDelete(): Promise<void> {
     fixture.detectChanges();
     await fixture.whenStable();

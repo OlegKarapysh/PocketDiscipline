@@ -7,7 +7,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { moneyAmount } from '../../../../shared/validators/money-amount';
 
-// Opened with the current balance and closed with the new one; the caller confirms and saves it.
 @Component({
   selector: 'app-balance-setup-dialog',
   imports: [FormField, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIconModule],

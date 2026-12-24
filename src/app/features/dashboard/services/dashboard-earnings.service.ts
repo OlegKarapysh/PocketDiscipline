@@ -180,7 +180,6 @@ export class DashboardEarningsService {
     };
   }
 
-  // Local-time bounds of a YYYY-MM-DD range: the start of its first day to the end of its last.
   private toTimestampRange(startDate: string, endDate: string): [number, number] {
     return [parseDateKey(startDate).getTime(), parseDateKey(endDate).setHours(23, 59, 59, 999)];
   }

@@ -43,7 +43,6 @@ export class GoogleDriveService {
     return id && id.length > 0 ? id : undefined;
   }
 
-  /** Creates the tagged backup folder at the top of My Drive and returns its id. */
   async createFolder(token: string): Promise<string> {
     const created = await this.json(token, `${DRIVE_API}/files?fields=id`, {
       method: 'POST',
@@ -125,7 +124,6 @@ export class GoogleDriveService {
     });
   }
 
-  /** The backup's content as a text file with its Drive name, bounded to spec 015's size limit. */
   async download(token: string, entry: DriveBackupEntry): Promise<File> {
     if (!entry.id || entry.id === '.' || entry.id === '..') throw new DriveError('failed');
     if (entry.size > MAX_BACKUP_BYTES) throw new DriveError('too-large');

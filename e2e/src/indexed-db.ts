@@ -76,7 +76,6 @@ export async function putRows(page: Page, rows: Rows): Promise<void> {
   );
 }
 
-/** The stored balance, in whole hryvnias. */
 export async function readBalance(page: Page): Promise<number> {
   const { users } = await readStores(page, ['users']);
   const user = users.find((row) => row['id'] === CURRENT_USER_ID);

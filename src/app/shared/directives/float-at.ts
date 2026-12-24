@@ -3,7 +3,6 @@ import type { TooltipPosition } from '../models/tooltip-position.model';
 
 // How far the host sits below and to the right of its anchor, so the pointer does not cover it.
 const ANCHOR_GAP = { x: 10, y: 15 };
-// The space kept between the host and the edges of the screen, unless the host only fits without it.
 const SCREEN_MARGIN = 8;
 
 const marginFor = (room: number, size: number) => Math.max(0, Math.min(SCREEN_MARGIN, (room - size) / 2));

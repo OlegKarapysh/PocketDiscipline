@@ -9,10 +9,8 @@ export class BackupEncryptionSettingService {
   private readonly document = inject(DOCUMENT);
   private readonly value = signal(this.read());
 
-  /** Whether backups this device writes are encrypted. A device setting: never exported or restored. */
   readonly enabled = this.value.asReadonly();
 
-  /** Turns encryption on or off for this device; while storage is unavailable it lasts for the session. */
   setEnabled(on: boolean): void {
     try {
       if (on) this.storage()?.setItem(BACKUP_ENCRYPTION_STORAGE_KEY, ON);

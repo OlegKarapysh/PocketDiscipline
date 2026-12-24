@@ -36,7 +36,6 @@ export class JarImportPage {
   readonly suggestion = signal<JarImportSuggestion | null>(null);
   readonly importing = signal(false);
 
-  // The file is read here, on the device; nothing is uploaded.
   async readFile(picker: HTMLInputElement): Promise<void> {
     const file = picker.files?.[0];
     // Cleared, so picking the same file again reads it again.

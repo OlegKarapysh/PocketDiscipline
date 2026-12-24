@@ -8,10 +8,8 @@ export class DriveConnectionService {
   private readonly document = inject(DOCUMENT);
   private readonly value = signal(this.read());
 
-  /** The Google account this device backs up to, or undefined when Drive is not connected here. */
   readonly connection = this.value.asReadonly();
 
-  /** Remembers the connection on this device, outside the database, so backups never carry it. */
   save(connection: DriveConnection): void {
     try {
       this.storage()?.setItem(DRIVE_CONNECTION_STORAGE_KEY, JSON.stringify(connection));
@@ -21,7 +19,6 @@ export class DriveConnectionService {
     this.value.set(connection);
   }
 
-  /** Forgets the connection on this device. */
   clear(): void {
     try {
       this.storage()?.removeItem(DRIVE_CONNECTION_STORAGE_KEY);

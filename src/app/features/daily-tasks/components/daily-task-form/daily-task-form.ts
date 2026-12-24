@@ -12,7 +12,6 @@ import type { DailyTaskDraft } from '../../models/daily-task-draft.model';
 import { DIFFICULTY_NAME_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../../../shared/constants/text-length.const';
 import { moneyAmount } from '../../../../shared/validators/money-amount';
 
-// What the form edits: a reward can be blank while it is typed.
 interface DailyTaskFormModel {
   title: string;
   difficulties: { id: string; name: string; baseReward: number | null }[];

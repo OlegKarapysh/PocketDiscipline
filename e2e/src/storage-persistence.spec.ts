@@ -9,7 +9,6 @@ declare global {
 
 const FIREFOX_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0';
 
-// A browser that grants persistence when asked and remembers it, counting each request.
 async function stubStorage(page: Page): Promise<void> {
   await page.addInitScript(() => {
     let persisted = false;

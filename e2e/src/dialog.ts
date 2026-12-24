@@ -9,7 +9,6 @@ import { expect } from '@playwright/test';
 //   another field at that moment is typed into the initial one instead.
 // The focus move comes after both and happens once, so every fill made after it lands where it is sent.
 
-/** Clicks `trigger` and waits until the dialog it opens has put focus on `initialField`. */
 export async function openDialog(trigger: Locator, initialField: Locator): Promise<void> {
   await trigger.click();
   await expect(initialField).toBeFocused();

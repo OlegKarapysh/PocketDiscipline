@@ -5,9 +5,6 @@ import {
   INITIAL_REWARD_CATEGORIES,
 } from '../../src/app/core/constants/initial-reward-categories.const';
 
-// The version 9 upgrade on a real IndexedDB: the unit specs mock Dexie, so only a browser can show
-// that a database left by version 8, with fractions of a hryvnia in its money, opens in whole hryvnias.
-
 const DATABASE = 'pocket-discipline-db';
 // Dexie opens IndexedDB at ten times its own version number.
 const NATIVE_V8 = 80;

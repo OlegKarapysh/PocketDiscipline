@@ -74,7 +74,7 @@ describe('GoalList', () => {
         title: 'do 50 push-ups on fists',
         rewardValue: 2000,
         status: GOAL_STATUS.COMPLETED,
-        completedAt: new Date(2026, 7, 25).getTime(), // Month is 0-indexed (7 = August)
+        completedAt: new Date(2026, 7, 25).getTime(),
         createdAt: 1000,
       },
       {
@@ -82,7 +82,7 @@ describe('GoalList', () => {
         title: 'do 100 squats',
         rewardValue: 1500,
         status: GOAL_STATUS.COMPLETED,
-        completedAt: new Date(2026, 6, 25).getTime(), // Month is 0-indexed (6 = July)
+        completedAt: new Date(2026, 6, 25).getTime(),
         createdAt: 1000,
       },
     ];

@@ -67,6 +67,5 @@ export const routes: Routes = [
         },
       ]
     : []),
-  // Last, so it only catches what nothing above matched.
   { path: '**', redirectTo: '/dashboard' },
 ];

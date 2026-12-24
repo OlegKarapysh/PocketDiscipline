@@ -5,7 +5,6 @@ import { MoneyRoundingMigrationService } from './money-rounding-migration.servic
 
 type Rows = Record<string, Record<string, unknown>[]>;
 
-// Stands in for the Dexie upgrade transaction: modify() runs its callback on every row in place.
 const fakeTransaction = (rows: Rows) =>
   ({
     table: (name: string) => ({

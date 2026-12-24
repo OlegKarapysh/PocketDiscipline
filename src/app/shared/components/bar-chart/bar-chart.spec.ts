@@ -24,7 +24,6 @@ describe('BarChart', () => {
   const day = (offset: number) => toDateKey(new Date(2026, 0, 1 + offset));
   const days = (count: number) =>
     Array.from({ length: count }, (_, i) => bar(day(i), [{ value: 10, tone: 'primary' }]));
-  // One bar per month from January 2020, labelled like a monthly chart ("Jan '20").
   const months = (count: number) =>
     Array.from({ length: count }, (_, i): BarChartBar => {
       const start = new Date(2020, i, 1);
@@ -283,7 +282,6 @@ describe('BarChart', () => {
       'Reward',
     ]);
     expect(rows[0].querySelector('.row-text')?.textContent.trim()).toBe('3 / 10');
-    // <app-amount> owns number formatting, the sign and the ₴ unit.
     expect(rows[1].querySelector('app-amount')?.textContent).toBe(`${(1500).toLocaleString('uk-UA')}₴`);
     expect(rows[2].querySelector('app-amount')?.textContent).toBe('+200₴');
     expect(rows.map((row) => row.querySelector('.swatch')?.getAttribute('data-tone') ?? null)).toEqual([

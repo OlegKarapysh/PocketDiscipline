@@ -6,7 +6,6 @@ export interface BarChartTooltipRow {
   readonly text?: string;
   readonly amount?: number;
   readonly signedAmount?: boolean;
-  // A series dot before the label.
   readonly swatch?: ChartTone;
   readonly emphasis?: boolean;
 }

@@ -3,10 +3,9 @@ import { expect, test } from '@playwright/test';
 import { readBalance, readStores } from './indexed-db';
 import type { Row } from './indexed-db';
 
-// Races between goal writes need real IndexedDB transactions: the unit specs mock Dexie, so only a
-// browser shows whether two overlapping calls really run one after the other. The calls go straight
-// to the page's GoalService, reached through Angular's dev-mode `ng` global, so both start in the
-// same tick and nothing in the UI spaces them out.
+// Races between goal writes need real IndexedDB transactions. The calls go straight to the page's
+// GoalService, reached through Angular's dev-mode `ng` global, so both start in the same tick and
+// nothing in the UI spaces them out.
 
 interface GoalApi {
   addGoal(title: string, rewardValue: number): Promise<void>;
@@ -27,7 +26,6 @@ async function openGoalsPage(page: Page): Promise<void> {
   await expect(page.getByText('do 100 squats')).toBeVisible();
 }
 
-// Starts every call in the same tick and reports how each one settled.
 function runTogether(page: Page, calls: GoalCall[]): Promise<Settled[]> {
   return page.evaluate(async (goalCalls) => {
     const { ng } = window as unknown as { ng: { getComponent(element: Element): unknown } };

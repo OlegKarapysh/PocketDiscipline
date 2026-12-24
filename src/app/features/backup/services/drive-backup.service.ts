@@ -23,13 +23,11 @@ export class DriveBackupService {
   private verifiedToken?: { token: string; email: string };
   private reselectAccount = false;
 
-  /** The Google account this device backs up to, or undefined when Drive is not connected here. */
   readonly connection = this.connections.connection;
 
   /** The active Settings Drive operation, shared across remounts so only one runs at a time (FR-010). */
   readonly activeOperation = this.operation.asReadonly();
 
-  /** True while a backup waits for its passphrase dialog; the backup itself has not started yet. */
   readonly passphrasePending = this.askingPassphrase.asReadonly();
 
   /** Loads Google's script ahead of a tap. Call it only on a device that is already connected. */
@@ -37,7 +35,6 @@ export class DriveBackupService {
     return this.auth.load();
   }
 
-  /** Asks Google for access, then remembers the account on this device. Stores nothing on failure. */
   async connect(): Promise<void> {
     if (this.operation()) throw new DriveError('busy');
     this.operation.set('connect');
@@ -90,7 +87,6 @@ export class DriveBackupService {
     }
   }
 
-  /** The backups this app stored in the connected account, newest first. */
   async listBackups(): Promise<DriveBackupEntry[]> {
     const expected = this.connection()?.email;
     const granted = this.requestToken(expected);
@@ -98,7 +94,6 @@ export class DriveBackupService {
     return this.guard(this.drive.listBackups(token));
   }
 
-  /** Downloads one backup for spec 015's review. Writes nothing on the device. */
   async fetchBackup(entry: DriveBackupEntry): Promise<File> {
     const expected = this.connection()?.email;
     const granted = this.requestToken(expected);

@@ -256,7 +256,6 @@ describe('QuickSpendDialog', () => {
   });
 
   it('should accept spending exactly the whole balance', () => {
-    // 100 ₴ less 99 ₴ leaves exactly 1 ₴, and all of it can be spent.
     mockUserService.user$ = of({ id: 1, name: 'Current', balance: 100 - 99, createdAt: 0, updatedAt: 0 });
     fixture = TestBed.createComponent(QuickSpendDialog);
     component = fixture.componentInstance;

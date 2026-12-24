@@ -1,9 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '@playwright/test';
 
-// Edit and delete on a real IndexedDB: the unit specs mock Dexie, so only a browser can show that
-// the streak, the completion history and the balance survive them.
-
 const DATABASE = 'pocket-discipline-db';
 
 type Row = Record<string, unknown>;
@@ -79,7 +76,6 @@ const taskItem = (page: Page, title: string) => page.locator('app-daily-task-ite
 const snackBar = (page: Page, text: string) => page.locator('simple-snack-bar', { hasText: text });
 const titles = (page: Page) => page.locator('app-daily-task-item .title');
 
-// Opens a closed task to show its difficulties and its Edit button.
 async function openTask(page: Page, title: string): Promise<void> {
   const summary = taskItem(page, title).locator('button.summary');
   await summary.click();
@@ -93,7 +89,6 @@ async function createTask(page: Page, title: string): Promise<void> {
   await expect(taskItem(page, title)).toBeVisible();
 }
 
-// Leaves the task in the opened "Done today" group.
 async function createAndCompleteTask(page: Page, title: string): Promise<void> {
   await page.goto('tasks');
   await createTask(page, title);
@@ -117,29 +112,23 @@ test.describe('Daily Tasks Flow', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tasks');
     await expect(page.locator('h2').first()).toContainText('Daily tasks');
 
-    // Click Add Daily Task button in header
     const addBtn = page.getByRole('button', { name: /Add Daily Task/i });
     await expect(addBtn).toBeVisible();
     await addBtn.click();
 
-    // Form should appear
     await expect(page.locator('app-daily-task-form')).toBeVisible();
 
-    // Fill title
     const titleInput = page.getByPlaceholder('e.g. Morning Workout');
     await expect(titleInput).toBeVisible();
     await titleInput.fill('Morning Running');
 
-    // Click Save Task
     const saveBtn = page.getByRole('button', { name: /Save task/i });
     await expect(saveBtn).toBeEnabled();
     await saveBtn.click();
 
-    // Form should close and task should be visible in the task list
     await expect(page.locator('app-daily-task-form')).not.toBeVisible();
     await expect(page.getByText('Morning Running')).toBeVisible();
 
-    // The difficulties show once the task is opened
     await expect(page.getByRole('button', { name: /Easy\s*\+100/i })).toHaveCount(0);
     await openTask(page, 'Morning Running');
     await expect(page.getByRole('button', { name: /Easy\s*\+100/i })).toBeVisible();
@@ -186,7 +175,6 @@ test.describe('Daily Tasks Flow', () => {
     const deleteButton = form.getByRole('button', { name: 'Delete task' });
     const confirm = page.locator('app-confirm-dialog');
 
-    // Delete is offered only once the task is being edited.
     await openTask(page, 'Morning Running');
     await expect(page.getByRole('button', { name: /Delete/ })).toHaveCount(0);
     await taskItem(page, 'Morning Running').getByRole('button', { name: 'Edit daily task' }).click();
@@ -322,7 +310,6 @@ test.describe('Daily Tasks Flow', () => {
     await page.getByRole('button', { name: 'Move down: Run' }).click();
     await expect(order).toHaveText(['Read', 'Run', 'Swim']);
 
-    // Drags Swim by its handle to the top.
     const handle = page.locator('app-daily-task-reorder-list .row', { hasText: 'Swim' }).locator('.handle');
     const target = page.locator('app-daily-task-reorder-list .row', { hasText: 'Read' });
     const from = await handle.boundingBox();

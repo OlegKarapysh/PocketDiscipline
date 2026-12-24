@@ -14,7 +14,6 @@ import type { BarChartScale } from './bar-chart-scale.model';
 const INITIAL_WIDTH = 600;
 const VIEWBOX_HEIGHT = 260;
 const Y_AXIS_LABEL_GAP = 5;
-// Space kept between neighbouring x-axis labels, so they never collide on a narrow screen.
 const X_LABEL_GAP = 9;
 
 // Draws bars that its consumer has already aggregated: the consumer chooses the scale and writes
@@ -53,7 +52,6 @@ export class BarChart {
     return labels.map((label, i) => ({ y: this.chartBaselineY - (this.chartHeight / divisions) * i, label }));
   });
 
-  // The plot starts after the widest y-axis label, so a six-digit total is never clipped.
   readonly chartLeftX = computed(() => {
     const longest = Math.max(...this.scale().tickLabels.map((label) => label.length));
     return Math.ceil(longest * AXIS_CHAR_WIDTH) + Y_AXIS_LABEL_GAP;
@@ -74,8 +72,6 @@ export class BarChart {
     const barWidth = Math.max(slotWidth * 0.65, 4);
     const gap = (slotWidth - barWidth) / 2;
 
-    // Thin the x-axis labels as the range grows: every bar, every 2nd, every 5th, then about 7 in all.
-    // A narrow chart thins them further, so neighbouring labels never overlap.
     let labelInterval = 1;
     if (totalBars > 31) {
       labelInterval = Math.ceil(totalBars / 7);

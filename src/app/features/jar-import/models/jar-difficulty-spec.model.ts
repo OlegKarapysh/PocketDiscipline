@@ -1,4 +1,3 @@
-// A difficulty the statement shows a task had.
 export interface JarDifficultySpec {
   name: string;
   baseReward: number;
