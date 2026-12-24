@@ -10,6 +10,7 @@ import { BackupPassphraseService } from '../../services/backup-passphrase.servic
 import { BackupEncryptionSettingService } from '../../services/backup-encryption-setting.service';
 import { BackupExportError } from '../../models/backup-export-error.model';
 import type { BackupProtection } from '../../models/backup-protection.type';
+import { userLoaded } from '../../testing/user-loaded';
 import { BackupExportActions } from './backup-export-actions';
 
 // The share, cancel, retry and failure flows are covered through BackupCard, which hosts this
@@ -60,6 +61,7 @@ describe('BackupExportActions', () => {
     busy = [];
     fixture.componentInstance.busy.subscribe((value) => busy.push(value));
     fixture.detectChanges();
+    await userLoaded();
     await fixture.whenStable();
   });
 
