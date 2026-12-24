@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firstValueFrom } from 'rxjs';
 import { ERROR_TYPE_LOCKED, RewardsService } from './rewards.service';
 import type { DbService } from '../../../database/db.service';
@@ -10,6 +10,7 @@ import type { RewardItem } from '../../../core/models/reward.model';
 describe('RewardsService', () => {
   let service: RewardsService;
   let db: DbService;
+  const now = new Date(2026, 8, 10, 12);
 
   const mockReward: RewardItem = {
     id: 'rew-1',
@@ -38,17 +39,23 @@ describe('RewardsService', () => {
   const balance = async () => (await db.users.get(CURRENT_USER_ID))?.balance;
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
     db = await openEmptyDb();
     await db.users.add({ id: CURRENT_USER_ID, name: 'Current', balance: 3000, createdAt: 0, updatedAt: 0 });
     await db.rewards.bulkAdd([mockReward, mockRepeatableReward]);
     service = TestBed.inject(RewardsService);
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('should return all rewards or filtered rewards by status', async () => {
     await db.rewards.update('rew-1', { status: 'claimed' });
 
     const all = await firstValueFrom(service.getRewards());
-    expect(all).toHaveLength(2);
+    expect(all.map((reward) => reward.id).sort()).toEqual(['rew-1', 'rew-2']);
 
     const active = await firstValueFrom(service.getRewards('active'));
     expect(active.map((reward) => reward.id)).toEqual(['rew-2']);
@@ -65,11 +72,18 @@ describe('RewardsService', () => {
       type: 'one-time',
     });
 
-    expect(created.title).toBe('Headphones');
-    expect(created.cost).toBe(1500);
-    expect(created.status).toBe('active');
-    expect(created.claimCount).toBe(0);
-    expect(created.claimedAt).toBeNull();
+    expect(created).toEqual({
+      id: created.id,
+      title: 'Headphones',
+      cost: 1500,
+      categoryId: 'cat-tech',
+      type: 'one-time',
+      status: 'active',
+      claimCount: 0,
+      claimedAt: null,
+      createdAt: now.getTime(),
+      updatedAt: now.getTime(),
+    });
     expect(await db.rewards.get(created.id)).toEqual(created);
   });
 
@@ -122,8 +136,7 @@ describe('RewardsService', () => {
       cost: 2800,
     });
 
-    expect(updated.title).toBe('Gaming Keyboard');
-    expect(updated.cost).toBe(2800);
+    expect(updated).toEqual({ ...mockReward, title: 'Gaming Keyboard', cost: 2800, updatedAt: now.getTime() });
     expect(await db.rewards.get('rew-1')).toEqual(updated);
   });
 
@@ -133,12 +146,13 @@ describe('RewardsService', () => {
       type: 'repeatable',
     });
 
-    expect(updated.categoryId).toBe('cat-new');
-    expect(updated.type).toBe('repeatable');
-    expect(updated.title).toBe('Mechanical Keyboard');
-    expect(await db.rewards.get('rew-1')).toEqual(
-      expect.objectContaining({ categoryId: 'cat-new', title: 'Mechanical Keyboard', cost: 2500 }),
-    );
+    expect(updated).toEqual({
+      ...mockReward,
+      categoryId: 'cat-new',
+      type: 'repeatable',
+      updatedAt: now.getTime(),
+    });
+    expect(await db.rewards.get('rew-1')).toEqual(updated);
   });
 
   it('should refuse to change the type of a reward that has been claimed', async () => {
@@ -188,24 +202,30 @@ describe('RewardsService', () => {
   it('should atomically claim a one-time reward, deduct balance, and mark as claimed', async () => {
     const withdrawal = await service.claimReward(mockReward);
 
-    expect(withdrawal.amount).toBe(2500);
-    expect(withdrawal.title).toBe('Claimed: Mechanical Keyboard');
-    expect(withdrawal.rewardId).toBe('rew-1');
-
+    expect(withdrawal).toEqual({
+      id: withdrawal.id,
+      amount: 2500,
+      title: 'Claimed: Mechanical Keyboard',
+      categoryId: 'cat-tech',
+      notes: 'Redeemed milestone from store',
+      date: '2026-09-10',
+      timestamp: now.getTime(),
+      rewardId: 'rew-1',
+    });
     expect(await balance()).toBe(500);
-    expect(await db.rewards.get('rew-1')).toEqual(
-      expect.objectContaining({
-        status: 'claimed',
-        claimedAt: expect.any(Number) as number,
-      }),
-    );
+    expect(await db.rewards.get('rew-1')).toEqual({
+      ...mockReward,
+      status: 'claimed',
+      claimedAt: now.getTime(),
+      updatedAt: now.getTime(),
+    });
     expect(await db.withdrawals.get(withdrawal.id)).toEqual(withdrawal);
   });
 
   it('should refresh the timestamp of the user row when a reward is claimed', async () => {
     await service.claimReward(mockReward);
 
-    expect((await db.users.get(CURRENT_USER_ID))?.updatedAt).toBeGreaterThan(0);
+    expect((await db.users.get(CURRENT_USER_ID))?.updatedAt).toBe(now.getTime());
   });
 
   it('should claim a repeatable reward and increment claimCount', async () => {
@@ -213,9 +233,23 @@ describe('RewardsService', () => {
 
     expect(withdrawal.amount).toBe(80);
     expect(withdrawal.title).toBe('Claimed: Specialty Coffee');
+    expect(withdrawal.notes).toBe('Redeemed reward from store');
 
     expect(await balance()).toBe(2920);
     expect(await db.rewards.get('rew-2')).toEqual(expect.objectContaining({ status: 'active', claimCount: 2 }));
+  });
+
+  it('should refuse to claim a one-time reward again, but not a repeatable one', async () => {
+    await service.claimReward(mockReward);
+
+    await expect(service.claimReward(mockReward)).rejects.toThrow('Reward already claimed');
+    expect(await balance()).toBe(500);
+
+    await service.claimReward(mockRepeatableReward);
+    await service.claimReward(mockRepeatableReward);
+
+    expect(await balance()).toBe(340);
+    expect(await db.withdrawals.count()).toBe(3);
   });
 
   it('should reject claiming reward when user balance is insufficient', async () => {

@@ -1,9 +1,11 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Observable } from 'rxjs';
 import { EMPTY, Subject, of, throwError } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { fakeSnackBarRef } from '../../../../shared/testing/snack-bar-ref.fake';
 import { By } from '@angular/platform-browser';
@@ -19,7 +21,6 @@ import { RewardCard } from '../reward-card/reward-card';
 import { ConfirmService } from '../../../../shared/services/confirm.service';
 
 describe('RewardStore', () => {
-  let component: RewardStore;
   let fixture: ComponentFixture<RewardStore>;
 
   let mockRewardsService: {
@@ -35,6 +36,33 @@ describe('RewardStore', () => {
 
   let mockCategories: RewardCategory[];
   let mockRewards: RewardItem[];
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const button = (label: string) =>
+    Array.from(element().querySelectorAll<HTMLButtonElement>('button')).find((candidate) =>
+      candidate.textContent.includes(label),
+    )!;
+  const click = async (label: string) => {
+    button(label).click();
+    await fixture.whenStable();
+  };
+  const titles = () => Array.from(element().querySelectorAll('.card-title'), (title) => title.textContent.trim());
+  const emptyState = () => element().querySelector('.empty-state');
+  const card = () => fixture.debugElement.query(By.directive(RewardCard));
+  const search = async (text: string) => {
+    const field = element().querySelector<HTMLInputElement>('.search-field input')!;
+    field.value = text;
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  };
+  const chooseCategory = async (name: RegExp) => {
+    const select = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatSelectHarness);
+    await select.clickOptions({ text: name });
+  };
+  const open = async () => {
+    fixture = TestBed.createComponent(RewardStore);
+    await fixture.whenStable();
+  };
 
   beforeEach(async () => {
     mockCategories = [
@@ -108,146 +136,60 @@ describe('RewardStore', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(RewardStore);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+    await open();
   });
 
-  it('should create and render active rewards by default', () => {
-    expect(component).toBeTruthy();
-    expect(component.statusFilter()).toBe('active');
-    expect(component.filteredRewards()).toHaveLength(1);
-    expect(component.filteredRewards()?.[0].title).toBe('Mechanical Keyboard');
+  it('should show the active rewards, each with its own category, and count both kinds', () => {
+    expect(titles()).toEqual(['Mechanical Keyboard']);
+    expect(element().querySelector('.card-subtitle')?.textContent.trim()).toBe('Gear & Tech');
+    expect(
+      Array.from(element().querySelectorAll('.status-toggle button'), (toggle) => toggle.textContent.trim()),
+    ).toEqual(['Active wishlist (1)', 'Claimed (1)']);
   });
 
-  it('should filter rewards by category', () => {
-    component.filters.update((f) => ({ ...f, categoryId: 'cat-general' }));
-    fixture.detectChanges();
-    expect(component.filteredRewards()).toHaveLength(0);
+  it('should show the claimed rewards on request', async () => {
+    await click('Claimed (1)');
 
-    component.filters.update((f) => ({ ...f, categoryId: 'cat-tech' }));
-    fixture.detectChanges();
-    expect(component.filteredRewards()).toHaveLength(1);
+    expect(titles()).toEqual(['Wireless Mouse']);
   });
 
-  it('should show reward counts in the status filter and switch status from the DOM', () => {
-    const toggles = fixture.debugElement.queryAll(By.css('.status-toggle button'));
-    expect(toggles).toHaveLength(2);
-    expect((toggles[0].nativeElement as HTMLElement).textContent).toContain('(1)');
-    expect((toggles[1].nativeElement as HTMLElement).textContent).toContain('(1)');
+  it('should filter the rewards by category', async () => {
+    await chooseCategory(/General/);
+    expect(titles()).toEqual([]);
 
-    (toggles[1].nativeElement as HTMLButtonElement).click();
-    fixture.detectChanges();
+    await chooseCategory(/Gear & Tech/);
+    expect(titles()).toEqual(['Mechanical Keyboard']);
 
-    expect(component.statusFilter()).toBe('claimed');
-    expect(component.filteredRewards()?.[0].title).toBe('Wireless Mouse');
+    await chooseCategory(/All categories/);
+    expect(titles()).toEqual(['Mechanical Keyboard']);
   });
 
-  it('should pass each reward its own category', () => {
-    const card = fixture.debugElement.query(By.directive(RewardCard)).componentInstance as RewardCard;
-    expect(card.category()?.id).toBe('cat-tech');
+  it.each([
+    ['part of a title in any case', ' KEYB ', ['Mechanical Keyboard']],
+    ['text in no title', 'mouse', []],
+  ])('should show the rewards whose title matches the search: %s', async (_case, text, found) => {
+    await search(text);
+
+    expect(titles()).toEqual(found);
   });
 
-  it('should filter rewards when toggling status to claimed', () => {
-    component.statusFilter.set('claimed');
-    fixture.detectChanges();
+  it('should open an empty reward form from the toolbar', async () => {
+    await click('Add reward');
 
-    expect(component.filteredRewards()).toHaveLength(1);
-    expect(component.filteredRewards()?.[0].title).toBe('Wireless Mouse');
+    expect(mockDialog.open).toHaveBeenCalledWith(RewardFormDialog, { width: '460px' });
   });
 
-  it('should filter rewards by search query when typing into search input in DOM', () => {
-    const searchInput = fixture.debugElement.query(By.css('.search-field input')).nativeElement as HTMLInputElement;
+  it('should offer to create a reward when there are none to show', async () => {
+    await search('nothing like this');
+    expect(emptyState()?.textContent).toContain('No rewards found');
 
-    searchInput.value = 'Nonexistent';
-    searchInput.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    await click('Create first reward');
 
-    expect(component.filteredRewards()).toHaveLength(0);
-
-    searchInput.value = 'Keyboard';
-    searchInput.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    expect(component.filteredRewards()).toHaveLength(1);
+    expect(mockDialog.open).toHaveBeenCalledWith(RewardFormDialog, { width: '460px' });
   });
 
-  it('should open Add Reward dialog when clicking Add Reward button in toolbar', () => {
-    const addBtn = fixture.debugElement.query(By.css('.add-reward-btn')).nativeElement as HTMLButtonElement;
-    addBtn.click();
-
-    expect(mockDialog.open).toHaveBeenCalledWith(RewardFormDialog, {
-      width: '460px',
-    });
-  });
-
-  it('should open Add Reward dialog when clicking Create First Reward button in empty state', () => {
-    component.filters.update((f) => ({ ...f, query: 'EmptyMatch' }));
-    fixture.detectChanges();
-
-    const emptyBtn = fixture.debugElement.query(By.css('.empty-state button')).nativeElement as HTMLButtonElement;
-    emptyBtn.click();
-
-    expect(mockDialog.open).toHaveBeenCalledWith(RewardFormDialog, {
-      width: '460px',
-    });
-  });
-
-  it('should handle claim output from child card component', async () => {
-    const cardDebugEl = fixture.debugElement.query(By.directive(RewardCard));
-    const cardComponent = cardDebugEl.componentInstance as RewardCard;
-
-    cardComponent.claim.emit(mockRewards[0]);
-    await fixture.whenStable();
-
-    expect(mockRewardsService.claimReward).toHaveBeenCalledWith(mockRewards[0]);
-    expect(mockSnackBar.open).toHaveBeenCalledWith(
-      `Redeemed "Mechanical Keyboard" for ${(2500).toLocaleString('uk-UA')} ₴`,
-      'Close',
-      { duration: 3000 },
-    );
-  });
-
-  it('should claim once when the claim button is tapped twice before the first claim settles', async () => {
-    await Promise.all([component.onClaimReward(mockRewards[0]), component.onClaimReward(mockRewards[0])]);
-
-    expect(mockRewardsService.claimReward).toHaveBeenCalledTimes(1);
-  });
-
-  it('should disable the claim button of the reward being claimed until the claim settles', async () => {
-    let settleClaim: () => void = () => undefined;
-    mockRewardsService.claimReward.mockReturnValueOnce(
-      new Promise((resolve) => {
-        settleClaim = () => {
-          resolve({ id: 'w-1', amount: 2500, title: 'Claimed: Mechanical Keyboard' });
-        };
-      }),
-    );
-    const claimButton = () => fixture.debugElement.query(By.css('.claim-btn')).nativeElement as HTMLButtonElement;
-
-    const claim = component.onClaimReward(mockRewards[0]);
-    fixture.detectChanges();
-    expect(claimButton().disabled).toBe(true);
-
-    settleClaim();
-    await claim;
-    fixture.detectChanges();
-    expect(claimButton().disabled).toBe(false);
-  });
-
-  it('should display error snackbar when claiming reward fails', async () => {
-    mockRewardsService.claimReward.mockRejectedValueOnce(new Error('Claim failed due to network error'));
-
-    await component.onClaimReward(mockRewards[0]);
-
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Claim failed due to network error', 'Close', { duration: 3000 });
-  });
-
-  it('should handle edit output from child card component', () => {
-    const cardDebugEl = fixture.debugElement.query(By.directive(RewardCard));
-    const cardComponent = cardDebugEl.componentInstance as RewardCard;
-
-    cardComponent.edit.emit(mockRewards[0]);
+  it('should open the form on the reward being edited', () => {
+    card().triggerEventHandler('edit', mockRewards[0]);
 
     expect(mockDialog.open).toHaveBeenCalledWith(RewardFormDialog, {
       width: '460px',
@@ -255,32 +197,81 @@ describe('RewardStore', () => {
     });
   });
 
-  it('should ask before deleting, naming the reward, as a destructive action', async () => {
-    mockConfirm.ask.mockReturnValue(EMPTY);
-    const cardComponent = fixture.debugElement.query(By.directive(RewardCard)).componentInstance as RewardCard;
+  describe('claiming a reward', () => {
+    it('should claim it and say what it cost', async () => {
+      await click('Claim reward');
 
-    cardComponent.delete.emit(mockRewards[0]);
-    await fixture.whenStable();
+      expect(mockRewardsService.claimReward).toHaveBeenCalledWith(mockRewards[0]);
+      expect(mockSnackBar.open).toHaveBeenCalledWith(
+        `Redeemed "Mechanical Keyboard" for ${(2500).toLocaleString('uk-UA')} ₴`,
+        'Close',
+        expect.any(Object),
+      );
+    });
 
-    expect(mockConfirm.ask).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: expect.stringContaining('"Mechanical Keyboard"') as unknown,
-        isDestructive: true,
-      }),
-    );
-    expect(mockRewardsService.deleteReward).not.toHaveBeenCalled();
+    it('should claim it once, however often the button is tapped, until the claim settles', async () => {
+      let settle: (withdrawal: { amount: number }) => void = () => undefined;
+      mockRewardsService.claimReward.mockReturnValueOnce(
+        new Promise((resolve) => {
+          settle = resolve;
+        }),
+      );
+
+      button('Claim reward').click();
+      button('Claim reward').click();
+      await fixture.whenStable();
+      expect(mockRewardsService.claimReward).toHaveBeenCalledTimes(1);
+      expect(button('Claim reward').disabled).toBe(true);
+
+      settle({ amount: 2500 });
+      await vi.waitFor(() => {
+        expect(button('Claim reward').disabled).toBe(false);
+      });
+    });
+
+    it('should show why it failed, and let the user try again', async () => {
+      mockRewardsService.claimReward.mockRejectedValueOnce(new Error('Not enough balance'));
+
+      await click('Claim reward');
+
+      expect(mockSnackBar.open).toHaveBeenCalledWith('Not enough balance', 'Close', expect.any(Object));
+      expect(button('Claim reward').disabled).toBe(false);
+    });
   });
 
-  it('should delete the reward once confirmed', async () => {
-    const cardDebugEl = fixture.debugElement.query(By.directive(RewardCard));
-    const cardComponent = cardDebugEl.componentInstance as RewardCard;
+  describe('deleting a reward', () => {
+    it('should ask first, naming the reward, as a destructive action', async () => {
+      mockConfirm.ask.mockReturnValue(EMPTY);
 
-    cardComponent.delete.emit(mockRewards[0]);
-    await fixture.whenStable();
+      card().triggerEventHandler('delete', mockRewards[0]);
+      await fixture.whenStable();
 
-    expect(mockRewardsService.deleteReward).toHaveBeenCalledWith('rew-1');
-    expect(mockSnackBar.open).toHaveBeenCalledWith(expect.stringContaining('Deleted "Mechanical Keyboard"'), 'Close', {
-      duration: 3000,
+      expect(mockConfirm.ask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining('"Mechanical Keyboard"') as unknown,
+          isDestructive: true,
+        }),
+      );
+      expect(mockRewardsService.deleteReward).not.toHaveBeenCalled();
+    });
+
+    it('should delete it once confirmed', async () => {
+      card().triggerEventHandler('delete', mockRewards[0]);
+
+      await vi.waitFor(() => {
+        expect(mockSnackBar.open).toHaveBeenCalledWith('Deleted "Mechanical Keyboard"', 'Close', expect.any(Object));
+      });
+      expect(mockRewardsService.deleteReward).toHaveBeenCalledWith('rew-1');
+    });
+
+    it('should show why it failed', async () => {
+      mockRewardsService.deleteReward.mockRejectedValueOnce(new Error('Disk is full'));
+
+      card().triggerEventHandler('delete', mockRewards[0]);
+
+      await vi.waitFor(() => {
+        expect(mockSnackBar.open).toHaveBeenCalledWith('Disk is full', 'Close', expect.any(Object));
+      });
     });
   });
 
@@ -329,24 +320,21 @@ describe('RewardStore', () => {
     expect(cards()).toHaveLength(1);
   });
 
-  it('should display empty state when no rewards match', () => {
-    component.filters.update((f) => ({ ...f, query: 'Unknown Query' }));
-    fixture.detectChanges();
+  it.each([
+    ['rewards', () => mockRewardsService.getRewards.mockReturnValue(throwError(() => new Error('Database error')))],
+    [
+      'categories',
+      () => mockCategoryService.getCategories.mockReturnValue(throwError(() => new Error('Database error'))),
+    ],
+    ['balance', () => (mockUserService.user$ = throwError(() => new Error('Database error')))],
+  ])('should report a failed %s query instead of breaking the view', async (_query, fail) => {
+    fail();
 
-    const emptyEl = fixture.debugElement.query(By.css('.empty-state'));
-    expect(emptyEl).toBeTruthy();
-    expect((emptyEl.nativeElement as HTMLElement).textContent).toContain('No rewards found');
-  });
+    await open();
 
-  it('should report a failed reward query instead of breaking the view', async () => {
-    mockRewardsService.getRewards.mockReturnValue(throwError(() => new Error('Database connection lost')));
-    fixture = TestBed.createComponent(RewardStore);
-    component = fixture.componentInstance;
-
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(fixture.debugElement.query(By.css('.empty-state'))).toBeNull();
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Database connection lost', 'Close', expect.any(Object));
+    expect(mockSnackBar.open).toHaveBeenCalledWith('Database error', 'Close', expect.any(Object));
+    expect(titles()).toEqual([]);
+    expect(emptyState()).toBeNull();
+    expect(button('Add reward')).toBeDefined();
   });
 });

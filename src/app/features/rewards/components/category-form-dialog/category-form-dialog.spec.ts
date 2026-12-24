@@ -1,13 +1,12 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { By } from '@angular/platform-browser';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { CategoryFormDialog } from './category-form-dialog';
+import { CATEGORY_NAME_MAX_LENGTH } from '../../../../shared/constants/text-length.const';
 import type { RewardCategory } from '../../../../core/models/reward-category.model';
 
 describe('CategoryFormDialog', () => {
-  let component: CategoryFormDialog;
   let fixture: ComponentFixture<CategoryFormDialog>;
 
   let mockDialogRef: {
@@ -29,12 +28,23 @@ describe('CategoryFormDialog', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(CategoryFormDialog);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   };
 
-  const submitButton = () =>
-    fixture.debugElement.query(By.css('mat-dialog-actions button:last-child')).nativeElement as HTMLButtonElement;
+  const element = () => fixture.nativeElement as HTMLElement;
+  const nameInput = () => element().querySelector('input')!;
+  const button = (name: string) =>
+    Array.from(element().querySelectorAll('button')).find(
+      (candidate) => candidate.getAttribute('aria-label') === name || candidate.textContent.trim() === name,
+    )!;
+  const pressed = () =>
+    Array.from(element().querySelectorAll('button[aria-pressed="true"]'), (chip) => chip.getAttribute('aria-label'));
+  const enterName = async (name: string) => {
+    nameInput().value = name;
+    nameInput().dispatchEvent(new Event('input'));
+    nameInput().dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+  };
 
   beforeEach(async () => {
     existingCategory = {
@@ -50,76 +60,56 @@ describe('CategoryFormDialog', () => {
     await setupComponent();
   });
 
-  it('should initialize with empty form and disabled submit button when creating a new category', () => {
-    expect(component.isEdit).toBe(false);
-    expect(component.model().name).toBe('');
-    expect(component.categoryForm().valid()).toBe(false);
-
-    expect(submitButton().disabled).toBe(true);
-    expect(submitButton().textContent.trim()).toBe('Create category');
+  it('should start a new category without a name, on the first colour and icon', () => {
+    expect(element().querySelector('h2')?.textContent).toContain('Add new category');
+    expect(nameInput().value).toBe('');
+    expect(pressed()).toEqual(['Select color #e91e63', 'Select icon category']);
+    expect(button('Create category').disabled).toBe(true);
   });
 
-  it('should initialize with existing category data and enabled submit button in edit mode', async () => {
+  it('should close with the trimmed name and the chosen colour and icon', async () => {
+    await enterName('  Gaming ');
+    button('Select color #ff5722').click();
+    button('Select icon sports_esports').click();
+    await fixture.whenStable();
+    expect(pressed()).toEqual(['Select color #ff5722', 'Select icon sports_esports']);
+
+    button('Create category').click();
+
+    expect(mockDialogRef.close).toHaveBeenCalledWith({ name: 'Gaming', color: '#ff5722', icon: 'sports_esports' });
+  });
+
+  it('should start from the category being edited', async () => {
     await setupComponent(existingCategory);
 
-    expect(component.isEdit).toBe(true);
-    expect(component.model()).toEqual({ name: 'Hobbies', color: '#3f51b5', icon: 'palette' });
-    expect(component.categoryForm().valid()).toBe(true);
+    expect(element().querySelector('h2')?.textContent).toContain('Edit category');
+    expect(nameInput().value).toBe('Hobbies');
+    expect(pressed()).toEqual(['Select color #3f51b5', 'Select icon palette']);
 
-    expect(submitButton().disabled).toBe(false);
-    expect(submitButton().textContent.trim()).toBe('Save changes');
+    button('Save changes').click();
+
+    expect(mockDialogRef.close).toHaveBeenCalledWith({ name: 'Hobbies', color: '#3f51b5', icon: 'palette' });
   });
 
-  it('should show the required error once the name field is touched and left empty', async () => {
-    const nameInput = fixture.debugElement.query(By.css('input[matInput]')).nativeElement as HTMLInputElement;
-    nameInput.dispatchEvent(new Event('blur'));
-    fixture.detectChanges();
-    await fixture.whenStable();
+  it.each([
+    ['an empty name', '', 'Category name is required'],
+    ['a blank name', '   ', 'Category name is required'],
+    ['a name over the limit', 'a'.repeat(CATEGORY_NAME_MAX_LENGTH + 1), 'Category name is too long'],
+  ])('should not accept %s, and say why', async (_case, name, message) => {
+    await enterName(name);
 
-    const error = fixture.debugElement.query(By.css('mat-error'));
-    expect((error.nativeElement as HTMLElement).textContent.trim()).toBe('Category name is required');
+    expect(element().querySelector('mat-error')?.textContent.trim()).toBe(message);
+    expect(button('Create category').disabled).toBe(true);
   });
 
-  it('should not submit a name made only of spaces', () => {
-    component.categoryForm.name().value.set('   ');
+  it('should accept a name at the limit', async () => {
+    await enterName('a'.repeat(CATEGORY_NAME_MAX_LENGTH));
 
-    component.onSubmit();
-
-    expect(component.categoryForm().valid()).toBe(false);
-    expect(mockDialogRef.close).not.toHaveBeenCalled();
+    expect(button('Create category').disabled).toBe(false);
   });
 
-  it('should select color and icon via DOM clicks and submit form when clicking submit button', async () => {
-    const nameInput = fixture.debugElement.query(By.css('input[matInput]')).nativeElement as HTMLInputElement;
-    nameInput.value = '  Gaming ';
-    nameInput.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    const colorChips = fixture.debugElement.queryAll(By.css('.color-chip'));
-    (colorChips[1].nativeElement as HTMLElement).click();
-    fixture.detectChanges();
-
-    const iconChips = fixture.debugElement.queryAll(By.css('.icon-chip'));
-    (iconChips[2].nativeElement as HTMLElement).click();
-    fixture.detectChanges();
-
-    expect(component.categoryForm().valid()).toBe(true);
-    expect(submitButton().disabled).toBe(false);
-
-    submitButton().click();
-    await fixture.whenStable();
-
-    expect(mockDialogRef.close).toHaveBeenCalledWith({
-      name: 'Gaming',
-      color: component.presetColors[1],
-      icon: component.presetIcons[2],
-    });
-  });
-
-  it('should close dialog without result when clicking cancel button in DOM', () => {
-    const cancelBtn = fixture.debugElement.query(By.css('mat-dialog-actions button:first-child'))
-      .nativeElement as HTMLButtonElement;
-    cancelBtn.click();
+  it('should close without a category on cancel', () => {
+    button('Cancel').click();
 
     expect(mockDialogRef.close).toHaveBeenCalledWith();
   });
