@@ -11,6 +11,7 @@ import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
 import type { RewardCategory } from '../../../core/models/reward-category.model';
 import { toDateKey } from '../../../core/dates/date-key';
 import { getPresetDateRange } from '../../../shared/components/period-filter/preset-date-range';
+import { UNCATEGORIZED_LABEL } from '../constants/uncategorized-label.const';
 import { SpendingTrendService } from './spending-trend.service';
 
 const TREND_GRANULARITY: Readonly<Record<AnalyticsPeriod, TrendGranularity>> = {
@@ -60,7 +61,7 @@ export class SpendingAnalyticsService {
         const percentage = totalSpent > 0 ? Math.round((catSpent / totalSpent) * 1000) / 10 : 0;
         return {
           categoryId,
-          categoryName: category?.name ?? 'General',
+          categoryName: category?.name ?? UNCATEGORIZED_LABEL,
           color: category?.color ?? '#9e9e9e',
           icon: category?.icon ?? 'category',
           totalSpent: catSpent,
