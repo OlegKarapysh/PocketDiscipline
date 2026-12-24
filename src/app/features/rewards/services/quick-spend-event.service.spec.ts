@@ -12,6 +12,12 @@ describe('QuickSpendEventService', () => {
   let mockDialog: { open: ReturnType<typeof vi.fn> };
   let mockSnackBar: { show: ReturnType<typeof vi.fn> };
 
+  // The dialog is loaded on demand: by the next task, everything waiting for the loaded chunk has run.
+  const dialogLoaded = async () => {
+    await import('../components/quick-spend-dialog/quick-spend-dialog');
+    await new Promise((resolve) => setTimeout(resolve));
+  };
+
   beforeEach(() => {
     mockDialog = {
       open: vi.fn(),
@@ -52,19 +58,17 @@ describe('QuickSpendEventService', () => {
     eventBus.emit({ type: 'REQUEST_QUICK_SPEND' });
 
     await vi.waitFor(() => {
-      expect(mockSnackBar.show).toHaveBeenCalledTimes(1);
+      expect(mockSnackBar.show).toHaveBeenCalledWith('Could not open Quick spend. Try again.');
     });
   });
 
-  it('should be idempotent and not create duplicate subscriptions if initialized multiple times', async () => {
+  it('should open the dialog once per request, even when it was initialized twice', async () => {
     service.initialize();
     service.initialize();
 
     eventBus.emit({ type: 'REQUEST_QUICK_SPEND' });
 
-    await vi.waitFor(() => {
-      expect(mockDialog.open).toHaveBeenCalled();
-    });
+    await dialogLoaded();
     expect(mockDialog.open).toHaveBeenCalledTimes(1);
   });
 
@@ -75,7 +79,7 @@ describe('QuickSpendEventService', () => {
 
     eventBus.emit({ type: 'REQUEST_QUICK_SPEND' });
 
-    await import('../components/quick-spend-dialog/quick-spend-dialog');
+    await dialogLoaded();
     expect(mockDialog.open).not.toHaveBeenCalled();
   });
 });

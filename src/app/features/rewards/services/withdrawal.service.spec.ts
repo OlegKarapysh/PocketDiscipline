@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firstValueFrom } from 'rxjs';
 import { WithdrawalService } from './withdrawal.service';
 import type { DbService } from '../../../database/db.service';
@@ -8,10 +8,12 @@ import { CURRENT_USER_ID } from '../../../core/models/user.model';
 import type { User } from '../../../core/models/user.model';
 import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
 import type { RewardItem } from '../../../core/models/reward.model';
+import { NOTES_MAX_LENGTH } from '../../../shared/constants/text-length.const';
 
 describe('WithdrawalService', () => {
   let service: WithdrawalService;
   let db: DbService;
+  const now = new Date(2026, 8, 10, 12);
 
   const mockUser: User = {
     id: CURRENT_USER_ID,
@@ -35,10 +37,16 @@ describe('WithdrawalService', () => {
   const balance = async () => (await db.users.get(CURRENT_USER_ID))?.balance;
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
     db = await openEmptyDb();
     await db.users.add(mockUser);
     await db.withdrawals.add(mockWithdrawal);
     service = TestBed.inject(WithdrawalService);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('should successfully record withdrawal and deduct user balance', async () => {
@@ -49,21 +57,37 @@ describe('WithdrawalService', () => {
       notes: 'Post workout',
     });
 
-    expect(record.amount).toBe(120);
-    expect(record.title).toBe('Protein Bar');
-    expect(record.categoryId).toBe('cat-food');
-    expect(record.notes).toBe('Post workout');
-    expect(record.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(record.timestamp).toBeGreaterThan(0);
+    expect(record).toEqual({
+      id: record.id,
+      amount: 120,
+      title: 'Protein Bar',
+      categoryId: 'cat-food',
+      notes: 'Post workout',
+      date: '2026-09-10',
+      timestamp: now.getTime(),
+      rewardId: null,
+    });
 
     expect(await balance()).toBe(380);
     expect(await db.withdrawals.get(record.id)).toEqual(record);
   });
 
+  it('should accept notes up to the limit and reject longer ones', async () => {
+    const withdrawal = { amount: 10, title: 'Protein Bar', categoryId: 'cat-food' };
+
+    const record = await service.withdraw({ ...withdrawal, notes: 'n'.repeat(NOTES_MAX_LENGTH) });
+
+    expect(record.notes).toHaveLength(NOTES_MAX_LENGTH);
+    await expect(service.withdraw({ ...withdrawal, notes: 'n'.repeat(NOTES_MAX_LENGTH + 1) })).rejects.toThrow(
+      `Notes must not exceed ${NOTES_MAX_LENGTH} characters`,
+    );
+    expect(await balance()).toBe(490);
+  });
+
   it('should refresh the timestamp of the user row when a withdrawal is recorded', async () => {
     await service.withdraw({ amount: 120, title: 'Protein Bar', categoryId: 'cat-food' });
 
-    expect((await db.users.get(CURRENT_USER_ID))?.updatedAt).toBeGreaterThan(mockUser.updatedAt);
+    expect((await db.users.get(CURRENT_USER_ID))?.updatedAt).toBe(now.getTime());
   });
 
   it('should keep the balance when the withdrawal cannot be stored', async () => {
@@ -194,7 +218,7 @@ describe('WithdrawalService', () => {
   it('should refresh the timestamp of the user row when a withdrawal is reverted', async () => {
     await service.revertWithdrawal('w-1');
 
-    expect((await db.users.get(CURRENT_USER_ID))?.updatedAt).toBeGreaterThan(mockUser.updatedAt);
+    expect((await db.users.get(CURRENT_USER_ID))?.updatedAt).toBe(now.getTime());
   });
 
   it('should refund a reverted withdrawal to a new user row when there is none', async () => {
@@ -270,11 +294,7 @@ describe('WithdrawalService', () => {
     await service.revertWithdrawal('w-1');
 
     expect(await db.rewards.get('rew-1')).toEqual(
-      expect.objectContaining({
-        status: 'active',
-        claimedAt: null,
-        updatedAt: expect.any(Number) as number,
-      }),
+      expect.objectContaining({ status: 'active', claimedAt: null, updatedAt: now.getTime() }),
     );
   });
 
@@ -339,23 +359,30 @@ describe('WithdrawalService', () => {
     expect(records.map((record) => record.id)).toEqual(['w-later', 'w-1', 'w-earlier']);
   });
 
-  it('should filter withdrawals by date and search query', async () => {
+  it('should list the withdrawals of a date range, its first and last days included', async () => {
     await db.withdrawals.bulkAdd([
-      { ...mockWithdrawal, id: 'w-august', date: '2026-08-31' },
-      { ...mockWithdrawal, id: 'w-other', title: 'Cinema', notes: undefined },
+      { ...mockWithdrawal, id: 'w-day-before', date: '2026-08-31' },
+      { ...mockWithdrawal, id: 'w-first-day', date: '2026-09-01', timestamp: 2 },
+      { ...mockWithdrawal, id: 'w-last-day', date: '2026-09-30', timestamp: 3 },
+      { ...mockWithdrawal, id: 'w-day-after', date: '2026-10-01' },
     ]);
 
-    const list = await firstValueFrom(
-      service.getWithdrawals({
-        startDate: '2026-09-01',
-        endDate: '2026-09-30',
-        searchQuery: 'protein',
-      }),
-    );
-    expect(list.map((record) => record.id)).toEqual(['w-1']);
+    const list = await firstValueFrom(service.getWithdrawals({ startDate: '2026-09-01', endDate: '2026-09-30' }));
 
-    const empty = await firstValueFrom(service.getWithdrawals({ searchQuery: 'nonexistent' }));
-    expect(empty).toHaveLength(0);
+    expect(list.map((record) => record.id)).toEqual(['w-1', 'w-last-day', 'w-first-day']);
+  });
+
+  it.each([
+    ['a title', 'PROTEIN', ['w-1']],
+    ['notes', ' tasty ', ['w-1']],
+    ['the title of a withdrawal without notes', 'cinema', ['w-other']],
+    ['text in no title or notes', 'nonexistent', []],
+  ])('should search the titles and notes of withdrawals: %s', async (_where, searchQuery, expected) => {
+    await db.withdrawals.add({ ...mockWithdrawal, id: 'w-other', title: 'Cinema', notes: undefined });
+
+    const list = await firstValueFrom(service.getWithdrawals({ searchQuery }));
+
+    expect(list.map((record) => record.id)).toEqual(expected);
   });
 
   it('should give the category of the latest withdrawal', async () => {
