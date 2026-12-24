@@ -211,8 +211,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-// ---- Global utilities (usable from any template) ----
-
 .pd-num {
   @include t.numeric;
 }

@@ -1,6 +1,5 @@
 @use '../../../../styles/tokens' as t;
 
-// Amber (reward) is for earned amounts only; the other tones are the primary family.
 @each $tone,
   $color
     in (

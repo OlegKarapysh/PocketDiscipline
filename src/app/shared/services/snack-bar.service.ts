@@ -20,7 +20,6 @@ export class SnackBarService {
 
   private current: MatSnackBarRef<TextOnlySnackBar> | null = null;
   private readonly heightState = signal(0);
-  /** Height in px of the toast on screen, 0 when none is open. The shell lifts the speed dial by it. */
   readonly height = this.heightState.asReadonly();
 
   show(message: string): void {
