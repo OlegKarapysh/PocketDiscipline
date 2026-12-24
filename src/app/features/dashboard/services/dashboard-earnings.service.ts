@@ -11,7 +11,7 @@ import type { Goal } from '../../../core/models/goal.model';
 import { GOAL_STATUS } from '../../../core/models/goal.model';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
-import { toDateKey } from '../../../core/dates/date-key';
+import { parseDateKey, toDateKey } from '../../../core/dates/date-key';
 import { datesInRange } from '../../../shared/charts/chart-periods';
 
 @Service()
@@ -187,11 +187,6 @@ export class DashboardEarningsService {
 
   // Local-time bounds of a YYYY-MM-DD range: the start of its first day to the end of its last.
   private toTimestampRange(startDate: string, endDate: string): [number, number] {
-    const [startYear, startMonth, startDay] = startDate.split('-').map(Number);
-    const [endYear, endMonth, endDay] = endDate.split('-').map(Number);
-    return [
-      new Date(startYear, startMonth - 1, startDay).getTime(),
-      new Date(endYear, endMonth - 1, endDay, 23, 59, 59, 999).getTime(),
-    ];
+    return [parseDateKey(startDate).getTime(), parseDateKey(endDate).setHours(23, 59, 59, 999)];
   }
 }

@@ -354,7 +354,8 @@ every one shared, opaque or a domain rule. The count has grown with the app sinc
 changed. Dexie's `'rw'` and `'granted'` are inlined, and snackbar durations
 live only in `SnackBarService`. `DATE_LOCALE_CA` is gone: the local `YYYY-MM-DD` day key has one home,
 `toDateKey()` in `core/dates/date-key.ts`. Use it rather than formatting a date by hand or through a
-locale.
+locale, and `parseDateKey()` and `addDays()` next to it rather than splitting a key or stepping a `Date`
+by hand.
 
 **Anti-examples.** All four of these were live before the sweep:
 

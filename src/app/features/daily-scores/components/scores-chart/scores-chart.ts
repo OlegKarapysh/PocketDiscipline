@@ -1,4 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { parseDateKey } from '../../../../core/dates/date-key';
 import type { DailyScore } from '../../../../core/models/daily-score.model';
 import { ClockService } from '../../../../core/services/clock.service';
 import { BarChart } from '../../../../shared/components/bar-chart/bar-chart';
@@ -118,7 +119,6 @@ export class ScoresChart {
   });
 
   private weekdayOf(dateStr: string): string {
-    const [year, month, day] = dateStr.split('-').map(Number);
-    return new Date(year, month - 1, day).toLocaleDateString('en-US', { weekday: 'short' });
+    return parseDateKey(dateStr).toLocaleDateString('en-US', { weekday: 'short' });
   }
 }

@@ -1,4 +1,4 @@
-import { toDateKey } from '../../core/dates/date-key';
+import { addDays, parseDateKey, toDateKey } from '../../core/dates/date-key';
 import type { ChartGranularity } from '../models/chart-granularity.type';
 import type { ChartPeriod } from '../models/chart-period.model';
 import type { ChartPeriodGrouping } from '../models/chart-period-grouping.model';
@@ -10,9 +10,8 @@ const MAX_BARS = 90;
 const PERIOD_START: Record<ChartGranularity, (date: string) => string> = {
   day: (date) => date,
   week: (date) => {
-    const [year, month, day] = date.split('-').map(Number);
-    const daysSinceMonday = (new Date(year, month - 1, day).getDay() + 6) % 7;
-    return toDateKey(new Date(year, month - 1, day - daysSinceMonday));
+    const daysSinceMonday = (parseDateKey(date).getDay() + 6) % 7;
+    return addDays(date, -daysSinceMonday);
   },
   month: (date) => `${date.slice(0, 7)}-01`,
   year: (date) => `${date.slice(0, 4)}-01-01`,
@@ -20,21 +19,19 @@ const PERIOD_START: Record<ChartGranularity, (date: string) => string> = {
 
 // Every YYYY-MM-DD date from startDate to endDate, inclusive, or none for an invalid range.
 export function datesInRange(startDate: string, endDate: string): string[] {
-  const [startYear, startMonth, startDay] = startDate.split('-').map(Number);
-  const [endYear, endMonth, endDay] = endDate.split('-').map(Number);
-  const start = new Date(startYear, startMonth - 1, startDay);
-  const end = new Date(endYear, endMonth - 1, endDay);
+  const start = parseDateKey(startDate);
+  const end = parseDateKey(endDate);
   if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
     return [];
   }
 
-  // Each date is built from its own day number. Stepping one Date forward a day at a time would
-  // drop the last day where DST starts at midnight: that midnight does not exist, so the stepped
-  // Date moves to 01:00 and stays there, past the end date's 00:00.
+  // Compared by key, not by time. Stepping one Date forward a day at a time would drop the last day
+  // where DST starts at midnight: that midnight does not exist, so the stepped Date moves to 01:00
+  // and stays there, past the end date's 00:00.
   const last = toDateKey(end);
-  const dates: string[] = [];
-  for (let offset = 0; dates.at(-1) !== last; offset++) {
-    dates.push(toDateKey(new Date(startYear, startMonth - 1, startDay + offset)));
+  const dates = [toDateKey(start)];
+  while (dates[dates.length - 1] !== last) {
+    dates.push(addDays(dates[dates.length - 1], 1));
   }
   return dates;
 }
