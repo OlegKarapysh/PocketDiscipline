@@ -28,7 +28,7 @@ export class GoalList {
     for (const goal of goals) {
       if (!goal.completedAt) continue;
       const date = new Date(goal.completedAt);
-      const monthYear = date.toLocaleString('default', { month: 'long', year: 'numeric' });
+      const monthYear = date.toLocaleString('en-US', { month: 'long', year: 'numeric' });
       let list = map.get(monthYear);
       if (!list) {
         list = [];
