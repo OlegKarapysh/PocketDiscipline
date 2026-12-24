@@ -9,10 +9,10 @@ does not repeat what they say.
 Read these before writing or reviewing code:
 
 1. **[docs/code_style.md](docs/code_style.md)** — the single source of truth for code conventions:
-   naming, component state, teardown, forms, constants, SCSS, templates, layering, and which Angular
-   v22 defaults must not be written out. Every rule there carries a real anti-example from this repo.
-   If a convention needs to change, change it there. Do not restate a rule here — a rule that lives
-   in two places drifts.
+   naming, component state, teardown, forms, constants, SCSS, templates, layering, comments, and
+   which Angular v22 defaults must not be written out. Every rule there carries a real anti-example
+   from this repo. If a convention needs to change, change it there. Do not restate a rule here — a
+   rule that lives in two places drifts.
 2. **[docs/schema.md](docs/schema.md)** — required reading before writing or modifying any data
    access code, Dexie queries, or features that interact with local storage.
 3. **[docs/design_system.md](docs/design_system.md)** — the source of truth for UI, read before any UI
