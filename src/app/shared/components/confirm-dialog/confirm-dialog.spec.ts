@@ -1,99 +1,75 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { ConfirmDialog } from './confirm-dialog';
 import type { ConfirmDialogData } from './confirm-dialog-data.model';
 
 describe('ConfirmDialog', () => {
-  let component: ConfirmDialog;
   let fixture: ComponentFixture<ConfirmDialog>;
-  let mockDialogRef: { close: ReturnType<typeof vi.fn> };
+  let close: ReturnType<typeof vi.fn>;
 
-  const setupComponent = async (data: ConfirmDialogData) => {
-    TestBed.resetTestingModule();
-    mockDialogRef = { close: vi.fn() };
+  const element = () => fixture.nativeElement as HTMLElement;
+  const button = (label: string) =>
+    Array.from(element().querySelectorAll('button')).find((candidate) => candidate.textContent.trim() === label);
 
+  const open = async (data: Partial<ConfirmDialogData> = {}) => {
+    close = vi.fn();
     await TestBed.configureTestingModule({
       imports: [ConfirmDialog],
       providers: [
-        { provide: MatDialogRef, useValue: mockDialogRef },
-        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: { close } },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: { title: 'Delete goal', message: 'Are you sure you want to delete it?', ...data },
+        },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ConfirmDialog);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   };
 
-  beforeEach(async () => {
-    await setupComponent({
-      title: 'Confirm Action',
-      message: 'Are you sure you want to proceed?',
-      confirmText: 'Yes, Delete',
-      cancelText: 'No, Keep',
-      isDestructive: true,
-    });
+  it('should show the title and the message', async () => {
+    await open();
+
+    expect(element().querySelector('h2')?.textContent).toBe('Delete goal');
+    expect(element().querySelector('mat-dialog-content')?.textContent.trim()).toBe(
+      'Are you sure you want to delete it?',
+    );
   });
 
-  it('should render dialog title and message', () => {
-    expect(component).toBeTruthy();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h2')?.textContent).toContain('Confirm Action');
-    expect(compiled.querySelector('mat-dialog-content')?.textContent).toContain('Are you sure you want to proceed?');
+  it('should close with true on the confirm button and with false on the cancel button', async () => {
+    await open({ confirmText: 'Yes, delete', cancelText: 'No, keep' });
+
+    button('Yes, delete')!.click();
+    expect(close).toHaveBeenLastCalledWith(true);
+
+    button('No, keep')!.click();
+    expect(close).toHaveBeenLastCalledWith(false);
   });
 
-  it('should display custom button labels', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const buttons = compiled.querySelectorAll('button');
-    expect(buttons[0].textContent).toContain('No, Keep');
-    expect(buttons[1].textContent).toContain('Yes, Delete');
+  it('should call the buttons Confirm and Cancel unless told otherwise', async () => {
+    await open();
+
+    button('Confirm')!.click();
+    expect(close).toHaveBeenLastCalledWith(true);
+
+    button('Cancel')!.click();
+    expect(close).toHaveBeenLastCalledWith(false);
   });
 
-  it('should close dialog with false when clicking the cancel button', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const buttons = compiled.querySelectorAll('button');
-    buttons[0].click();
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])(
+    'should mark only the confirm button of a destructive action (isDestructive: %s)',
+    async (isDestructive, marked) => {
+      await open({ isDestructive });
 
-    expect(mockDialogRef.close).toHaveBeenCalledWith(false);
-  });
-
-  it('should close dialog with true when clicking the confirm button', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const buttons = compiled.querySelectorAll('button');
-    buttons[1].click();
-
-    expect(mockDialogRef.close).toHaveBeenCalledWith(true);
-  });
-
-  it('should fall back to default "Cancel" and "Confirm" labels when labels are omitted', async () => {
-    await setupComponent({
-      title: 'Delete Item',
-      message: 'Remove permanently?',
-    });
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    const buttons = compiled.querySelectorAll('button');
-    expect(buttons[0].textContent.trim()).toBe('Cancel');
-    expect(buttons[1].textContent.trim()).toBe('Confirm');
-  });
-
-  it('should style the confirm button as destructive when isDestructive is true', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const confirmButton = compiled.querySelectorAll('button')[1];
-    expect(confirmButton.classList.contains('destructive')).toBe(true);
-  });
-
-  it('should not style the confirm button as destructive when isDestructive is false', async () => {
-    await setupComponent({
-      title: 'Save Changes',
-      message: 'Save your profile changes?',
-      isDestructive: false,
-    });
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    const confirmButton = compiled.querySelectorAll('button')[1];
-    expect(confirmButton.classList.contains('destructive')).toBe(false);
-  });
+      expect(button('Confirm')!.classList.contains('destructive')).toBe(marked);
+      expect(button('Cancel')!.classList.contains('destructive')).toBe(false);
+    },
+  );
 });
