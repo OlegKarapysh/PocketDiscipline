@@ -1,114 +1,75 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { By } from '@angular/platform-browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScoresStats } from './scores-stats';
 import type { DailyScore } from '../../../../core/models/daily-score.model';
-import { toDateKey } from '../../../../core/dates/date-key';
 
 describe('ScoresStats', () => {
-  let component: ScoresStats;
   let fixture: ComponentFixture<ScoresStats>;
 
+  const average = () => shown('.stat-value:not(.streak)');
+  const streak = () => shown('.stat-value.streak');
+  const shown = (selector: string) =>
+    (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent.trim();
+  const score = (date: string, value: number, streakAtThisDay = 0): DailyScore => ({
+    date,
+    score: value,
+    rewardEarned: 0,
+    streakAtThisDay,
+    createdAt: 1,
+  });
+
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 7, 1, 12));
     await TestBed.configureTestingModule({
       imports: [ScoresStats],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ScoresStats);
-    component = fixture.componentInstance;
   });
 
-  it('should display default 0 average, default period label, and 0 streak when no data is provided', async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('should show a dash for the average, and a streak of 0, when there are no scores', () => {
     fixture.detectChanges();
-    await fixture.whenStable();
 
-    expect(component.averageScore()).toBe(0);
-    expect(component.averageLabel()).toBe('Average score (7 days)');
-    expect(component.currentStreak()).toBe(0);
-    const noDataEl = fixture.debugElement.query(By.css('.stat-value.no-data'));
-    expect((noDataEl.nativeElement as HTMLElement).textContent.trim()).toBe('-');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Average score (7 days)');
+    expect(average()).toBe('-');
+    expect(streak()).toBe('0');
   });
 
-  it('should update the average card label when periodLabel changes', async () => {
+  it('should name the period the average covers', () => {
     fixture.componentRef.setInput('periodLabel', '10/01 – 10/15');
     fixture.detectChanges();
-    await fixture.whenStable();
 
-    expect(component.averageLabel()).toBe('Average score (10/01 – 10/15)');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Average score (10/01 – 10/15)');
   });
 
-  it('should correctly calculate period average rounded to 1 decimal place', async () => {
-    const mockScores: DailyScore[] = [
-      { date: '2026-08-01', score: 10, rewardEarned: 500, streakAtThisDay: 1, createdAt: 1 },
-      { date: '2026-08-02', score: 8, rewardEarned: 0, streakAtThisDay: 0, createdAt: 2 },
-      { date: '2026-08-03', score: 8, rewardEarned: 0, streakAtThisDay: 0, createdAt: 3 },
-    ];
-
-    fixture.componentRef.setInput('scores', mockScores);
+  it('should round the average to 1 decimal place', () => {
+    fixture.componentRef.setInput('scores', [score('2026-07-01', 10), score('2026-07-02', 8), score('2026-07-03', 8)]);
     fixture.detectChanges();
-    await fixture.whenStable();
 
-    expect(component.averageScore()).toBe(8.7);
-    const statValues = fixture.debugElement.queryAll(By.css('.stat-value'));
-    expect((statValues[0].nativeElement as HTMLElement).textContent.trim()).toBe('8.7');
+    expect(average()).toBe('8.7');
   });
 
-  it('should display current streak when latest score is from today', async () => {
-    const todayStr = toDateKey(new Date());
-    const mockLatestScore: DailyScore = {
-      date: todayStr,
-      score: 10,
-      rewardEarned: 500,
-      streakAtThisDay: 5,
-      createdAt: Date.now(),
-    };
-
-    fixture.componentRef.setInput('latestScore', mockLatestScore);
+  it('should show the score itself as the average of a single score', () => {
+    fixture.componentRef.setInput('scores', [score('2026-07-01', 6)]);
     fixture.detectChanges();
-    await fixture.whenStable();
 
-    expect(component.currentStreak()).toBe(5);
-    const streakEl = fixture.debugElement.query(By.css('.stat-value.streak'));
-    expect((streakEl.nativeElement as HTMLElement).textContent.trim()).toBe('5');
+    expect(average()).toBe('6');
   });
 
-  it('should display current streak when latest score is from yesterday', async () => {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = toDateKey(yesterday);
-
-    const mockLatestScore: DailyScore = {
-      date: yesterdayStr,
-      score: 9,
-      rewardEarned: 100,
-      streakAtThisDay: 5,
-      createdAt: Date.now(),
-    };
-
-    fixture.componentRef.setInput('latestScore', mockLatestScore);
+  it.each([
+    ['today', '2026-08-01', '5'],
+    ['yesterday', '2026-07-31', '5'],
+    ['two days ago', '2026-07-30', '0'],
+  ])('should show the streak of a latest score from %s (%s) as %s', (_when, date, expected) => {
+    fixture.componentRef.setInput('latestScore', score(date, 10, 5));
     fixture.detectChanges();
-    await fixture.whenStable();
 
-    expect(component.currentStreak()).toBe(5);
-  });
-
-  it('should reset streak to 0 if latest score is older than yesterday', async () => {
-    const olderDate = '2026-08-01';
-    const mockLatestScore: DailyScore = {
-      date: olderDate,
-      score: 10,
-      rewardEarned: 500,
-      streakAtThisDay: 5,
-      createdAt: Date.now(),
-    };
-
-    fixture.componentRef.setInput('latestScore', mockLatestScore);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.currentStreak()).toBe(0);
+    expect(streak()).toBe(expected);
   });
 });

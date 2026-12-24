@@ -1,12 +1,23 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { By } from '@angular/platform-browser';
 import { ScoreInput } from './score-input';
 
 describe('ScoreInput', () => {
-  let component: ScoreInput;
   let fixture: ComponentFixture<ScoreInput>;
+  let submitted: number[];
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const scoreButtons = () => Array.from(element().querySelectorAll<HTMLButtonElement>('button.score-btn'));
+  const pressedScores = () =>
+    scoreButtons()
+      .filter((button) => button.getAttribute('aria-pressed') === 'true')
+      .map((button) => button.textContent.trim());
+  const saveButton = () => element().querySelector<HTMLButtonElement>('button.submit-button');
+  const choose = async (score: number) => {
+    scoreButtons()[score - 1].click();
+    await fixture.whenStable();
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -14,92 +25,70 @@ describe('ScoreInput', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(ScoreInput);
-    component = fixture.componentInstance;
+    submitted = [];
+    fixture.componentInstance.scoreSubmitted.subscribe((score) => submitted.push(score));
+    await fixture.whenStable();
   });
 
-  it('should render all 10 score selection buttons', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const buttons = fixture.debugElement.queryAll(By.css('button.score-btn'));
-    expect(buttons.length).toBe(10);
-    expect((buttons[0].nativeElement as HTMLElement).textContent.trim()).toBe('1');
-    expect((buttons[9].nativeElement as HTMLElement).textContent.trim()).toBe('10');
+  it('should offer the scores from 1 to 10, with nothing to save until one is chosen', () => {
+    expect(scoreButtons().map((button) => button.textContent.trim())).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+      '10',
+    ]);
+    expect(pressedScores()).toEqual([]);
+    expect(element().querySelector('.feedback-banner')).toBeNull();
+    expect(saveButton()).toBeNull();
   });
 
-  it('should update internalSelectedScore when a score button is clicked', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
+  it.each([
+    [1, 'Low discipline'],
+    [3, 'Low discipline'],
+    [4, 'Moderate discipline'],
+    [6, 'Moderate discipline'],
+    [7, 'Good discipline'],
+    [8, 'Good discipline'],
+    [9, 'Exceptional discipline'],
+    [10, 'Exceptional discipline'],
+  ])('should call a score of %i "%s"', async (score, label) => {
+    await choose(score);
 
-    const buttons = fixture.debugElement.queryAll(By.css('button.score-btn'));
-    (buttons[4].nativeElement as HTMLElement).click();
-    fixture.detectChanges();
-
-    expect(component.internalSelectedScore()).toBe(5);
-    expect(component.activeTier()?.label).toBe('Moderate discipline');
+    expect(pressedScores()).toEqual([String(score)]);
+    expect(element().querySelector('.feedback-score')?.textContent).toBe(`${score} / 10`);
+    expect(element().querySelector('.feedback-title')?.textContent).toBe(label);
   });
 
-  it('should not update internalSelectedScore when readonly is true', async () => {
-    fixture.componentRef.setInput('readonly', true);
-    fixture.detectChanges();
-    await fixture.whenStable();
+  it('should emit the last chosen score only once it is saved', async () => {
+    await choose(4);
+    await choose(10);
+    expect(submitted).toEqual([]);
 
-    component.selectScore(10);
-    expect(component.internalSelectedScore()).toBeNull();
+    saveButton()!.click();
+
+    expect(submitted).toEqual([10]);
   });
 
-  it('should emit scoreSubmitted when submit is clicked with selected score', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    let emittedScore: number | null = null;
-    const sub = component.scoreSubmitted.subscribe((score) => {
-      emittedScore = score;
-    });
-
-    const buttons = fixture.debugElement.queryAll(By.css('button.score-btn'));
-    (buttons[9].nativeElement as HTMLElement).click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const submitBtn = fixture.debugElement.query(By.css('button.submit-button'));
-    expect(submitBtn).toBeTruthy();
-    (submitBtn.nativeElement as HTMLElement).click();
-
-    expect(emittedScore).toBe(10);
-    sub.unsubscribe();
-  });
-
-  it('should sync internalSelectedScore when selectedScore input changes', () => {
+  it('should start from the score it is given', async () => {
     fixture.componentRef.setInput('selectedScore', 5);
-    fixture.detectChanges();
-
-    expect(component.internalSelectedScore()).toBe(5);
-  });
-
-  it('should render feedback banner when a score is selected', async () => {
-    fixture.detectChanges();
     await fixture.whenStable();
 
-    const buttons = fixture.debugElement.queryAll(By.css('button.score-btn'));
-    (buttons[0].nativeElement as HTMLElement).click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const feedbackBanner = fixture.debugElement.query(By.css('.feedback-banner'));
-    expect(feedbackBanner).toBeTruthy();
-    expect(component.internalSelectedScore()).toBe(1);
-    expect(component.activeTier()?.label).toBe('Low discipline');
+    expect(pressedScores()).toEqual(['5']);
   });
 
-  it('should render readonly score display when readonly is true', async () => {
+  it('should only show the score once it is set for today', async () => {
     fixture.componentRef.setInput('readonly', true);
     fixture.componentRef.setInput('selectedScore', 10);
-    fixture.detectChanges();
     await fixture.whenStable();
 
-    const readonlyDisplay = fixture.debugElement.query(By.css('.readonly-score-display'));
-    expect(readonlyDisplay).toBeTruthy();
-    expect((readonlyDisplay.nativeElement as HTMLElement).textContent).toContain('10');
+    expect(element().querySelector('.readonly-score-num')?.textContent).toBe('10');
+    expect(element().querySelector('.readonly-tier-label')?.textContent).toBe('Exceptional discipline');
+    expect(element().querySelector('button')).toBeNull();
   });
 });
