@@ -5,6 +5,7 @@ import { openEmptyDb } from '../../../shared/testing/empty-db';
 import { MAX_BACKUP_BYTES } from '../constants/backup-import.const';
 import { backupFixture, largeBackupFixture } from '../testing/backup.fixture';
 import type { BackupEnvelope } from '../models/backup-envelope.model';
+import { version } from '../../../../../package.json';
 import { BackupValidationService } from './backup-validation.service';
 import { BACKUP_FIELDS } from '../validation/backup-schema.const';
 
@@ -42,22 +43,38 @@ describe('BackupValidationService', () => {
     ['exportedAt', '2026-02-30T00:00:00.000Z', 'invalid-header'],
     ['appVersion', '01.0.0', 'invalid-header'],
     ['appVersion', '0.0.0-01', 'invalid-header'],
-    ['appVersion', '0.0.1', 'update-required'],
     ['formatVersion', 2, 'update-required'],
     ['schemaVersion', 12, 'update-required'],
   ])('rejects invalid header %s=%s', async (key, value, code) => {
     await expect(service.validate(file({ ...backupFixture(), [key]: value }), 11)).rejects.toMatchObject({ code });
   });
 
-  it('compares numeric/prerelease SemVer precedence and ignores build metadata', async () => {
-    for (const appVersion of ['0.0.0-alpha.2', '0.0.0-alpha.10', '0.0.0+build.10']) {
+  describe('app version', () => {
+    const [major, minor, patch] = version.split(/[.+-]/).map(Number);
+
+    it.each([
+      ['this version', version],
+      ['a prerelease of this version', `${major}.${minor}.${patch}-alpha.10`],
+      ['another build of this version', `${major}.${minor}.${patch}+build.10`],
+    ])('accepts a backup of %s', async (_case, appVersion) => {
       await expect(service.validate(file({ ...backupFixture(), appVersion }), 11)).resolves.toBeDefined();
-    }
-    for (const appVersion of ['0.0.10', '0.10.0', '10.0.0', '1.0.0-beta.2']) {
+    });
+
+    it.each([
+      ['patch', `${major}.${minor}.${patch + 1}`],
+      ['minor version', `${major}.${minor + 1}.0`],
+      ['major version', `${major + 1}.0.0`],
+      ['prerelease of a later version', `${major + 1}.0.0-beta.2`],
+    ])('asks for an update when the backup comes from a newer %s', async (_case, appVersion) => {
       await expect(service.validate(file({ ...backupFixture(), appVersion }), 11)).rejects.toMatchObject({
         code: 'update-required',
       });
-    }
+    });
+  });
+
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])('accepts a backup of schema %i with its own tables', async (schema) => {
+    const input = backupFixture(schema);
+    expect(await service.validate(file(input), 11)).toEqual(input);
   });
 
   describe('encrypted files', () => {
@@ -179,21 +196,66 @@ describe('BackupValidationService', () => {
   });
 
   it.each([
+    ['users', 'id', 2],
     ['users', 'balance', 1.5],
+    ['users', 'balance', -Number.MAX_SAFE_INTEGER - 1],
+    ['tasks', 'id', ' '],
+    ['tasks', 'createdAt', '1'],
     ['tasks', 'rewardValue', -1],
+    ['tasks', 'rewardValue', '10'],
+    ['goals', 'status', 'DONE'],
     ['goals', 'rewardValue', Number.MAX_SAFE_INTEGER + 1],
     ['dailyTasks', 'streak', -1],
+    ['dailyTasks', 'streak', 1.5],
     ['dailyScores', 'date', '2025-02-29'],
+    ['dailyScores', 'date', '29.02.2024'],
+    ['dailyScores', 'score', 0],
+    ['dailyScores', 'score', 5.5],
     ['dailyScores', 'score', 11],
     ['pomodoroSessions', 'startTime', 9e15],
+    ['pomodoroSessions', 'durationMinutes', 0],
     ['pomodoroRewardRates', 'baseReward', 0],
     ['withdrawals', 'amount', null],
     ['rewards', 'updatedAt', null],
     ['rewardCategories', 'isDefault', 1],
-  ])('rejects invalid %s.%s', async (table, field, value) => {
+  ])('rejects %s.%s of %j', async (table, field, value) => {
     const input = backupFixture();
     Object.assign(input.data[table][0] as object, { [field]: value });
     await expect(service.validate(file(input), 11)).rejects.toMatchObject({ code: 'invalid-row' });
+  });
+
+  it.each([
+    ['users', 'balance', -Number.MAX_SAFE_INTEGER],
+    ['tasks', 'rewardValue', 0],
+    ['goals', 'rewardValue', Number.MAX_SAFE_INTEGER],
+    ['dailyTasks', 'streak', 0],
+    ['dailyScores', 'score', 1],
+    ['dailyScores', 'score', 10],
+    ['pomodoroSessions', 'durationMinutes', 0.5],
+    ['pomodoroRewardRates', 'baseReward', 1],
+  ])('accepts %s.%s of %j, the edge of its range', async (table, field, value) => {
+    const input = backupFixture();
+    Object.assign(input.data[table][0] as object, { [field]: value });
+    expect(await service.validate(file(input), 11)).toEqual(input);
+  });
+
+  it('allows fractions of a hryvnia only before schema 9, which rounded them', async () => {
+    const withFraction = (schema: number) => {
+      const input = backupFixture(schema);
+      Object.assign(input.data['users'][0] as object, { balance: 1.5 });
+      return input;
+    };
+    expect(await service.validate(file(withFraction(8)), 11)).toEqual(withFraction(8));
+    await expect(service.validate(file(withFraction(9)), 11)).rejects.toMatchObject({ code: 'invalid-row' });
+  });
+
+  it('expects an order of the daily tasks only from schema 10, which introduced it', async () => {
+    const early = backupFixture(9);
+    Object.assign(early.data['dailyTasks'][0] as object, { sortOrder: 0 });
+    await expect(service.validate(file(early), 11)).rejects.toMatchObject({ code: 'invalid-row' });
+    const late = backupFixture(10);
+    Reflect.deleteProperty(late.data['dailyTasks'][0] as object, 'sortOrder');
+    await expect(service.validate(file(late), 11)).rejects.toMatchObject({ code: 'invalid-row' });
   });
 
   it.each(['#abc', '#ABCDEF', '#aBcDeF', ''])('preserves allowed color %s', async (color) => {
@@ -201,32 +263,56 @@ describe('BackupValidationService', () => {
     Object.assign(input.data['rewardCategories'][0] as object, { color });
     expect(await service.validate(file(input), 11)).toEqual(input);
   });
+
   it.each(['red', 'var(--color)', '#abcd', '#fff;display:none', ' #fff'])('rejects color %s', async (color) => {
     const input = backupFixture();
     Object.assign(input.data['rewardCategories'][0] as object, { color });
     await expect(service.validate(file(input), 11)).rejects.toMatchObject({ code: 'invalid-row' });
   });
 
-  it('rejects required references, missing/extra tables and malformed nested rewards', async () => {
-    const input = backupFixture();
-    input.data['rewardCategories'] = [];
+  it.each(['rewards', 'withdrawals'])('rejects %s of a category that is not in the backup', async (table) => {
+    const input = backupFixture(8);
+    Object.assign(input.data[table][0] as object, { categoryId: 'cat-gone' });
     await expect(service.validate(file(input), 11)).rejects.toMatchObject({ code: 'invalid-reference' });
-    const missing = backupFixture();
-    delete missing.data['goals'];
-    await expect(service.validate(file(missing), 11)).rejects.toMatchObject({ code: 'invalid-row' });
-    const extra = backupFixture();
-    extra.data['extra'] = [];
-    await expect(service.validate(file(extra), 11)).rejects.toMatchObject({ code: 'invalid-row' });
-    const nested = backupFixture();
-    Object.assign(nested.data['dailyTasks'][0] as object, { difficulties: [{ id: 'x', name: 'x', baseReward: 1.5 }] });
-    await expect(service.validate(file(nested), 11)).rejects.toMatchObject({ code: 'invalid-row' });
-    Object.assign(nested.data['dailyTasks'][0] as object, {
-      difficulties: [
+  });
+
+  it.each<[string, (data: BackupEnvelope['data']) => unknown]>([
+    ['no tables', () => undefined],
+    ['a list in place of the tables', () => []],
+    ['a missing table', ({ goals: _goals, ...rest }) => rest],
+    ['an extra table', (data) => ({ ...data, extra: [] })],
+    ['an unknown table in place of a known one', ({ goals: _goals, ...rest }) => ({ ...rest, extra: [] })],
+    ['a table that is not a list', (data) => ({ ...data, goals: {} })],
+    ['a row that is not an object', (data) => ({ ...data, goals: ['goal'] })],
+  ])('rejects %s', async (_case, change) => {
+    const input = backupFixture();
+    await expect(service.validate(file({ ...input, data: change(input.data) }), 11)).rejects.toMatchObject({
+      code: 'invalid-row',
+    });
+  });
+
+  it('rejects a backup without a profile', async () => {
+    const input = backupFixture();
+    input.data['users'] = [];
+    await expect(service.validate(file(input), 11)).rejects.toMatchObject({ code: 'duplicate-key' });
+  });
+
+  it.each([
+    ['a reward with a fraction', [{ id: 'x', name: 'x', baseReward: 1.5 }], 'invalid-row'],
+    ['an unknown field', [{ id: 'x', name: 'x', baseReward: 1, color: 'red' }], 'invalid-row'],
+    ['no list of levels', 'easy', 'invalid-row'],
+    [
+      'two levels with one id',
+      [
         { id: 'x', name: 'x', baseReward: 0 },
         { id: 'x', name: 'y', baseReward: 1 },
       ],
-    });
-    await expect(service.validate(file(nested), 11)).rejects.toMatchObject({ code: 'duplicate-key' });
+      'duplicate-key',
+    ],
+  ])('rejects a daily task whose difficulties have %s', async (_case, difficulties, code) => {
+    const input = backupFixture();
+    Object.assign(input.data['dailyTasks'][0] as object, { difficulties });
+    await expect(service.validate(file(input), 11)).rejects.toMatchObject({ code });
   });
 
   it('takes the supported schema from the running database rather than a fixed version', async () => {
@@ -240,15 +326,11 @@ describe('BackupValidationService', () => {
     const text = JSON.stringify(input);
     const bytes = new TextEncoder().encode(text).length;
     expect(bytes).toBeLessThan(MAX_BACKUP_BYTES);
-    const started = performance.now();
     const result = (await service.validate(
       { size: bytes, text: () => Promise.resolve(text) } as File,
       11,
     )) as BackupEnvelope;
     expect(result.data['dailyTaskCompletions']).toHaveLength(36_500);
     expect(result.data['pomodoroSessions']).toHaveLength(21_900);
-    console.info(
-      `Synthetic five-year validation: ${bytes} bytes, ${Math.round(performance.now() - started)} ms on this desktop.`,
-    );
   });
 });
