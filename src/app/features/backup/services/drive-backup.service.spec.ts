@@ -55,6 +55,7 @@ describe('DriveBackupService', () => {
   };
 
   beforeEach(async () => {
+    vi.setSystemTime(new Date(2026, 0, 4, 12));
     auth = {
       load: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
       token: vi.fn<(hint?: string) => Promise<string>>().mockResolvedValue('token-1'),
@@ -80,6 +81,7 @@ describe('DriveBackupService', () => {
     service = TestBed.inject(DriveBackupService);
   });
   afterEach(() => {
+    vi.useRealTimers();
     localStorage.clear();
   });
 
@@ -93,8 +95,7 @@ describe('DriveBackupService', () => {
       granted.resolve('token-1');
       await connecting;
       expect(drive.about).toHaveBeenCalledWith('token-1');
-      expect(service.connection()).toMatchObject({ email: connection.email, displayName: connection.displayName });
-      expect(service.connection()?.connectedAt).toEqual(expect.any(Number));
+      expect(service.connection()).toEqual({ ...connection, connectedAt: Date.now() });
       expect(localStorage.getItem(DRIVE_CONNECTION_STORAGE_KEY)).toContain(connection.email);
     });
 
@@ -111,6 +112,32 @@ describe('DriveBackupService', () => {
       await expect(service.connect()).rejects.toMatchObject({ kind: 'cancelled' });
       expect(drive.about).not.toHaveBeenCalled();
       expect(service.connection()).toBeUndefined();
+    });
+
+    it('is the active operation until it ends, refusing a second one meanwhile', async () => {
+      const granted = deferred<string>();
+      auth.token.mockReturnValue(granted.promise);
+      const connecting = service.connect();
+      expect(service.activeOperation()).toBe('connect');
+      await expect(service.connect()).rejects.toMatchObject({ kind: 'busy' });
+      granted.resolve('token-1');
+      await connecting;
+      expect(service.activeOperation()).toBeUndefined();
+    });
+
+    it('does not ask Drive again whose token it is when a backup follows with the same token', async () => {
+      await service.connect();
+      await service.backUp();
+      expect(drive.about).toHaveBeenCalledTimes(1);
+    });
+
+    it('hints the account again once the user connected anew after picking another one', async () => {
+      connect();
+      drive.about.mockResolvedValueOnce({ email: 'other@example.com', displayName: 'Other' });
+      await expect(service.listBackups()).rejects.toMatchObject({ kind: 'access' });
+      await service.connect();
+      await service.listBackups();
+      expect(auth.token).toHaveBeenLastCalledWith(connection.email);
     });
 
     it('loads Google’s script on request', async () => {
@@ -150,7 +177,7 @@ describe('DriveBackupService', () => {
         expect(envelope.encrypted).toBe(true);
         expect(drive.upload).toHaveBeenCalledWith('token-1', file, envelope.exportedAt, 'folder-1');
         expect(new Date(file.lastModified).toISOString()).toBe(envelope.exportedAt);
-        expect(await lastExportedAt()).toEqual(expect.any(Number));
+        expect(await lastExportedAt()).toBe(Date.now());
       });
 
       it('ends as cancelled, uploading nothing, when the passphrase dialog is cancelled', async () => {
@@ -218,7 +245,7 @@ describe('DriveBackupService', () => {
       expect(await lastExportedAt()).toBeUndefined();
       stored.resolve('file-1');
       await backingUp;
-      expect(await lastExportedAt()).toEqual(expect.any(Number));
+      expect(await lastExportedAt()).toBe(Date.now());
     });
 
     it.each<DriveErrorKind>(['offline', 'full', 'busy', 'failed'])(
@@ -272,6 +299,7 @@ describe('DriveBackupService', () => {
       auth.token.mockResolvedValueOnce('token-2');
       await service.backUp();
       expect(drive.about).not.toHaveBeenCalled();
+      expect(auth.token).toHaveBeenLastCalledWith(connection.email);
     });
 
     it('tracks the active operation and rejects concurrent backup or disconnect calls', async () => {
@@ -350,6 +378,17 @@ describe('DriveBackupService', () => {
         expect(service.connection()).toBeUndefined();
       },
     );
+
+    it('is the active operation until it ends, refusing a backup meanwhile', async () => {
+      const revoked = deferred<boolean>();
+      auth.revoke.mockReturnValue(revoked.promise);
+      const disconnecting = service.disconnect();
+      expect(service.activeOperation()).toBe('disconnect');
+      await expect(service.backUp()).rejects.toMatchObject({ kind: 'busy' });
+      revoked.resolve(true);
+      await disconnecting;
+      expect(service.activeOperation()).toBeUndefined();
+    });
 
     it('reports not revoked when Google does not confirm', async () => {
       auth.revoke.mockResolvedValue(false);

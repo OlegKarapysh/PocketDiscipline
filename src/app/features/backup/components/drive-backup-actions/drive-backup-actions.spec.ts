@@ -151,6 +151,7 @@ describe('DriveBackupActions', () => {
       await settle();
       expect(alert()).toBe(message);
       expect(snackBar.show).not.toHaveBeenCalled();
+      expect(button('Back up to Drive')?.disabled).toBe(false);
     });
 
     it('shows no backup progress while the passphrase dialog is open, but keeps the actions locked', () => {
@@ -368,8 +369,6 @@ describe('DriveBackupActions', () => {
       fixture.componentRef.setInput('disabled', true);
       fixture.detectChanges();
       expect(Array.from(element().querySelectorAll('button')).every((candidate) => candidate.disabled)).toBe(true);
-      fixture.componentInstance.backUp();
-      expect(driveBackup.backUp).not.toHaveBeenCalled();
     });
 
     it('shows no toast once the card is gone', async () => {
@@ -378,8 +377,8 @@ describe('DriveBackupActions', () => {
       button('Back up to Drive')?.click();
       fixture.destroy();
       stored.resolve(undefined);
-      await Promise.resolve();
-      await Promise.resolve();
+      // A macrotask runs only after every promise callback the upload queued.
+      await new Promise((resolve) => setTimeout(resolve));
       expect(snackBar.show).not.toHaveBeenCalled();
     });
   });

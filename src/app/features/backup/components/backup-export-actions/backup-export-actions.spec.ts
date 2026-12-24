@@ -44,6 +44,7 @@ describe('BackupExportActions', () => {
   };
 
   beforeEach(async () => {
+    vi.setSystemTime(new Date(2026, 0, 4, 12));
     sharing = { canShare: vi.fn().mockReturnValue(false), download: vi.fn(), share: vi.fn() };
     snackBar = { show: vi.fn(), error: vi.fn() };
     forBackup = vi.fn(() => Promise.resolve<BackupProtection | undefined>({ encrypted: false }));
@@ -66,6 +67,7 @@ describe('BackupExportActions', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -98,7 +100,7 @@ describe('BackupExportActions', () => {
 
     expect(busy).toEqual([true, false]);
     expect(sharing.download).toHaveBeenCalledWith(expect.any(File));
-    expect((await db.users.get(1))?.lastExportedAt).toEqual(expect.any(Number));
+    expect((await db.users.get(1))?.lastExportedAt).toBe(Date.now());
   });
 
   it('tells the host it is no longer busy when the export fails', async () => {
@@ -112,6 +114,22 @@ describe('BackupExportActions', () => {
     expect(busy).toEqual([true, false]);
     expect(primary().disabled).toBe(false);
     expect((await db.users.get(1))?.lastExportedAt).toBeUndefined();
+  });
+
+  it('is busy again, with progress, while the held file is shared on the second tap', async () => {
+    sharing.canShare.mockReturnValue(true);
+    sharing.share.mockResolvedValueOnce('needs-tap').mockReturnValueOnce(new Promise(() => undefined));
+    primary().click();
+    await exportFinished();
+    busy = [];
+
+    primary().click();
+    fixture.detectChanges();
+
+    expect(busy).toEqual([true]);
+    expect(primary().disabled).toBe(true);
+    expect(download().disabled).toBe(true);
+    expect(spinner()).not.toBeNull();
   });
 
   describe('with Encrypt backups on', () => {
@@ -163,7 +181,7 @@ describe('BackupExportActions', () => {
       expect(forBackup).toHaveBeenCalledTimes(1);
       expect(sharing.share).toHaveBeenLastCalledWith(prepared);
       expect(JSON.parse(await prepared.text())).toMatchObject({ encrypted: true });
-      expect(await lastExportedAt()).toEqual(expect.any(Number));
+      expect(await lastExportedAt()).toBe(Date.now());
     });
 
     it('says the backup could not be locked when Web Crypto refuses', async () => {
