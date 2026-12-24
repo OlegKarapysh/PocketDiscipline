@@ -9,10 +9,11 @@ signal-forms claims were checked again on 2026-12-24 against the installed packa
 `get_best_practices`. **Do not change a version-dependent rule from memory** — re-verify against
 `node_modules/@angular/` or the MCP server first.
 
-Each rule below carries a real anti-example from this repository. **All eight rules have been
-swept**: 1–3 and 8 on 2026-09-20, 4–7 on 2026-09-29. Rule 8 is additionally enforced as an error,
-and rule 6 by the `scripts/check-ui.mjs` ratchet. A swept rule carries a "Status: swept" block, and
-its anti-example is kept as the record of what was wrong, so the shape is recognisable if it recurs.
+Each rule below carries a real anti-example from this repository. **All nine rules have been
+swept**: 1–3 and 8 on 2026-09-20, 4–7 on 2026-09-29, 9 on 2026-12-24. Rule 8 is additionally
+enforced as an error, and rule 6 by the `scripts/check-ui.mjs` ratchet. A swept rule carries a
+"Status: swept" block, and its anti-example is kept as the record of what was wrong, so the shape is
+recognisable if it recurs.
 
 ---
 
@@ -36,8 +37,8 @@ its anti-example is kept as the record of what was wrong, so the shape is recogn
   `output()`, `signal()` and `computed()`. Enforced by the lint rules listed under
   [Lint config notes](#lint-config-notes).
 - **Simplicity**: Code must be simple, readable, and understandable.
-- **Self-Describing Code**: Avoid writing comments. Code must be self-describing. Use comments only
-  for explaining non-obvious things (e.g., complex business logic or workarounds).
+- **Self-Describing Code**: Code must be self-describing. Write a comment only for what the code cannot
+  say; see [9. Comments](#9-comments).
 
 ### Angular v22 defaults — do not write these out
 
@@ -592,9 +593,70 @@ zero violations. Keep it that way: it is no longer a budget to spend.
 
 ---
 
+## 9. Comments
+
+**Rule.** Write a comment only when it says something the reader cannot get from the names, the types
+and the lines it sits on. Before writing one, try a better name. If a comment is half useful, keep
+only the useful half.
+
+Worth a comment:
+
+- **Why**: the reason for a choice that looks odd, or the simpler way that was tried and fails.
+- **Workarounds**: what a browser, a library or jsdom does that forces the code to be this way.
+- **Contracts the signature cannot show**: a unit or format, what `null` means when there is more than
+  one reason for it, which error is thrown, a transaction the caller must open.
+- **Specs**: the arithmetic behind an expected number, or why the setup looks the way it does.
+- **An empty `catch`**: why ignoring the error is right.
+
+Not worth a comment:
+
+- A name, a type or the next line in other words, including a doc comment added only because the
+  method is public.
+- Steps in a spec ("Fill the form", "Verify it was added"). The locators and assertions say it.
+- How code elsewhere works. Nobody updates the comment when that code changes.
+
+**Anti-examples.** These were live before the sweep, in `google-auth.service.ts:80` and
+`e2e/src/goals.spec.ts:21`:
+
+```ts
+/** Forgets the token, after Drive refused it or on disconnect. */
+dropToken(): void {
+
+// Click Add Goal
+await openDialog(page.getByRole('button', { name: /Add Goal/i }), title);
+```
+
+`e2e/src/daily-tasks.spec.ts:4` still said "the unit specs mock Dexie" after they had moved to a real
+in-memory database, and three other specs said the same.
+
+**Do this instead.** Keep the half that the code cannot say:
+
+```ts
+// Before
+/** Asks to show notifications. Call it only from a tap: browsers mute a prompt nobody asked for. */
+// After
+/** Call it only from a tap: browsers mute a prompt nobody asked for. */
+async requestPermission(): Promise<boolean> {
+```
+
+A comment that earns its place, from `spending-trend.service.ts`:
+
+```ts
+// Not a shared formatter: one keeps the time zone it was created in, and names the wrong month for the
+// first of a month once the device moves to another zone.
+private monthName(date: Date): string {
+```
+
+**Status: swept.** The sweep removed or shortened about 200 comments in 108 files. About four in five
+stayed, so the aim is not a file without comments.
+
+**Not lint-enforced.** Whether a comment is redundant is a judgement; it is a review item.
+
+---
+
 ## Tests
 
-Not one of the eight swept rules: these are the testing conventions every agent follows.
+Not one of the nine swept rules: these are the testing conventions every agent follows.
 
 **Where tests live.**
 
