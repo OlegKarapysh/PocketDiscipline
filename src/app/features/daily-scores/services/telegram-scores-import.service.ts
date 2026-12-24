@@ -1,21 +1,17 @@
 import { Service, inject } from '@angular/core';
 import type { DailyScore } from '../../../core/models/daily-score.model';
+import { addDays } from '../../../core/dates/date-key';
 import { DbService } from '../../../database/db.service';
-import {
-  MAX_STREAK_BONUS,
-  REWARD_GOOD,
-  REWARD_PERFECT,
-  SCORE_GOOD,
-  SCORE_PERFECT,
-  STREAK_BONUS_STEP,
-} from '../constants/daily-score-reward.const';
+import { SCORE_GOOD } from '../constants/daily-score-reward.const';
 import type { TelegramExportParseResult } from '../models/telegram-export-parse-result.model';
 import type { TelegramImportPreview } from '../models/telegram-import-preview.model';
 import type { TelegramImportResult } from '../models/telegram-import-result.model';
+import { DailyScoreRewardService } from './daily-score-reward.service';
 
 @Service()
 export class TelegramScoresImportService {
   private readonly db = inject(DbService);
+  private readonly scoreReward = inject(DailyScoreRewardService);
 
   async preview(parsed: TelegramExportParseResult): Promise<TelegramImportPreview> {
     const existing = await this.db.dailyScores.toArray();
@@ -90,12 +86,11 @@ export class TelegramScoresImportService {
       const day = merged.get(date);
       if (!day) continue;
 
-      const before = this.dayBefore(date);
-      const previousStreak = merged.get(before)?.streakAtThisDay ?? 0;
-      const streakAtThisDay = day.score >= SCORE_GOOD ? previousStreak + 1 : 0;
+      const previousStreak = merged.get(addDays(date, -1))?.streakAtThisDay ?? 0;
+      const streakAtThisDay = this.scoreReward.nextStreak(day.score, previousStreak);
 
       if (importedDates.has(date)) {
-        const rewardEarned = this.rewardFor(day.score, previousStreak);
+        const rewardEarned = this.scoreReward.rewardFor(day.score, previousStreak);
         const updated: DailyScore = { ...day, rewardEarned, streakAtThisDay };
         merged.set(date, updated);
         rowsToWrite.push(updated);
@@ -113,23 +108,11 @@ export class TelegramScoresImportService {
     };
   }
 
-  private rewardFor(score: number, previousStreak: number): number {
-    if (score < SCORE_GOOD) return 0;
-    const baseReward = score === SCORE_PERFECT ? REWARD_PERFECT : REWARD_GOOD;
-    const bonusMultiplier = Math.min(previousStreak * STREAK_BONUS_STEP, MAX_STREAK_BONUS);
-    return Math.round(baseReward * (1 + bonusMultiplier));
-  }
-
   private activeStreak(scores: Map<string, DailyScore>): number {
     const dates = [...scores.keys()].sort();
     const latestDate = dates[dates.length - 1];
     if (!latestDate) return 0;
 
     return scores.get(latestDate)?.streakAtThisDay ?? 0;
-  }
-
-  private dayBefore(date: string): string {
-    const [year, month, day] = date.split('-').map(Number);
-    return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
   }
 }
