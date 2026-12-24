@@ -25,15 +25,21 @@ export class PomodoroTimerService {
   private readonly snackBar = inject(SnackBarService);
   private readonly document = inject(DOCUMENT);
 
-  readonly durationMinutes = signal(DEFAULT_DURATION_MINUTES);
-  readonly engagementType = signal(EngagementType.WORK);
+  private readonly durationMinutesState = signal(DEFAULT_DURATION_MINUTES);
+  private readonly engagementTypeState = signal(EngagementType.WORK);
+  private readonly isActiveState = signal(false);
+  private readonly isRestoringState = signal(true);
+  private readonly timeRemainingState = signal(DEFAULT_DURATION_MINUTES * 60);
+  private readonly currentSessionIdState = signal<string | null>(null);
 
-  readonly isActive = signal(false);
+  readonly durationMinutes = this.durationMinutesState.asReadonly();
+  readonly engagementType = this.engagementTypeState.asReadonly();
+  readonly isActive = this.isActiveState.asReadonly();
   // True until the session left running before a reload has been restored; Start waits for it.
-  readonly isRestoring = signal(true);
+  readonly isRestoring = this.isRestoringState.asReadonly();
   // In seconds.
-  readonly timeRemaining = signal(DEFAULT_DURATION_MINUTES * 60);
-  readonly currentSessionId = signal<string | null>(null);
+  readonly timeRemaining = this.timeRemainingState.asReadonly();
+  readonly currentSessionId = this.currentSessionIdState.asReadonly();
 
   private timerInterval: ReturnType<typeof setInterval> | null = null;
   private expectedEndTime = 0;
@@ -93,9 +99,9 @@ export class PomodoroTimerService {
 
   setConfig(config: TimerConfig): void {
     if (this.isActive() || this.replacementHeld) return;
-    this.durationMinutes.set(config.durationMinutes);
-    this.engagementType.set(config.engagementType);
-    this.timeRemaining.set(config.durationMinutes * 60);
+    this.durationMinutesState.set(config.durationMinutes);
+    this.engagementTypeState.set(config.engagementType);
+    this.timeRemainingState.set(config.durationMinutes * 60);
   }
 
   startTimer(): Promise<void> {
@@ -110,8 +116,8 @@ export class PomodoroTimerService {
     const valid = this.operationGuard();
 
     const id = crypto.randomUUID();
-    this.currentSessionId.set(id);
-    this.isActive.set(true);
+    this.currentSessionIdState.set(id);
+    this.isActiveState.set(true);
 
     this.expectedEndTime = Date.now() + this.timeRemaining() * 1000;
 
@@ -174,10 +180,10 @@ export class PomodoroTimerService {
   private updateCountdown(): void {
     const remaining = this.secondsLeft();
     if (remaining <= 0) {
-      this.timeRemaining.set(0);
+      this.timeRemainingState.set(0);
       this.triggerCompleteSession();
     } else {
-      this.timeRemaining.set(remaining);
+      this.timeRemainingState.set(remaining);
     }
   }
 
@@ -225,9 +231,9 @@ export class PomodoroTimerService {
 
   private resetTimer(): void {
     this.clearInterval();
-    this.isActive.set(false);
-    this.currentSessionId.set(null);
-    this.timeRemaining.set(this.durationMinutes() * 60);
+    this.isActiveState.set(false);
+    this.currentSessionIdState.set(null);
+    this.timeRemainingState.set(this.durationMinutes() * 60);
   }
 
   private async restoreActiveSession(): Promise<void> {
@@ -242,16 +248,16 @@ export class PomodoroTimerService {
 
       if (active) {
         this.expectedEndTime = active.startTime + active.durationMinutes * 60 * 1000;
-        this.durationMinutes.set(active.durationMinutes);
-        this.engagementType.set(active.engagementType);
-        this.currentSessionId.set(active.id);
+        this.durationMinutesState.set(active.durationMinutes);
+        this.engagementTypeState.set(active.engagementType);
+        this.currentSessionIdState.set(active.id);
 
         const remaining = this.secondsLeft();
         if (remaining <= 0) {
           await this.completeSession();
         } else {
-          this.isActive.set(true);
-          this.timeRemaining.set(remaining);
+          this.isActiveState.set(true);
+          this.timeRemainingState.set(remaining);
           this.startInterval();
         }
       }
@@ -264,7 +270,7 @@ export class PomodoroTimerService {
     } catch (e) {
       console.error('Failed to restore active session:', e);
     } finally {
-      if (valid()) this.isRestoring.set(false);
+      if (valid()) this.isRestoringState.set(false);
     }
   }
 
@@ -287,7 +293,7 @@ export class PomodoroTimerService {
         this.generation++;
         this.resetTimer();
         this.wasHidden = false;
-        this.isRestoring.set(false);
+        this.isRestoringState.set(false);
         this.replacementHeld = false;
         void this.announcement.closeNotification();
       },
@@ -296,7 +302,7 @@ export class PomodoroTimerService {
         finished = true;
         this.replacementHeld = false;
         if (this.isActive()) {
-          this.timeRemaining.set(Math.max(0, this.secondsLeft()));
+          this.timeRemainingState.set(Math.max(0, this.secondsLeft()));
           this.startInterval();
         }
         if (this.document.visibilityState !== visibilityAtHold) {

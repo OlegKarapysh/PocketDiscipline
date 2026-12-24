@@ -108,6 +108,9 @@ review item. Keep it uniform.
 `computed()`, never a field kept in sync by hand. Never mutate a signal's value in place — use
 `set()` / `update()` with a new value.
 
+A service keeps its writable signals private and exposes them with `asReadonly()`, so only the service
+can change its state. `ClockService` and `PomodoroTimerService` are the exemplars.
+
 **Status: swept.** No `[(ngModel)]` two-way binding to a plain field remains anywhere in the app.
 
 **What it looked like.** `withdrawal-ledger.ts` held four plain fields next to three properly
