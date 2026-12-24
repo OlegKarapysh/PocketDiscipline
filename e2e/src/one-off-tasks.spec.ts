@@ -1,43 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-
-const DATABASE = 'pocket-discipline-db';
-
-type Row = Record<string, unknown>;
-
-function readStores(page: Page, storeNames: string[]): Promise<Record<string, Row[]>> {
-  return page.evaluate(
-    async ({ database, names }) => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(database);
-        request.onsuccess = () => {
-          resolve(request.result);
-        };
-        request.onerror = () => {
-          reject(new Error('could not open the database'));
-        };
-      });
-      const tx = db.transaction(names, 'readonly');
-      const entries = await Promise.all(
-        names.map(
-          (name) =>
-            new Promise<[string, Row[]]>((resolve, reject) => {
-              const request = tx.objectStore(name).getAll();
-              request.onsuccess = () => {
-                resolve([name, request.result as Row[]]);
-              };
-              request.onerror = () => {
-                reject(new Error(`could not read ${name}`));
-              };
-            }),
-        ),
-      );
-      db.close();
-      return Object.fromEntries(entries);
-    },
-    { database: DATABASE, names: storeNames },
-  );
-}
+import { readStores } from './indexed-db';
 
 const taskItem = (page: Page, title: string) => page.locator('app-task-item', { hasText: title });
 const snackBar = (page: Page, text: string) => page.locator('simple-snack-bar', { hasText: text });
