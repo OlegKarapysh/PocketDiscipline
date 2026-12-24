@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject, of } from 'rxjs';
-import type { TimerConfig } from './pomodoro-timer.service';
 import { PomodoroTimerService } from './pomodoro-timer.service';
 import { PomodoroStorageService } from './pomodoro-storage.service';
 import { PomodoroRewardRateService } from './pomodoro-reward-rate.service';
@@ -9,6 +8,7 @@ import { EngagementType } from '../../../core/models/engagement-type.enum';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
 import type { PomodoroRewardRates } from '../models/pomodoro-reward-rates.type';
+import type { TimerConfig } from '../models/timer-config.model';
 import { CelebrationService } from '../../../shared/services/celebration.service';
 import { SnackBarService } from '../../../shared/services/snack-bar.service';
 import { BrowserNotificationService } from '../../../core/services/browser-notification.service';
