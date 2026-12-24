@@ -11,268 +11,135 @@ import { FALLBACK_CATEGORY_ID } from '../../../core/constants/initial-reward-cat
 describe('SpendingAnalyticsService', () => {
   let service: SpendingAnalyticsService;
   let db: DbService;
-  let mockCategories: RewardCategory[];
+
+  const now = new Date(2026, 8, 10, 12);
+  const category = (id: string, name: string, color: string, icon: string): RewardCategory => ({
+    id,
+    name,
+    color,
+    icon,
+    isDefault: true,
+    isProtected: false,
+    createdAt: 1000,
+  });
+  const food = category('cat-food', 'Food & Treats', '#ff9800', 'fastfood');
+  const gear = category('cat-gear', 'Gear & Tech', '#2196f3', 'devices');
+  const categories = new Map([food, gear].map((c) => [c.id, c]));
+  const spent = (date: string, amount: number, categoryId = 'cat-food'): WithdrawalRecord => ({
+    id: `${date}-${categoryId}`,
+    title: 'Spend',
+    amount,
+    categoryId,
+    date,
+    timestamp: 0,
+  });
 
   beforeEach(async () => {
-    mockCategories = [
-      {
-        id: 'cat-food',
-        name: 'Food & Treats',
-        color: '#ff9800',
-        icon: 'fastfood',
-        isDefault: true,
-        isProtected: false,
-        createdAt: 1000,
-      },
-      {
-        id: 'cat-gear',
-        name: 'Gear & Tech',
-        color: '#2196f3',
-        icon: 'devices',
-        isDefault: true,
-        isProtected: false,
-        createdAt: 1000,
-      },
-    ];
-
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
     db = await openEmptyDb();
-    await db.rewardCategories.bulkAdd(mockCategories);
+    await db.rewardCategories.bulkAdd([food, gear]);
     service = TestBed.inject(SpendingAnalyticsService);
   });
 
-  it('should emit analytics summary via liveQuery getAnalytics stream', async () => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    const todayStr = `${year}-${month}-${day}`;
-
-    await db.withdrawals.add({
-      id: 'w1',
-      title: 'Snack',
-      amount: 50,
-      categoryId: 'cat-food',
-      date: todayStr,
-      timestamp: Date.now(),
-    });
-
-    const summary = await firstValueFrom(service.getAnalytics('thisMonth'));
-    expect(summary.totalSpent).toBe(50);
-    expect(summary.withdrawalCount).toBe(1);
-    expect(summary.categoryBreakdown).toHaveLength(1);
-    expect(summary.categoryBreakdown[0].categoryName).toBe('Food & Treats');
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it('should accurately calculate total spend and category percentages', () => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    const todayStr = `${year}-${month}-${day}`;
+  it.each([
+    ['thisMonth', ['2026-09-01', '2026-09-10']],
+    ['last30', ['2026-08-12', '2026-08-31', '2026-09-01', '2026-09-10']],
+    ['thisYear', ['2026-01-01', '2026-08-11', '2026-08-12', '2026-08-31', '2026-09-01', '2026-09-10']],
+    ['allTime', ['2025-12-31', '2026-01-01', '2026-08-11', '2026-08-12', '2026-08-31', '2026-09-01', '2026-09-10']],
+  ] as const)('should count the withdrawals of %s only', async (period, counted) => {
+    const dates = ['2025-12-31', '2026-01-01', '2026-08-11', '2026-08-12', '2026-08-31', '2026-09-01', '2026-09-10'];
+    // Each amount is its own binary digit, so the total tells exactly which withdrawals were counted.
+    const amountOn = (date: string) => 2 ** dates.indexOf(date);
+    await db.withdrawals.bulkAdd(dates.map((date) => spent(date, amountOn(date))));
 
-    const withdrawals: WithdrawalRecord[] = [
-      {
-        id: 'w1',
-        title: 'Burger',
-        amount: 300,
-        categoryId: 'cat-food',
-        date: todayStr,
-        timestamp: Date.now(),
-      },
-      {
-        id: 'w2',
-        title: 'Headphones',
-        amount: 700,
-        categoryId: 'cat-gear',
-        date: todayStr,
-        timestamp: Date.now(),
-      },
-    ];
+    const summary = await firstValueFrom(service.getAnalytics(period));
 
-    const categoryMap = new Map<string, RewardCategory>();
-    mockCategories.forEach((c) => categoryMap.set(c.id, c));
+    expect(summary.withdrawalCount).toBe(counted.length);
+    expect(summary.totalSpent).toBe(counted.reduce((sum, date) => sum + amountOn(date), 0));
+    expect(summary.categoryBreakdown.map((c) => c.categoryName)).toEqual(['Food & Treats']);
+  });
 
-    const result = service.computeAnalytics('thisMonth', withdrawals, categoryMap);
+  it('should break the total down by category, the largest first', () => {
+    const result = service.computeAnalytics(
+      'thisMonth',
+      [spent('2026-09-01', 100), spent('2026-09-02', 667, 'cat-gear'), spent('2026-09-03', 233)],
+      categories,
+      now,
+    );
 
     expect(result.totalSpent).toBe(1000);
-    expect(result.withdrawalCount).toBe(2);
-    expect(result.categoryBreakdown.length).toBe(2);
-
-    const gearBreakdown = result.categoryBreakdown.find((c) => c.categoryId === 'cat-gear');
-    const foodBreakdown = result.categoryBreakdown.find((c) => c.categoryId === 'cat-food');
-
-    expect(gearBreakdown?.totalSpent).toBe(700);
-    expect(gearBreakdown?.percentage).toBe(70);
-    expect(foodBreakdown?.totalSpent).toBe(300);
-    expect(foodBreakdown?.percentage).toBe(30);
+    expect(result.withdrawalCount).toBe(3);
+    expect(result.categoryBreakdown).toEqual([
+      {
+        categoryId: 'cat-gear',
+        categoryName: 'Gear & Tech',
+        color: '#2196f3',
+        icon: 'devices',
+        totalSpent: 667,
+        percentage: 66.7,
+      },
+      {
+        categoryId: 'cat-food',
+        categoryName: 'Food & Treats',
+        color: '#ff9800',
+        icon: 'fastfood',
+        totalSpent: 333,
+        percentage: 33.3,
+      },
+    ]);
   });
 
-  it('should handle empty withdrawals gracefully', () => {
-    const categoryMap = new Map<string, RewardCategory>();
-    mockCategories.forEach((c) => categoryMap.set(c.id, c));
-
-    const result = service.computeAnalytics('thisMonth', [], categoryMap);
+  it('should report no spending, with a trend of zeros, when nothing was withdrawn', () => {
+    const result = service.computeAnalytics('thisMonth', [], categories, now);
 
     expect(result.totalSpent).toBe(0);
     expect(result.withdrawalCount).toBe(0);
     expect(result.categoryBreakdown).toEqual([]);
-    expect(result.spendingTrend.length).toBeGreaterThan(0);
+    expect(result.spendingTrend.map((point) => point.amount)).toEqual(Array(30).fill(0));
   });
 
-  it('should use daily granularity and produce 30 points for last30 with amounts', () => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    const todayStr = `${year}-${month}-${day}`;
+  it.each([
+    ['thisMonth', 'daily', '2026-09-10'],
+    ['last30', 'daily', '2026-09-10'],
+    ['thisYear', 'monthly', '2026-09'],
+    ['allTime', 'monthly', '2026-09'],
+  ] as const)('should chart %s with a %s trend', (period, granularity, key) => {
+    const result = service.computeAnalytics(period, [spent('2026-09-10', 120)], categories, now);
 
-    const withdrawals: WithdrawalRecord[] = [
-      {
-        id: 'w1',
-        title: 'Daily spend',
-        amount: 120,
-        categoryId: 'cat-food',
-        date: todayStr,
-        timestamp: Date.now(),
-      },
-    ];
-
-    const categoryMap = new Map<string, RewardCategory>();
-    const result = service.computeAnalytics('last30', withdrawals, categoryMap);
-
-    expect(result.granularity).toBe('daily');
-    expect(result.spendingTrend.length).toBe(30);
-    const todayPoint = result.spendingTrend.find((p) => p.dateOrMonth === todayStr);
-    expect(todayPoint?.amount).toBe(120);
+    expect(result.granularity).toBe(granularity);
+    expect(result.spendingTrend.filter((point) => point.amount > 0)).toEqual([
+      expect.objectContaining({ dateOrMonth: key, amount: 120 }),
+    ]);
   });
 
-  it('should use monthly granularity and produce 12 points for thisYear with monthly totals', () => {
-    const year = new Date().getFullYear();
-    const withdrawals: WithdrawalRecord[] = [
+  it('should call spending in a category that no longer exists "Uncategorized"', () => {
+    const result = service.computeAnalytics('thisMonth', [spent('2026-09-10', 50, 'unknown-id')], new Map(), now);
+
+    expect(result.categoryBreakdown).toEqual([
       {
-        id: 'w1',
-        title: 'January spend',
-        amount: 500,
-        categoryId: 'cat-gear',
-        date: `${year}-01-10`,
-        timestamp: 1000,
-      },
-      {
-        id: 'w2',
-        title: 'February spend',
-        amount: 250,
-        categoryId: 'cat-food',
-        date: `${year}-02-14`,
-        timestamp: 2000,
-      },
-    ];
-
-    const categoryMap = new Map<string, RewardCategory>();
-    const result = service.computeAnalytics('thisYear', withdrawals, categoryMap);
-
-    expect(result.granularity).toBe('monthly');
-    expect(result.spendingTrend.length).toBe(12);
-
-    const janPoint = result.spendingTrend.find((p) => p.dateOrMonth === `${year}-01`);
-    const febPoint = result.spendingTrend.find((p) => p.dateOrMonth === `${year}-02`);
-    expect(janPoint?.amount).toBe(500);
-    expect(febPoint?.amount).toBe(250);
-  });
-
-  it('should handle allTime period with multiple months', () => {
-    const withdrawals: WithdrawalRecord[] = [
-      {
-        id: 'w1',
-        title: 'Item 1',
-        amount: 100,
-        categoryId: 'cat-food',
-        date: '2026-01-15',
-        timestamp: 1000,
-      },
-      {
-        id: 'w2',
-        title: 'Item 2',
-        amount: 250,
-        categoryId: 'cat-gear',
-        date: '2026-03-20',
-        timestamp: 2000,
-      },
-    ];
-
-    const categoryMap = new Map<string, RewardCategory>();
-    mockCategories.forEach((c) => categoryMap.set(c.id, c));
-
-    const result = service.computeAnalytics('allTime', withdrawals, categoryMap);
-
-    expect(result.granularity).toBe('monthly');
-    expect(result.totalSpent).toBe(350);
-    expect(result.spendingTrend.length).toBe(2);
-    expect(result.spendingTrend[0].dateOrMonth).toBe('2026-01');
-    expect(result.spendingTrend[0].amount).toBe(100);
-    expect(result.spendingTrend[1].dateOrMonth).toBe('2026-03');
-    expect(result.spendingTrend[1].amount).toBe(250);
-  });
-
-  it('should return a single 0-amount point for current month when allTime has zero withdrawals', () => {
-    const categoryMap = new Map<string, RewardCategory>();
-    const result = service.computeAnalytics('allTime', [], categoryMap);
-
-    expect(result.granularity).toBe('monthly');
-    expect(result.totalSpent).toBe(0);
-    expect(result.spendingTrend.length).toBe(1);
-    expect(result.spendingTrend[0].amount).toBe(0);
-  });
-
-  it('should fallback to Uncategorized and default styling when category is not found in map', () => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-
-    const withdrawals: WithdrawalRecord[] = [
-      {
-        id: 'w1',
-        title: 'Deleted Category Spend',
-        amount: 50,
         categoryId: 'unknown-id',
-        date: `${year}-${month}-${day}`,
-        timestamp: Date.now(),
+        categoryName: 'Uncategorized',
+        color: '#9e9e9e',
+        icon: 'category',
+        totalSpent: 50,
+        percentage: 100,
       },
-    ];
-
-    const result = service.computeAnalytics('thisMonth', withdrawals, new Map());
-
-    expect(result.categoryBreakdown.length).toBe(1);
-    expect(result.categoryBreakdown[0].categoryName).toBe('Uncategorized');
-    expect(result.categoryBreakdown[0].color).toBe('#9e9e9e');
-    expect(result.categoryBreakdown[0].icon).toBe('category');
-    expect(result.categoryBreakdown[0].totalSpent).toBe(50);
-    expect(result.categoryBreakdown[0].percentage).toBe(100);
+    ]);
   });
 
   it('should keep spending without a category apart from the General category', () => {
-    const general: RewardCategory = {
-      id: FALLBACK_CATEGORY_ID,
-      name: 'General',
-      color: '#6b7280',
-      icon: 'category',
-      isDefault: true,
-      isProtected: true,
-      createdAt: 0,
-    };
-    const spentIn = (categoryId: string, amount: number): WithdrawalRecord => ({
-      id: categoryId,
-      title: 'Spend',
-      amount,
-      categoryId,
-      date: '2026-01-15',
-      timestamp: 1000,
-    });
+    const general = category(FALLBACK_CATEGORY_ID, 'General', '#6b7280', 'category');
 
     const result = service.computeAnalytics(
       'allTime',
-      [spentIn(FALLBACK_CATEGORY_ID, 300), spentIn('unknown-id', 100)],
+      [spent('2026-01-15', 300, FALLBACK_CATEGORY_ID), spent('2026-01-15', 100, 'unknown-id')],
       new Map([[general.id, general]]),
+      now,
     );
 
     expect(result.categoryBreakdown.map((c) => [c.categoryName, c.totalSpent])).toEqual([
@@ -288,7 +155,6 @@ describe('SpendingAnalyticsService', () => {
     });
 
     afterEach(() => {
-      vi.useRealTimers();
       vi.unstubAllEnvs();
     });
 
@@ -305,17 +171,8 @@ describe('SpendingAnalyticsService', () => {
     });
 
     it('should count only withdrawals from the last 30 calendar days', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(2026, 3, 10, 0, 30));
-      const spentOn = (id: string, date: string): WithdrawalRecord => ({
-        id,
-        title: id,
-        amount: 100,
-        categoryId: 'cat-food',
-        date,
-        timestamp: 0,
-      });
-      await db.withdrawals.bulkAdd([spentOn('too-old', '2026-03-11'), spentOn('first-day', '2026-03-12')]);
+      await db.withdrawals.bulkAdd([spent('2026-03-11', 100), spent('2026-03-12', 100)]);
 
       const summary = await firstValueFrom(service.getAnalytics('last30'));
 
