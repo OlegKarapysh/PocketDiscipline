@@ -78,14 +78,24 @@ describe('UserService', () => {
       expect((await storedUser())?.balance).toBe(300);
     });
 
-    it('should ignore non-finite amounts to protect balance integrity', async () => {
+    it('should take a credit back even if that leaves the balance below zero', async () => {
       await db.users.add(existingUser);
 
-      await service.addBalance(Number.NaN);
-      await service.addBalance(Infinity);
+      await service.addBalance(-700);
 
-      expect(await storedUser()).toEqual(existingUser);
+      expect((await storedUser())?.balance).toBe(-200);
     });
+
+    it.each([Number.NaN, Infinity, -Infinity, 12.5, -12.5])(
+      'should reject the invalid amount %s without touching the user row',
+      async (amount) => {
+        await db.users.add(existingUser);
+
+        await expect(service.addBalance(amount)).rejects.toThrow('whole number of hryvnias');
+
+        expect(await storedUser()).toEqual(existingUser);
+      },
+    );
 
     it('should apply concurrent credits one after another so neither is lost', async () => {
       await db.users.add(existingUser);

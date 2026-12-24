@@ -20,12 +20,15 @@ export class UserService {
     return user;
   });
 
-  // Callers that also write their own source row (a completed goal, a completion record) must open a
-  // transaction over that table and `users`; this one then joins it, so both commit or neither does.
-  async addBalance(amount: number) {
-    if (!Number.isFinite(amount)) {
-      console.error('Refusing to credit non-finite amount to balance:', amount);
-      return;
+  /**
+   * Credits `amount`, a whole number of hryvnias. A negative amount takes an earlier credit back, even if
+   * that leaves the balance below zero. Callers that also write their own source row (a completed goal, a
+   * completion record) must open a transaction over that table and `users`: this one then joins it, so both
+   * commit or, when the amount is rejected, neither does.
+   */
+  async addBalance(amount: number): Promise<void> {
+    if (!Number.isInteger(amount)) {
+      throw new Error('The amount to add to the balance must be a whole number of hryvnias.');
     }
 
     await this.db.transaction('rw', this.db.users, async () => {

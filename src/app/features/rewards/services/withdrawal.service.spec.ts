@@ -230,6 +230,14 @@ describe('WithdrawalService', () => {
     expect(await db.withdrawals.get('w-1')).toEqual({ ...mockWithdrawal, rewardId: 'rew-1' });
   });
 
+  it.each([Number.NaN, 12.5])('should keep a withdrawal whose stored amount is %s', async (amount) => {
+    await db.withdrawals.update('w-1', { amount });
+
+    await expect(service.revertWithdrawal('w-1')).rejects.toThrow('whole number of hryvnias');
+    expect(await db.withdrawals.get('w-1')).toEqual({ ...mockWithdrawal, amount });
+    expect(await balance()).toBe(500);
+  });
+
   it('should not refund a withdrawal that cannot be deleted', async () => {
     db.withdrawals.hook('deleting', () => {
       throw new Error('storage failed');
