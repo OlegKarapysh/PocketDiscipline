@@ -4,6 +4,8 @@ import { firstValueFrom, from } from 'rxjs';
 import { UserService } from './user.service';
 import type { DbService } from '../../database/db.service';
 import { openEmptyDb } from '../../shared/testing/empty-db';
+import { EngagementType } from '../models/engagement-type.enum';
+import { InsufficientBalanceError } from '../models/insufficient-balance-error.model';
 import type { User } from '../models/user.model';
 import { CURRENT_USER_ID, CURRENT_USER_NAME, DEFAULT_INITIAL_BALANCE } from '../models/user.model';
 
@@ -102,6 +104,81 @@ describe('UserService', () => {
           balance: 200,
         }),
       );
+    });
+  });
+
+  describe('spend', () => {
+    it('should debit the balance and update the timestamp', async () => {
+      await db.users.add(existingUser);
+
+      await service.spend(200);
+
+      const user = await storedUser();
+      expect(user?.balance).toBe(300);
+      expect(user?.updatedAt).toBeGreaterThan(existingUser.updatedAt);
+    });
+
+    it('should spend the whole balance down to 0', async () => {
+      await db.users.add(existingUser);
+
+      await service.spend(500);
+
+      expect((await storedUser())?.balance).toBe(0);
+    });
+
+    it('should accept 0, which a reward rounded down to 0 ₴ costs', async () => {
+      await db.users.add(existingUser);
+
+      await service.spend(0);
+
+      expect((await storedUser())?.balance).toBe(500);
+    });
+
+    it('should reject an amount above the balance without touching the user row', async () => {
+      await db.users.add(existingUser);
+
+      await expect(service.spend(501)).rejects.toThrow(InsufficientBalanceError);
+
+      expect(await storedUser()).toEqual(existingUser);
+    });
+
+    it('should reject and create no user row when there is none', async () => {
+      await expect(service.spend(1)).rejects.toThrow(InsufficientBalanceError);
+
+      expect(await db.users.count()).toBe(0);
+    });
+
+    it.each([Number.NaN, Infinity, -Infinity, -1, 12.5])(
+      'should reject the invalid amount %s without touching the user row',
+      async (amount) => {
+        await db.users.add(existingUser);
+
+        await expect(service.spend(amount)).rejects.toThrow('whole number of hryvnias');
+
+        expect(await storedUser()).toEqual(existingUser);
+      },
+    );
+
+    it('should let only one of two concurrent debits through when the balance covers just one', async () => {
+      await db.users.add(existingUser);
+
+      const results = await Promise.allSettled([service.spend(300), service.spend(300)]);
+
+      expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect((await storedUser())?.balance).toBe(200);
+    });
+
+    it('should undo what the caller wrote earlier in its transaction when the debit is rejected', async () => {
+      await db.users.add(existingUser);
+
+      await expect(
+        db.transaction('rw', db.users, db.pomodoroRewardRates, async () => {
+          await db.pomodoroRewardRates.add({ engagementType: EngagementType.WORK, baseReward: 100 });
+          await service.spend(501);
+        }),
+      ).rejects.toThrow(InsufficientBalanceError);
+
+      expect(await db.pomodoroRewardRates.count()).toBe(0);
     });
   });
 
