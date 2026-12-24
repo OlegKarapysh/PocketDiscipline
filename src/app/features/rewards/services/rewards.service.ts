@@ -3,7 +3,8 @@ import { liveQuery } from 'dexie';
 import type { Observable } from 'rxjs';
 import { from } from 'rxjs';
 import { DbService } from '../../../database/db.service';
-import { CURRENT_USER_ID } from '../../../core/models/user.model';
+import { UserService } from '../../../core/services/user.service';
+import { InsufficientBalanceError } from '../../../core/models/insufficient-balance-error.model';
 import type { RewardItem } from '../../../core/models/reward.model';
 import type { RewardStatus } from '../../../core/models/reward-status.type';
 import type { CreateRewardDto } from '../models/create-reward.dto';
@@ -16,6 +17,7 @@ export const ERROR_TYPE_LOCKED = 'The type of a reward cannot change once it has
 @Service()
 export class RewardsService {
   private readonly db = inject(DbService);
+  private readonly userService = inject(UserService);
 
   getRewards(status?: RewardStatus): Observable<RewardItem[]> {
     return from(
@@ -130,15 +132,14 @@ export class RewardsService {
         throw new Error('Reward already claimed');
       }
 
-      const user = await this.db.users.get(CURRENT_USER_ID);
-      if (!user || user.balance < currentReward.cost) {
-        throw new Error('Insufficient balance to claim reward');
+      try {
+        await this.userService.spend(currentReward.cost);
+      } catch (error) {
+        if (error instanceof InsufficientBalanceError) {
+          throw new Error('Insufficient balance to claim reward', { cause: error });
+        }
+        throw error;
       }
-
-      await this.db.users.update(CURRENT_USER_ID, {
-        balance: user.balance - currentReward.cost,
-        updatedAt: Date.now(),
-      });
 
       const createdRecord: WithdrawalRecord = {
         id: crypto.randomUUID(),

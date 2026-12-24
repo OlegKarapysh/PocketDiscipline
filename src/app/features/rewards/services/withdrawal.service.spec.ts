@@ -60,6 +60,24 @@ describe('WithdrawalService', () => {
     expect(await db.withdrawals.get(record.id)).toEqual(record);
   });
 
+  it('should refresh the timestamp of the user row when a withdrawal is recorded', async () => {
+    await service.withdraw({ amount: 120, title: 'Protein Bar', categoryId: 'cat-food' });
+
+    expect((await db.users.get(CURRENT_USER_ID))?.updatedAt).toBeGreaterThan(mockUser.updatedAt);
+  });
+
+  it('should keep the balance when the withdrawal cannot be stored', async () => {
+    db.withdrawals.hook('creating', () => {
+      throw new Error('storage failed');
+    });
+
+    await expect(service.withdraw({ amount: 120, title: 'Protein Bar', categoryId: 'cat-food' })).rejects.toThrow(
+      'storage failed',
+    );
+    expect(await db.users.get(CURRENT_USER_ID)).toEqual(mockUser);
+    expect(await db.withdrawals.toArray()).toEqual([mockWithdrawal]);
+  });
+
   it('should trim title and trim optional notes or set to undefined when blank', async () => {
     const recordWithWhitespace = await service.withdraw({
       amount: 50,
@@ -162,6 +180,8 @@ describe('WithdrawalService', () => {
         categoryId: 'cat-food',
       }),
     ).rejects.toThrow('Insufficient balance');
+    expect(await db.users.count()).toBe(0);
+    expect(await db.withdrawals.toArray()).toEqual([mockWithdrawal]);
   });
 
   it('should revert a withdrawal, refund balance, and delete record', async () => {
@@ -169,6 +189,55 @@ describe('WithdrawalService', () => {
 
     expect(await balance()).toBe(600);
     expect(await db.withdrawals.get('w-1')).toBeUndefined();
+  });
+
+  it('should refresh the timestamp of the user row when a withdrawal is reverted', async () => {
+    await service.revertWithdrawal('w-1');
+
+    expect((await db.users.get(CURRENT_USER_ID))?.updatedAt).toBeGreaterThan(mockUser.updatedAt);
+  });
+
+  it('should refund a reverted withdrawal to a new user row when there is none', async () => {
+    await db.users.clear();
+
+    await service.revertWithdrawal('w-1');
+
+    expect(await balance()).toBe(100);
+    expect(await db.withdrawals.get('w-1')).toBeUndefined();
+  });
+
+  it('should keep the withdrawal and its claimed reward when the refund fails', async () => {
+    const claimedReward: RewardItem = {
+      id: 'rew-1',
+      title: 'Headphones',
+      cost: 100,
+      categoryId: 'cat-tech',
+      type: 'one-time',
+      status: 'claimed',
+      claimedAt: 123456,
+      claimCount: 0,
+      createdAt: 1000,
+    };
+    await db.rewards.add(claimedReward);
+    await db.withdrawals.update('w-1', { rewardId: 'rew-1' });
+    db.users.hook('updating', () => {
+      throw new Error('storage failed');
+    });
+
+    await expect(service.revertWithdrawal('w-1')).rejects.toThrow('storage failed');
+    expect(await balance()).toBe(500);
+    expect(await db.rewards.get('rew-1')).toEqual(claimedReward);
+    expect(await db.withdrawals.get('w-1')).toEqual({ ...mockWithdrawal, rewardId: 'rew-1' });
+  });
+
+  it('should not refund a withdrawal that cannot be deleted', async () => {
+    db.withdrawals.hook('deleting', () => {
+      throw new Error('storage failed');
+    });
+
+    await expect(service.revertWithdrawal('w-1')).rejects.toThrow('storage failed');
+    expect(await db.users.get(CURRENT_USER_ID)).toEqual(mockUser);
+    expect(await db.withdrawals.get('w-1')).toEqual(mockWithdrawal);
   });
 
   it('should throw error when reverting a non-existent withdrawal', async () => {

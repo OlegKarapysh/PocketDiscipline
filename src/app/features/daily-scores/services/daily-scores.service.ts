@@ -3,7 +3,7 @@ import { DbService } from '../../../database/db.service';
 import type { DailyScore } from '../../../core/models/daily-score.model';
 import type { Observable } from 'rxjs';
 import { from, of } from 'rxjs';
-import { CURRENT_USER_ID } from '../../../core/models/user.model';
+import { UserService } from '../../../core/services/user.service';
 import { addDays, toDateKey } from '../../../core/dates/date-key';
 import { getPresetDateRange } from '../../../shared/components/period-filter/preset-date-range';
 import { DailyScoreRewardService } from './daily-score-reward.service';
@@ -11,6 +11,7 @@ import { DailyScoreRewardService } from './daily-score-reward.service';
 @Service()
 export class DailyScoresService {
   private readonly db = inject(DbService);
+  private readonly userService = inject(UserService);
   private readonly scoreReward = inject(DailyScoreRewardService);
 
   getScore(date: string): Observable<DailyScore | undefined> {
@@ -63,12 +64,7 @@ export class DailyScoresService {
       await this.db.dailyScores.add(newScore);
 
       if (rewardEarned > 0) {
-        const user = await this.db.users.get(CURRENT_USER_ID);
-        if (user) {
-          await this.db.users.update(CURRENT_USER_ID, { balance: user.balance + rewardEarned });
-        } else {
-          throw new Error('User not found when attempting to add reward.');
-        }
+        await this.userService.addBalance(rewardEarned);
       }
     });
 

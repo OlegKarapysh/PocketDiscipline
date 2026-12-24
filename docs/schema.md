@@ -87,6 +87,10 @@ Daily tasks the import creates keep UUIDs. The import never changes `users.balan
 
 **Primary Key**: `id`  
 **Description**: Stores the user profile and their overall balance (virtual currency/reward points).
+Apart from seeding, a purge, the version 9 rounding and a backup restore, only `UserService` changes the
+balance: `addBalance` credits it, or takes a credit back even if that leaves it below zero, and `spend`
+debits it and rejects when the balance is too low. Call them inside the transaction that writes the row
+they belong to.
 The balance can be set up once in Settings (`UserService.setUpBalance`): it replaces the balance and
 records `balanceSetUpAt`, and a second setup is refused. A purge reseeds the row without that field,
 so the setup is available again. The field has no index, so it needed no schema version.
