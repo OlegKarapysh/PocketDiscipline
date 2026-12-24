@@ -1,6 +1,5 @@
 import type { JarImportAction } from './jar-import-action.type';
 
-// One line of the review: a group of statement rows and what to make of them.
 export interface JarReviewRow {
   key: string;
   label: string;

@@ -30,7 +30,6 @@ describe('JarImportService', () => {
     parser = TestBed.inject(JarStatementParserService);
   });
 
-  // Reads a statement, takes the suggestions, lets the test edit them, and imports.
   async function importStatement(text = JAR_STATEMENT_FIXTURE, edit = (rows: JarReviewRow[]) => rows) {
     const rows = parser.parse(text);
     const suggestion = await TestBed.inject(JarImportSuggestionService).suggest(rows);
@@ -46,7 +45,6 @@ describe('JarImportService', () => {
   };
   const difficultiesOf = async (title: string) =>
     Object.fromEntries(((await taskTitled(title))?.difficulties ?? []).map((d) => [d.name, d.baseReward]));
-  // Every table the import can write to, as stored.
   const importedTables = async () =>
     JSON.stringify(
       await Promise.all(

@@ -26,7 +26,6 @@ export class JarTaskImportService {
   ): Promise<{ completions: number; tasks: number }> {
     const existing = await this.db.dailyTasks.toArray();
     const byTitle = new Map(existing.map((task) => [this.parser.fold(task.title), task]));
-    // The tasks the import creates go to the end of the list.
     let nextSortOrder = existing.reduce((max, task) => Math.max(max, task.sortOrder + 1), 0);
     const completions: DailyTaskCompletion[] = [];
     const touched: DailyTask[] = [];

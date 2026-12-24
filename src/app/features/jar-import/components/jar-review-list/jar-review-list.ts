@@ -21,7 +21,6 @@ const ACTION_LABELS: Readonly<Record<JarImportAction, string>> = {
   skip: 'Skip',
 };
 
-// What the review edits, row by row: the rest of each row is what the statement says.
 interface ReviewModel {
   rows: { action: JarImportAction; taskTitle: string }[];
 }

@@ -88,7 +88,6 @@ export class JarImportService {
     });
   }
 
-  // What to do with each row. Groups given the same task title become one task.
   private planOf(rows: JarStatementRow[], review: JarReviewRow[]): ImportPlan {
     const rowById = new Map(rows.map((row) => [row.id, row]));
     const taskGroups = new Map<string, JarTaskGroup>();
@@ -112,7 +111,6 @@ export class JarImportService {
     return { taskGroups: [...taskGroups.values()], rowsByAction, skippedRows };
   }
 
-  // The ids of the rows already written by an earlier import, in any of the tables a row can land in.
   private async findImported(ids: string[]): Promise<Set<string>> {
     const db = this.db;
     const found = await Promise.all(
