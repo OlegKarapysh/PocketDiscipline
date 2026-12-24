@@ -72,7 +72,7 @@ describe('PomodoroTimerService', () => {
   });
 
   afterEach(() => {
-    service.ngOnDestroy();
+    TestBed.resetTestingModule();
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -628,7 +628,7 @@ describe('PomodoroTimerService', () => {
       await service.startTimer();
       expect(service.isActive()).toBe(true);
 
-      service.ngOnDestroy();
+      TestBed.resetTestingModule();
 
       const timeAtDestroy = service.timeRemaining();
       await vi.advanceTimersByTimeAsync(5000);
@@ -638,7 +638,7 @@ describe('PomodoroTimerService', () => {
 
     it('should remove visibilitychange event listener on destroy', () => {
       const removeEventListenerSpy = vi.spyOn(document, 'removeEventListener');
-      service.ngOnDestroy();
+      TestBed.resetTestingModule();
       expect(removeEventListenerSpy).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
       removeEventListenerSpy.mockRestore();
     });
@@ -729,7 +729,7 @@ describe('PomodoroTimerService', () => {
 
       expect(failingService.isActive()).toBe(false);
       expect(consoleSpy).toHaveBeenCalledWith('Failed to restore active session:', testError);
-      failingService.ngOnDestroy();
+      TestBed.resetTestingModule();
       consoleSpy.mockRestore();
     });
   });

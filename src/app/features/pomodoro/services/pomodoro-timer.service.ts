@@ -1,5 +1,4 @@
 import { DOCUMENT } from '@angular/common';
-import type { OnDestroy } from '@angular/core';
 import { Service, computed, signal, inject, DestroyRef } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, from, of } from 'rxjs';
@@ -17,7 +16,7 @@ import type { TimerConfig } from '../models/timer-config.model';
 const DEFAULT_DURATION_MINUTES = 25;
 
 @Service()
-export class PomodoroTimerService implements OnDestroy {
+export class PomodoroTimerService {
   private readonly storage = inject(PomodoroStorageService);
   private readonly rewardRates = inject(PomodoroRewardRateService);
   private readonly rewards = inject(PomodoroRewardService);
@@ -25,7 +24,6 @@ export class PomodoroTimerService implements OnDestroy {
   private readonly notifications = inject(BrowserNotificationService);
   private readonly snackBar = inject(SnackBarService);
   private readonly document = inject(DOCUMENT);
-  private readonly destroyRef = inject(DestroyRef);
 
   readonly durationMinutes = signal(DEFAULT_DURATION_MINUTES);
   readonly engagementType = signal(EngagementType.WORK);
@@ -69,20 +67,12 @@ export class PomodoroTimerService implements OnDestroy {
 
     this.document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
-    this.destroyRef.onDestroy(() => {
-      this.cleanup();
+    inject(DestroyRef).onDestroy(() => {
+      this.isDestroyed = true;
+      this.generation++;
+      this.clearInterval();
+      this.document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     });
-  }
-
-  ngOnDestroy(): void {
-    this.cleanup();
-  }
-
-  private cleanup(): void {
-    this.isDestroyed = true;
-    this.generation++;
-    this.clearInterval();
-    this.document.removeEventListener('visibilitychange', this.handleVisibilityChange);
   }
 
   private readonly handleVisibilityChange = (): void => {

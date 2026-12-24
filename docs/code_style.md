@@ -180,9 +180,9 @@ An `ngOnDestroy` is legitimate only when it releases something Angular does not 
 `Notification` handle, an `AbortController`.
 
 **Status: swept.** No `Subscription` is stored in a field anywhere, and there is not a single
-`.unsubscribe()` call left in `src/`. One `ngOnDestroy` remains, in
-`pomodoro/services/pomodoro-timer.service.ts`, and it is the legitimate kind: it clears an interval
-and removes a `document` listener, neither of which Angular owns.
+`.unsubscribe()` call left in `src/`. No `ngOnDestroy` is left either: the
+two services that own a timer and a `document` listener, `ClockService` and `PomodoroTimerService`,
+release them in `inject(DestroyRef).onDestroy(...)`.
 
 **What it looked like.** `withdrawal-ledger.ts` stacked all three styles in one file:
 
