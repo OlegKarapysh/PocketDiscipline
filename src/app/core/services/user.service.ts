@@ -1,6 +1,7 @@
 import { Service, inject } from '@angular/core';
 import { DbService } from '../../database/db.service';
 import { liveQuery } from 'dexie';
+import { InsufficientBalanceError } from '../models/insufficient-balance-error.model';
 import { CURRENT_USER_ID, CURRENT_USER_NAME, DEFAULT_INITIAL_BALANCE } from '../models/user.model';
 
 @Service()
@@ -43,6 +44,29 @@ export class UserService {
           updatedAt: Date.now(),
         });
       }
+    });
+  }
+
+  /**
+   * Debits `amount`, a whole number of hryvnias from 0, and never takes the balance below zero: it rejects
+   * with `InsufficientBalanceError` when the balance is too low or there is no user row. It joins the
+   * caller's transaction as `addBalance` does, so a rejected debit undoes the caller's writes too.
+   */
+  async spend(amount: number): Promise<void> {
+    if (!Number.isInteger(amount) || amount < 0) {
+      throw new Error('The amount to spend must be a whole number of hryvnias, 0 or more.');
+    }
+
+    await this.db.transaction('rw', this.db.users, async () => {
+      const user = await this.db.users.get(CURRENT_USER_ID);
+      if (!user || user.balance < amount) {
+        throw new InsufficientBalanceError();
+      }
+
+      await this.db.users.update(CURRENT_USER_ID, {
+        balance: user.balance - amount,
+        updatedAt: Date.now(),
+      });
     });
   }
 

@@ -170,11 +170,30 @@ describe('DailyScoresService', () => {
       expect(await balance()).toBe(2000);
     });
 
-    it('should throw error and store nothing when user is not found during reward transaction', async () => {
+    it('should refresh the timestamp of the user row when it credits a reward', async () => {
+      await service.saveTodayScore(10);
+
+      expect((await db.users.get(CURRENT_USER_ID))?.updatedAt).toBe(Date.now());
+    });
+
+    it('should credit the reward to a new user row when there is none', async () => {
       await db.users.clear();
 
-      await expect(service.saveTodayScore(10)).rejects.toThrow('User not found when attempting to add reward.');
+      const result = await service.saveTodayScore(10);
+
+      expect(result).toEqual({ reward: 500, newStreak: 1 });
+      expect(await db.dailyScores.get(TODAY)).toMatchObject({ score: 10, rewardEarned: 500 });
+      expect(await balance()).toBe(500);
+    });
+
+    it('should store no score when the reward cannot be credited', async () => {
+      db.users.hook('updating', () => {
+        throw new Error('storage failed');
+      });
+
+      await expect(service.saveTodayScore(10)).rejects.toThrow('storage failed');
       expect(await db.dailyScores.get(TODAY)).toBeUndefined();
+      expect(await balance()).toBe(1000);
     });
 
     it('should reject when the score cannot be stored, leaving the stored data unchanged', async () => {

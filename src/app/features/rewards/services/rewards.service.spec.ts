@@ -210,12 +210,19 @@ describe('RewardsService', () => {
     expect(await db.withdrawals.get(withdrawal.id)).toEqual(withdrawal);
   });
 
+  it('should refresh the timestamp of the user row when a reward is claimed', async () => {
+    await service.claimReward(mockReward);
+
+    expect((await db.users.get(CURRENT_USER_ID))?.updatedAt).toBeGreaterThan(0);
+  });
+
   it('should claim a repeatable reward and increment claimCount', async () => {
     const withdrawal = await service.claimReward(mockRepeatableReward);
 
     expect(withdrawal.amount).toBe(80);
     expect(withdrawal.title).toBe('Claimed: Specialty Coffee');
 
+    expect(await balance()).toBe(2920);
     expect(await db.rewards.get('rew-2')).toEqual(expect.objectContaining({ status: 'active', claimCount: 2 }));
   });
 
@@ -232,5 +239,19 @@ describe('RewardsService', () => {
     await db.users.clear();
 
     await expect(service.claimReward(mockReward)).rejects.toThrow('Insufficient balance to claim reward');
+    expect(await db.users.count()).toBe(0);
+    expect(await db.withdrawals.count()).toBe(0);
+    expect(await db.rewards.get('rew-1')).toEqual(mockReward);
+  });
+
+  it('should keep the balance and record no withdrawal when the reward cannot be marked as claimed', async () => {
+    db.rewards.hook('updating', () => {
+      throw new Error('storage failed');
+    });
+
+    await expect(service.claimReward(mockReward)).rejects.toThrow('storage failed');
+    expect(await balance()).toBe(3000);
+    expect(await db.withdrawals.count()).toBe(0);
+    expect(await db.rewards.get('rew-1')).toEqual(mockReward);
   });
 });

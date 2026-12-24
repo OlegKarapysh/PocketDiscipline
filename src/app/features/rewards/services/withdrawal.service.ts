@@ -3,7 +3,7 @@ import { liveQuery } from 'dexie';
 import type { Observable } from 'rxjs';
 import { from } from 'rxjs';
 import { DbService } from '../../../database/db.service';
-import { CURRENT_USER_ID } from '../../../core/models/user.model';
+import { UserService } from '../../../core/services/user.service';
 import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
 import type { CreateWithdrawalDto } from '../models/create-withdrawal.dto';
 import type { WithdrawalFilter } from '../models/withdrawal-filter.model';
@@ -13,6 +13,7 @@ import { toDateKey } from '../../../core/dates/date-key';
 @Service()
 export class WithdrawalService {
   private readonly db = inject(DbService);
+  private readonly userService = inject(UserService);
 
   async withdraw(dto: CreateWithdrawalDto): Promise<WithdrawalRecord> {
     if (dto.amount <= 0 || !Number.isFinite(dto.amount)) {
@@ -32,15 +33,7 @@ export class WithdrawalService {
     }
 
     return await this.db.transaction('rw', this.db.users, this.db.withdrawals, async () => {
-      const user = await this.db.users.get(CURRENT_USER_ID);
-      if (!user || user.balance < dto.amount) {
-        throw new Error('Insufficient balance');
-      }
-
-      await this.db.users.update(CURRENT_USER_ID, {
-        balance: user.balance - dto.amount,
-        updatedAt: Date.now(),
-      });
+      await this.userService.spend(dto.amount);
 
       const createdRecord: WithdrawalRecord = {
         id: crypto.randomUUID(),
@@ -65,13 +58,7 @@ export class WithdrawalService {
         throw new Error('Withdrawal record not found');
       }
 
-      const user = await this.db.users.get(CURRENT_USER_ID);
-      if (user) {
-        await this.db.users.update(CURRENT_USER_ID, {
-          balance: user.balance + withdrawal.amount,
-          updatedAt: Date.now(),
-        });
-      }
+      await this.userService.addBalance(withdrawal.amount);
 
       if (withdrawal.rewardId) {
         const reward = await this.db.rewards.get(withdrawal.rewardId);
