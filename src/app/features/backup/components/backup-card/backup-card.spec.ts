@@ -19,6 +19,7 @@ import type { DriveConnection } from '../../models/drive-connection.model';
 import type { DriveOperation } from '../../models/drive-operation.type';
 import { DriveBackupService } from '../../services/drive-backup.service';
 import { BackupEncryptionSettingService } from '../../services/backup-encryption-setting.service';
+import { userLoaded } from '../../testing/user-loaded';
 
 describe('BackupCard', () => {
   let db: DbService;
@@ -88,6 +89,7 @@ describe('BackupCard', () => {
     await db.users.put({ id: 1, name: 'Current', balance: 100, createdAt: 1, updatedAt: 1 });
     fixture = TestBed.createComponent(BackupCard);
     fixture.detectChanges();
+    await userLoaded();
     await settle();
   });
   afterEach(() => {
@@ -288,6 +290,7 @@ describe('BackupCard', () => {
       fixture.destroy();
       fixture = TestBed.createComponent(BackupCard);
       fixture.detectChanges();
+      await userLoaded();
       await settle();
     };
 
