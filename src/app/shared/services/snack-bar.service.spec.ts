@@ -46,8 +46,10 @@ describe('SnackBarService', () => {
     return { ref, ...toast };
   };
 
-  const pointer = (target: HTMLElement, type: string, clientX: number) => {
-    target.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, button: 0, clientX, bubbles: true }));
+  const pointer = (target: HTMLElement, type: string, clientX: number, init: PointerEventInit = {}) => {
+    target.dispatchEvent(
+      new PointerEvent(type, { pointerId: 1, isPrimary: true, button: 0, clientX, bubbles: true, ...init }),
+    );
   };
 
   const swipe = (target: HTMLElement, distance: number) => {
@@ -76,6 +78,7 @@ describe('SnackBarService', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     overlay.replaceChildren();
   });
 
@@ -153,6 +156,28 @@ describe('SnackBarService', () => {
       expect(service.height()).toBe(0);
     });
 
+    it('should follow a toast that changes its height while it is open', () => {
+      let resized!: () => void;
+      const observe = vi.fn();
+      const disconnect = vi.fn();
+      vi.stubGlobal(
+        'ResizeObserver',
+        vi.fn(function (callback: () => void) {
+          resized = callback;
+          return { observe, disconnect };
+        }),
+      );
+      const { ref, container } = openToast();
+      expect(observe).toHaveBeenCalledWith(container);
+
+      container.getBoundingClientRect = () => new DOMRect(0, 0, TOAST_WIDTH, 72);
+      resized();
+      expect(service.height()).toBe(72);
+
+      ref.dismissed.next();
+      expect(disconnect).toHaveBeenCalled();
+    });
+
     it('should keep the next toast when the one it replaced finishes leaving', () => {
       const first = openToast('First');
       service.show('Second');
@@ -166,18 +191,27 @@ describe('SnackBarService', () => {
   });
 
   describe('swipe to dismiss', () => {
-    it('should dismiss a toast swiped far enough to either side', () => {
-      const right = openToast('Right');
-      swipe(right.surface, TOAST_WIDTH * 0.5);
+    it.each([
+      ['right', 1],
+      ['left', -1],
+    ])('should dismiss a toast swiped half its width to the %s, and send it off that side', (_side, direction) => {
+      const { ref, surface } = openToast();
 
-      expect(right.ref.dismiss).toHaveBeenCalled();
+      swipe(surface, direction * TOAST_WIDTH * 0.5);
 
-      right.container.remove();
-      right.ref.dismissed.next();
-      const left = openToast('Left');
-      swipe(left.surface, -TOAST_WIDTH * 0.5);
+      expect(ref.dismiss).toHaveBeenCalled();
+      expect(surface.style.transform).toBe(`translateX(${direction * TOAST_WIDTH}px)`);
+      expect(surface.style.opacity).toBe('0');
+    });
 
-      expect(left.ref.dismiss).toHaveBeenCalled();
+    it('should move and fade the toast with the finger', () => {
+      const { surface } = openToast();
+
+      pointer(surface, 'pointerdown', 100);
+      pointer(surface, 'pointermove', 160);
+
+      expect(surface.style.transform).toBe('translateX(60px)');
+      expect(Number(surface.style.opacity)).toBeCloseTo(0.8);
     });
 
     it('should snap a short swipe back and keep the toast', () => {
@@ -187,6 +221,40 @@ describe('SnackBarService', () => {
 
       expect(ref.dismiss).not.toHaveBeenCalled();
       expect(surface.style.transform).toBe('');
+      expect(surface.style.opacity).toBe('');
+    });
+
+    it('should stop following the finger once it is lifted', () => {
+      const { surface } = openToast();
+      swipe(surface, 30);
+
+      pointer(surface, 'pointermove', 200);
+
+      expect(surface.style.transform).toBe('');
+    });
+
+    it('should take the next touch for a tap again after a swipe that snapped back', () => {
+      const { surface } = openToast();
+      swipe(surface, 30);
+
+      pointer(surface, 'pointerdown', 100);
+      pointer(surface, 'pointermove', 103);
+
+      expect(surface.style.transform).toBe('');
+    });
+
+    it.each([
+      ['a second finger', { isPrimary: false }],
+      ['the right mouse button', { button: 2 }],
+    ])('should ignore a swipe with %s', (_case, init) => {
+      const { ref, surface } = openToast();
+
+      pointer(surface, 'pointerdown', 100, init);
+      pointer(surface, 'pointermove', 300, init);
+      pointer(surface, 'pointerup', 300, init);
+
+      expect(surface.style.transform).toBe('');
+      expect(ref.dismiss).not.toHaveBeenCalled();
     });
 
     it('should leave a tap alone so the Close button still gets it', () => {
@@ -196,6 +264,15 @@ describe('SnackBarService', () => {
 
       expect(ref.dismiss).not.toHaveBeenCalled();
       expect(container.setPointerCapture).not.toHaveBeenCalled();
+    });
+
+    it('should capture the pointer once the press becomes a swipe, so it can leave the toast', () => {
+      const { container, surface } = openToast();
+
+      pointer(surface, 'pointerdown', 100);
+      pointer(surface, 'pointermove', 130);
+
+      expect(container.setPointerCapture).toHaveBeenCalledWith(1);
     });
 
     it('should snap back when the browser cancels the gesture', () => {
