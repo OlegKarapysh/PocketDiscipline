@@ -87,7 +87,6 @@ export class DataImportPage {
     if (file) await this.selectFile(file);
   }
 
-  /** Checks a backup from the picker or from Google Drive; a later selection supersedes an earlier one. */
   async selectFile(file: File): Promise<void> {
     if (this.safetyBusy() || ['confirming', 'replacing', 'success'].includes(this.state())) return;
     const generation = ++this.generation;
@@ -116,7 +115,6 @@ export class DataImportPage {
     }
   }
 
-  /** Tries a passphrase on the locked backup; a wrong one keeps it locked for another try (FR-015). */
   async unlock(passphrase: string): Promise<void> {
     const locked = this.locked();
     if (this.state() !== 'locked' || !locked) return;

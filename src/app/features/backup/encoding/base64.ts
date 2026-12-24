@@ -20,7 +20,6 @@ export function encodeBase64(bytes: Uint8Array): string {
 }
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-// The 6-bit value of each ASCII character, -1 outside the alphabet.
 const CHARACTER_VALUES = Int8Array.from({ length: 128 }, (_, code) => ALPHABET.indexOf(String.fromCharCode(code)));
 
 /**

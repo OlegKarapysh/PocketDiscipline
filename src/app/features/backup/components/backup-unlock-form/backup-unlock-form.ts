@@ -16,7 +16,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { PASSPHRASE_MAX_LENGTH } from '../../constants/backup-encryption.const';
 
-/** The restore prompt for a locked backup: one passphrase field and "Unlock". */
 @Component({
   imports: [FormField, FormRoot, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule],
   selector: 'app-backup-unlock-form',
@@ -25,7 +24,6 @@ import { PASSPHRASE_MAX_LENGTH } from '../../constants/backup-encryption.const';
 })
 export class BackupUnlockForm {
   readonly disabled = input(false);
-  /** Shown under the field; when it appears, the typed text is selected so it can be retyped at once. */
   readonly error = input<string>();
   readonly unlock = output<string>();
 

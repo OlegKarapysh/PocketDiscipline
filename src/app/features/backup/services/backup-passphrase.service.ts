@@ -10,10 +10,6 @@ export class BackupPassphraseService {
   private readonly dialog = inject(MatDialog);
   private readonly setting = inject(BackupEncryptionSettingService);
 
-  /**
-   * How the next backup is written: plain at once while "Encrypt backups" is off, otherwise with the
-   * passphrase typed twice in the dialog. Undefined when the dialog is cancelled. Keeps nothing.
-   */
   async forBackup(): Promise<BackupProtection | undefined> {
     if (!this.setting.enabled()) return { encrypted: false };
     const passphrase = await firstValueFrom(
