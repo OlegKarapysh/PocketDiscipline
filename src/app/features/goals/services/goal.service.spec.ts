@@ -256,6 +256,16 @@ describe('GoalService', () => {
       expect(await balance()).toBe(startingBalance);
     });
 
+    it.each([Number.NaN, 12.5])('should leave a goal active when its stored reward is %s', async (rewardValue) => {
+      const goal = { ...storedGoal({ status: GOAL_STATUS.ACTIVE, completedAt: null }), rewardValue };
+      await db.goals.add(goal);
+
+      await expect(service.completeGoal('goal-123')).rejects.toThrow('whole number of hryvnias');
+
+      expect(await db.goals.get('goal-123')).toEqual(goal);
+      expect(await balance()).toBe(startingBalance);
+    });
+
     it('should credit the reward once when the goal is completed twice at the same time', async () => {
       await db.goals.add(storedGoal({ status: GOAL_STATUS.ACTIVE, completedAt: null }));
 

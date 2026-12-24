@@ -21,10 +21,6 @@ export class PomodoroStorageService {
     });
   }
 
-  async getSession(id: string): Promise<PomodoroSession | undefined> {
-    return await this.db.pomodoroSessions.get(id);
-  }
-
   /** The sessions left active, latest first. More than one only in data from before `startSession` checked. */
   async getActiveSessions(): Promise<PomodoroSession[]> {
     return await this.db.pomodoroSessions
@@ -61,9 +57,5 @@ export class PomodoroStorageService {
         endTime: Date.now(),
       });
     });
-  }
-
-  async deleteSession(id: string): Promise<void> {
-    await this.db.pomodoroSessions.delete(id);
   }
 }

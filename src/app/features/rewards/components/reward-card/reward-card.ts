@@ -9,6 +9,7 @@ import type { RewardItem } from '../../../../core/models/reward.model';
 import type { RewardCategory } from '../../../../core/models/reward-category.model';
 import { Amount } from '../../../../shared/components/amount/amount';
 import { Badge } from '../../../../shared/components/badge/badge';
+import { UNCATEGORIZED_LABEL } from '../../constants/uncategorized-label.const';
 
 @Component({
   selector: 'app-reward-card',
@@ -30,6 +31,8 @@ export class RewardCard {
   readonly currentBalance = input<number>(0);
   readonly category = input<RewardCategory | undefined>(undefined);
   readonly claiming = input(false);
+
+  readonly uncategorizedLabel = UNCATEGORIZED_LABEL;
 
   readonly claim = output<RewardItem>();
   readonly edit = output<RewardItem>();

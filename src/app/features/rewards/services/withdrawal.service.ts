@@ -115,8 +115,4 @@ export class WithdrawalService {
     const last = await this.db.withdrawals.orderBy('timestamp').last();
     return last?.categoryId;
   }
-
-  async getWithdrawalById(id: string): Promise<WithdrawalRecord | undefined> {
-    return this.db.withdrawals.get(id);
-  }
 }

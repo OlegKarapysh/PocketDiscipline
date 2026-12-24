@@ -31,10 +31,6 @@ export class RewardsService {
     );
   }
 
-  async getRewardById(id: string): Promise<RewardItem | undefined> {
-    return this.db.rewards.get(id);
-  }
-
   async createReward(dto: CreateRewardDto): Promise<RewardItem> {
     if (dto.cost <= 0 || !Number.isFinite(dto.cost)) {
       throw new Error('Reward cost must be greater than zero');

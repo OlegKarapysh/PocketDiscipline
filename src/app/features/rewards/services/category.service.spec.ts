@@ -44,17 +44,6 @@ describe('CategoryService', () => {
     expect(categories).toEqual(expect.arrayContaining([generalCategory, foodCategory]));
   });
 
-  it('should return fallback category successfully', async () => {
-    const fallback = await service.getFallbackCategory();
-    expect(fallback.id).toBe(FALLBACK_CATEGORY_ID);
-    expect(fallback.name).toBe('General');
-  });
-
-  it('should throw if fallback category is missing', async () => {
-    await db.rewardCategories.delete(FALLBACK_CATEGORY_ID);
-    await expect(service.getFallbackCategory()).rejects.toThrow('Category not found');
-  });
-
   it('should create a custom category with generated id and defaults', async () => {
     const created = await service.createCategory({
       name: '  Gym & Sports  ',

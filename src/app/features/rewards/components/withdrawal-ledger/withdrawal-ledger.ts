@@ -20,6 +20,7 @@ import { Amount } from '../../../../shared/components/amount/amount';
 import { Badge } from '../../../../shared/components/badge/badge';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 import { MONEY_FORMAT } from '../../../../shared/constants/money-format.const';
+import { UNCATEGORIZED_LABEL } from '../../constants/uncategorized-label.const';
 
 const EMPTY_FILTER_FORM = { searchQuery: '', categoryId: '', startDate: '', endDate: '' };
 
@@ -111,7 +112,7 @@ export class WithdrawalLedger {
         withdrawal,
         color: category?.color,
         icon: category?.icon ?? 'category',
-        categoryName: category?.name ?? 'Uncategorized',
+        categoryName: category?.name ?? UNCATEGORIZED_LABEL,
       };
     });
   });

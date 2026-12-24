@@ -6,6 +6,7 @@ import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
 import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
 import type { RewardCategory } from '../../../core/models/reward-category.model';
+import { FALLBACK_CATEGORY_ID } from '../../../core/constants/initial-reward-categories.const';
 
 describe('SpendingAnalyticsService', () => {
   let service: SpendingAnalyticsService;
@@ -222,7 +223,7 @@ describe('SpendingAnalyticsService', () => {
     expect(result.spendingTrend[0].amount).toBe(0);
   });
 
-  it('should fallback to General and default styling when category is not found in map', () => {
+  it('should fallback to Uncategorized and default styling when category is not found in map', () => {
     const today = new Date();
     const year = today.getFullYear();
     const month = String(today.getMonth() + 1).padStart(2, '0');
@@ -242,11 +243,42 @@ describe('SpendingAnalyticsService', () => {
     const result = service.computeAnalytics('thisMonth', withdrawals, new Map());
 
     expect(result.categoryBreakdown.length).toBe(1);
-    expect(result.categoryBreakdown[0].categoryName).toBe('General');
+    expect(result.categoryBreakdown[0].categoryName).toBe('Uncategorized');
     expect(result.categoryBreakdown[0].color).toBe('#9e9e9e');
     expect(result.categoryBreakdown[0].icon).toBe('category');
     expect(result.categoryBreakdown[0].totalSpent).toBe(50);
     expect(result.categoryBreakdown[0].percentage).toBe(100);
+  });
+
+  it('should keep spending without a category apart from the General category', () => {
+    const general: RewardCategory = {
+      id: FALLBACK_CATEGORY_ID,
+      name: 'General',
+      color: '#6b7280',
+      icon: 'category',
+      isDefault: true,
+      isProtected: true,
+      createdAt: 0,
+    };
+    const spentIn = (categoryId: string, amount: number): WithdrawalRecord => ({
+      id: categoryId,
+      title: 'Spend',
+      amount,
+      categoryId,
+      date: '2026-01-15',
+      timestamp: 1000,
+    });
+
+    const result = service.computeAnalytics(
+      'allTime',
+      [spentIn(FALLBACK_CATEGORY_ID, 300), spentIn('unknown-id', 100)],
+      new Map([[general.id, general]]),
+    );
+
+    expect(result.categoryBreakdown.map((c) => [c.categoryName, c.totalSpent])).toEqual([
+      ['General', 300],
+      ['Uncategorized', 100],
+    ]);
   });
 
   // Kyiv moves its clocks forward on 29 March 2026, so that day is 23 hours long.

@@ -83,11 +83,10 @@ describe('PomodoroStorageService', () => {
     expect(await Dexie.ignoreTransaction(() => balance())).toBe(INITIAL_BALANCE);
   });
 
-  it('should save and retrieve a started session', async () => {
+  it('should save a started session', async () => {
     expect(await service.startSession(session())).toBe(true);
 
     await expect(storedSession()).resolves.toEqual(session());
-    await expect(service.getSession('session-123')).resolves.toEqual(session());
   });
 
   it('should start only one of two sessions started at the same time', async () => {
@@ -164,14 +163,6 @@ describe('PomodoroStorageService', () => {
     });
   });
 
-  it('should delete a session by id', async () => {
-    await db.pomodoroSessions.bulkAdd([session(), session({ id: 'session-456' })]);
-
-    await service.deleteSession('session-123');
-
-    expect(await db.pomodoroSessions.toCollection().primaryKeys()).toEqual(['session-456']);
-  });
-
   it('should retrieve the active sessions, latest first', async () => {
     await db.pomodoroSessions.bulkAdd([
       session({ id: 'middle', startTime: 2000000 }),
@@ -187,11 +178,9 @@ describe('PomodoroStorageService', () => {
 
   it.each([
     ['startSession', () => service.startSession(session())],
-    ['getSession', () => service.getSession('session-123')],
     ['getActiveSessions', () => service.getActiveSessions()],
     ['completeSession', () => service.completeSession('session-123', 25)],
     ['cancelSession', () => service.cancelSession('session-123')],
-    ['deleteSession', () => service.deleteSession('session-123')],
   ])('should reject when %s cannot reach the database', async (_name, operation) => {
     await db.pomodoroSessions.add(session());
     breakDatabase();

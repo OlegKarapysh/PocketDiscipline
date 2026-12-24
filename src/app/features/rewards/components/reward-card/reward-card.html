@@ -6,7 +6,7 @@
 
     <mat-card-title class="card-title">{{ reward().title }}</mat-card-title>
     <mat-card-subtitle class="card-subtitle">
-      {{ category()?.name || 'General' }}
+      {{ category()?.name || uncategorizedLabel }}
     </mat-card-subtitle>
 
     <div class="header-actions">

@@ -138,7 +138,7 @@ describe('RewardCard', () => {
     fixture.detectChanges();
 
     const subtitleEl = fixture.debugElement.query(By.css('.card-subtitle')).nativeElement as HTMLElement;
-    expect(subtitleEl.textContent.trim()).toBe('General');
+    expect(subtitleEl.textContent.trim()).toBe('Uncategorized');
 
     const avatarEl = fixture.debugElement.query(By.css('.category-avatar')).nativeElement as HTMLElement;
     expect(avatarEl.style.backgroundColor).toBe('');

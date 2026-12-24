@@ -1,6 +1,6 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { By } from '@angular/platform-browser';
 import { GoalList } from './goal-list';
 import type { Goal } from '../../../../core/models/goal.model';
@@ -19,6 +19,10 @@ describe('GoalList', () => {
 
     fixture = TestBed.createComponent(GoalList);
     component = fixture.componentInstance;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('should render active goals and empty completed section when none completed', async () => {
@@ -95,6 +99,38 @@ describe('GoalList', () => {
 
     const monthHeaders = fixture.debugElement.queryAll(By.css('.month-group h3'));
     expect(monthHeaders.length).toBe(2);
+  });
+
+  it('should name the months in English whatever the language of the browser', async () => {
+    // Node cannot change its own language, so this formats dates the way a Ukrainian browser does: in
+    // Ukrainian, unless the caller asks for a locale the browser knows. 'default' is not one.
+    const formatInUkrainianBrowser = function (
+      this: Date,
+      locales?: Intl.LocalesArgument,
+      options?: Intl.DateTimeFormatOptions,
+    ): string {
+      const known = Intl.DateTimeFormat.supportedLocalesOf(locales);
+      return new Intl.DateTimeFormat(known.length > 0 ? known : 'uk-UA', options).format(this);
+    };
+    vi.spyOn(Date.prototype, 'toLocaleString').mockImplementation(formatInUkrainianBrowser);
+    vi.spyOn(Date.prototype, 'toLocaleDateString').mockImplementation(formatInUkrainianBrowser);
+
+    const completedGoals: Goal[] = [
+      {
+        id: 'g-1',
+        title: 'do 50 push-ups on fists',
+        rewardValue: 2000,
+        status: GOAL_STATUS.COMPLETED,
+        completedAt: new Date(2026, 7, 25).getTime(),
+        createdAt: 1000,
+      },
+    ];
+    fixture.componentRef.setInput('completedGoals', completedGoals);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const heading = fixture.debugElement.query(By.css('.month-group h3')).nativeElement as HTMLElement;
+    expect(heading.textContent).toBe('August 2026');
   });
 
   it('should forward complete, edit, and delete events when active goal item emits', async () => {

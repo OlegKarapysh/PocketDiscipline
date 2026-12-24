@@ -57,14 +57,6 @@ describe('RewardsService', () => {
     expect(claimed.map((reward) => reward.id)).toEqual(['rew-1']);
   });
 
-  it('should get reward by id', async () => {
-    const found = await service.getRewardById('rew-1');
-    expect(found?.title).toBe('Mechanical Keyboard');
-
-    const notFound = await service.getRewardById('non-existent');
-    expect(notFound).toBeUndefined();
-  });
-
   it('should create a new reward item', async () => {
     const created = await service.createReward({
       title: 'Headphones',
