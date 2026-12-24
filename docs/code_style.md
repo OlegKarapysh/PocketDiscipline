@@ -32,6 +32,9 @@ its anti-example is kept as the record of what was wrong, so the shape is recogn
   `angular-cli` MCP server).
 - **One Class/Enum/Interface per File**: All TypeScript files should contain no more than one
   `class` or `enum` or `interface`. Enforced by `max-classes-per-file`.
+- **Readonly Fields**: A field that is never reassigned is `readonly`: every `inject()`, `input()`,
+  `output()`, `signal()` and `computed()`. Enforced by the lint rules listed under
+  [Lint config notes](#lint-config-notes).
 - **Simplicity**: Code must be simple, readable, and understandable.
 - **Self-Describing Code**: Avoid writing comments. Code must be self-describing. Use comments only
   for explaining non-obvious things (e.g., complex business logic or workarounds).
@@ -108,6 +111,9 @@ review item. Keep it uniform.
 `computed()`, never a field kept in sync by hand. Never mutate a signal's value in place — use
 `set()` / `update()` with a new value.
 
+A service keeps its writable signals private and exposes them with `asReadonly()`, so only the service
+can change its state. `ClockService` and `PomodoroTimerService` are the exemplars.
+
 **Status: swept.** No `[(ngModel)]` two-way binding to a plain field remains anywhere in the app.
 
 **What it looked like.** `withdrawal-ledger.ts` held four plain fields next to three properly
@@ -180,9 +186,9 @@ An `ngOnDestroy` is legitimate only when it releases something Angular does not 
 `Notification` handle, an `AbortController`.
 
 **Status: swept.** No `Subscription` is stored in a field anywhere, and there is not a single
-`.unsubscribe()` call left in `src/`. One `ngOnDestroy` remains, in
-`pomodoro/services/pomodoro-timer.service.ts`, and it is the legitimate kind: it clears an interval
-and removes a `document` listener, neither of which Angular owns.
+`.unsubscribe()` call left in `src/`. No `ngOnDestroy` is left either: the
+two services that own a timer and a `document` listener, `ClockService` and `PomodoroTimerService`,
+release them in `inject(DestroyRef).onDestroy(...)`.
 
 **What it looked like.** `withdrawal-ledger.ts` stacked all three styles in one file:
 
@@ -354,7 +360,8 @@ every one shared, opaque or a domain rule. The count has grown with the app sinc
 changed. Dexie's `'rw'` and `'granted'` are inlined, and snackbar durations
 live only in `SnackBarService`. `DATE_LOCALE_CA` is gone: the local `YYYY-MM-DD` day key has one home,
 `toDateKey()` in `core/dates/date-key.ts`. Use it rather than formatting a date by hand or through a
-locale.
+locale, and `parseDateKey()` and `addDays()` next to it rather than splitting a key or stepping a `Date`
+by hand.
 
 **Anti-examples.** All four of these were live before the sweep:
 
@@ -637,11 +644,16 @@ and a test written only to raise the number is not wanted.
 
 ## Lint config notes
 
-Two entries in `eslint.config.js` exist to serve rules in this document, and should not be removed
+These entries in `eslint.config.js` exist to serve rules in this document, and should not be removed
 without changing the rule here first.
 
 - **`no-restricted-imports`** (see [rule 8](#8-layering)) — bans `features/**` from
   `src/app/core/**`, including `import type`, at `error`. Currently zero violations.
+- **`@typescript-eslint/prefer-readonly`, `@angular-eslint/prefer-signals` and
+  `@angular-eslint/prefer-output-readonly`** keep fields `readonly`: the first covers private fields, the
+  other two the public signals and outputs it does not look at. `prefer-signals` runs with
+  `useTypeChecking`, so it also catches a signal copied from a service
+  (`isActive = this.timerService.isActive`).
 - **`@typescript-eslint/unbound-method: ['error', { ignoreStatic: true }]`**, scoped to
   `src/app/**/*.ts`. It was added for the reactive forms the app used to have.
   `Validators.required` is a _static_ method, so the default rule fired when it was passed by

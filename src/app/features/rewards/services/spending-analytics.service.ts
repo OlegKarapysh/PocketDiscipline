@@ -7,63 +7,34 @@ import type { AnalyticsPeriod } from '../models/analytics-period.type';
 import type { TrendGranularity } from '../models/trend-granularity.type';
 import type { SpendingAnalyticsSummary } from '../models/spending-analytics.model';
 import type { CategorySpendingBreakdown } from '../models/category-spending-breakdown.model';
-import type { SpendingTrendPoint } from '../models/spending-trend-point.model';
 import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
 import type { RewardCategory } from '../../../core/models/reward-category.model';
 import { toDateKey } from '../../../core/dates/date-key';
+import { getPresetDateRange } from '../../../shared/components/period-filter/preset-date-range';
+import { SpendingTrendService } from './spending-trend.service';
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function formatZeroPadded(num: number): string {
-  return String(num).padStart(2, '0');
-}
+const TREND_GRANULARITY: Readonly<Record<AnalyticsPeriod, TrendGranularity>> = {
+  thisMonth: 'daily',
+  last30: 'daily',
+  thisYear: 'monthly',
+  allTime: 'monthly',
+};
 
 @Service()
 export class SpendingAnalyticsService {
   private readonly db = inject(DbService);
+  private readonly trend = inject(SpendingTrendService);
 
   getAnalytics(period: AnalyticsPeriod): Observable<SpendingAnalyticsSummary> {
     return from(
       liveQuery(async () => {
         const now = new Date();
-        const todayStr = toDateKey(now);
-
-        let startDate: string | undefined;
-        let endDate: string | undefined = todayStr;
-
-        if (period === 'thisMonth') {
-          startDate = `${now.getFullYear()}-${formatZeroPadded(now.getMonth() + 1)}-01`;
-        } else if (period === 'last30') {
-          const past30 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (30 - 1));
-          startDate = toDateKey(past30);
-        } else if (period === 'thisYear') {
-          startDate = `${now.getFullYear()}-01-01`;
-          endDate = `${now.getFullYear()}-12-31`;
-        } else {
-          startDate = undefined;
-          endDate = undefined;
-        }
-
-        let withdrawalsPromise;
-        if (startDate && endDate) {
-          withdrawalsPromise = this.db.withdrawals.where('date').between(startDate, endDate, true, true).toArray();
-        } else if (startDate) {
-          withdrawalsPromise = this.db.withdrawals.where('date').aboveOrEqual(startDate).toArray();
-        } else if (endDate) {
-          withdrawalsPromise = this.db.withdrawals.where('date').belowOrEqual(endDate).toArray();
-        } else {
-          withdrawalsPromise = this.db.withdrawals.toArray();
-        }
-
-        const [allWithdrawals, allCategories] = await Promise.all([
-          withdrawalsPromise,
+        const [withdrawals, categories] = await Promise.all([
+          this.withdrawalsIn(period, toDateKey(now)),
           this.db.rewardCategories.toArray(),
         ]);
-
-        const categoryMap = new Map<string, RewardCategory>();
-        allCategories.forEach((cat) => categoryMap.set(cat.id, cat));
-
-        return this.computeAnalytics(period, allWithdrawals, categoryMap, now);
+        const categoryMap = new Map(categories.map((category) => [category.id, category]));
+        return this.computeAnalytics(period, withdrawals, categoryMap, now);
       }),
     );
   }
@@ -74,14 +45,6 @@ export class SpendingAnalyticsService {
     categoryMap: Map<string, RewardCategory>,
     now: Date = new Date(),
   ): SpendingAnalyticsSummary {
-    let granularity: TrendGranularity;
-
-    if (period === 'thisMonth' || period === 'last30') {
-      granularity = 'daily';
-    } else {
-      granularity = 'monthly';
-    }
-
     const totalSpent = withdrawals.reduce((sum, w) => sum + w.amount, 0);
     const withdrawalCount = withdrawals.length;
 
@@ -106,123 +69,34 @@ export class SpendingAnalyticsService {
       })
       .sort((a, b) => b.totalSpent - a.totalSpent);
 
-    const spendingTrend = this.generateSpendingTrend(period, granularity, withdrawals, now);
-
     return {
       period,
-      granularity,
+      granularity: TREND_GRANULARITY[period],
       totalSpent,
       withdrawalCount,
       categoryBreakdown,
-      spendingTrend,
+      spendingTrend: this.trend.trendFor(period, withdrawals, now),
     };
   }
 
-  private generateSpendingTrend(
-    period: AnalyticsPeriod,
-    granularity: TrendGranularity,
-    withdrawals: WithdrawalRecord[],
-    now: Date,
-  ): SpendingTrendPoint[] {
-    if (granularity === 'daily') {
-      return this.generateDailyTrend(period, withdrawals, now);
-    }
-    return this.generateMonthlyTrend(period, withdrawals, now);
+  private withdrawalsIn(period: AnalyticsPeriod, today: string): Promise<WithdrawalRecord[]> {
+    const range = this.rangeOf(period, today);
+    return range
+      ? this.db.withdrawals.where('date').between(range.startDate, range.endDate, true, true).toArray()
+      : this.db.withdrawals.toArray();
   }
 
-  private generateDailyTrend(
-    period: AnalyticsPeriod,
-    withdrawals: WithdrawalRecord[],
-    now: Date,
-  ): SpendingTrendPoint[] {
-    const dailyMap = new Map<string, number>();
-    withdrawals.forEach((w) => {
-      dailyMap.set(w.date, (dailyMap.get(w.date) ?? 0) + w.amount);
-    });
-
-    const points: SpendingTrendPoint[] = [];
-
-    if (period === 'last30') {
-      for (let i = 30 - 1; i >= 0; i--) {
-        // Calendar days, not 24-hour steps: a DST change makes one day 23 or 25 hours long.
-        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-        const dateStr = toDateKey(d);
-        const label = `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
-        points.push({
-          dateOrMonth: dateStr,
-          label,
-          amount: dailyMap.get(dateStr) ?? 0,
-        });
-      }
-    } else {
-      const year = now.getFullYear();
-      const month = now.getMonth();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dateStr = `${year}-${formatZeroPadded(month + 1)}-${formatZeroPadded(day)}`;
-        const label = `${day} ${MONTH_NAMES[month]}`;
-        points.push({
-          dateOrMonth: dateStr,
-          label,
-          amount: dailyMap.get(dateStr) ?? 0,
-        });
-      }
+  // The first and last day a period covers, or null for all time.
+  private rangeOf(period: AnalyticsPeriod, today: string): { startDate: string; endDate: string } | null {
+    switch (period) {
+      case 'thisMonth':
+        return { startDate: `${today.slice(0, 7)}-01`, endDate: today };
+      case 'last30':
+        return getPresetDateRange('last30', today);
+      case 'thisYear':
+        return { startDate: `${today.slice(0, 4)}-01-01`, endDate: `${today.slice(0, 4)}-12-31` };
+      case 'allTime':
+        return null;
     }
-
-    return points;
-  }
-
-  private generateMonthlyTrend(
-    period: AnalyticsPeriod,
-    withdrawals: WithdrawalRecord[],
-    now: Date,
-  ): SpendingTrendPoint[] {
-    const monthlyMap = new Map<string, number>();
-    withdrawals.forEach((w) => {
-      const monthKey = w.date.substring(0, 7);
-      monthlyMap.set(monthKey, (monthlyMap.get(monthKey) ?? 0) + w.amount);
-    });
-
-    const points: SpendingTrendPoint[] = [];
-
-    if (period === 'thisYear') {
-      const year = now.getFullYear();
-      for (let month = 0; month < 12; month++) {
-        const monthKey = `${year}-${formatZeroPadded(month + 1)}`;
-        const label = MONTH_NAMES[month];
-        points.push({
-          dateOrMonth: monthKey,
-          label,
-          amount: monthlyMap.get(monthKey) ?? 0,
-        });
-      }
-    } else {
-      const sortedKeys = Array.from(monthlyMap.keys()).sort();
-      if (sortedKeys.length === 0) {
-        const year = now.getFullYear();
-        const month = now.getMonth();
-        const monthKey = `${year}-${formatZeroPadded(month + 1)}`;
-        return [
-          {
-            dateOrMonth: monthKey,
-            label: `${MONTH_NAMES[month]} '${String(year).slice(-2)}`,
-            amount: 0,
-          },
-        ];
-      }
-
-      for (const monthKey of sortedKeys) {
-        const [yStr, mStr] = monthKey.split('-');
-        const monthIdx = parseInt(mStr, 10) - 1;
-        const shortYear = yStr.slice(-2);
-        points.push({
-          dateOrMonth: monthKey,
-          label: `${MONTH_NAMES[monthIdx]} '${shortYear}`,
-          amount: monthlyMap.get(monthKey) ?? 0,
-        });
-      }
-    }
-
-    return points;
   }
 }

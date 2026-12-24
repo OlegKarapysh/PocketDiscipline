@@ -11,8 +11,8 @@ const ERROR_DUPLICATE_GOAL_TITLE = 'A goal with this title already exists.';
 const ERROR_UNDO_DUPLICATE_GOAL_TITLE = 'Cannot undo: an active goal already has this title.';
 @Service()
 export class GoalService {
-  private db = inject(DbService);
-  private userService = inject(UserService);
+  private readonly db = inject(DbService);
+  private readonly userService = inject(UserService);
 
   getActiveGoals(): Observable<Goal[]> {
     return from(

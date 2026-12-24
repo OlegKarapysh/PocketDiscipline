@@ -11,6 +11,7 @@ import type { JarImportResult } from '../../models/jar-import-result.model';
 import type { JarImportSuggestion } from '../../models/jar-import-suggestion.model';
 import type { JarReviewRow } from '../../models/jar-review-row.model';
 import type { JarStatementRow } from '../../models/jar-statement-row.model';
+import { JarImportSuggestionService } from '../../services/jar-import-suggestion.service';
 import { JarImportService } from '../../services/jar-import.service';
 import { JarStatementParserService } from '../../services/jar-statement-parser.service';
 
@@ -23,10 +24,11 @@ const COUNT_FORMAT = new Intl.NumberFormat('en-US');
   templateUrl: './jar-import-page.html',
 })
 export class JarImportPage {
-  private parser = inject(JarStatementParserService);
-  private importService = inject(JarImportService);
-  private snackBar = inject(SnackBarService);
-  private router = inject(Router);
+  private readonly parser = inject(JarStatementParserService);
+  private readonly suggestions = inject(JarImportSuggestionService);
+  private readonly importService = inject(JarImportService);
+  private readonly snackBar = inject(SnackBarService);
+  private readonly router = inject(Router);
 
   readonly fileName = signal<string | null>(null);
   readonly error = signal<string | null>(null);
@@ -47,7 +49,7 @@ export class JarImportPage {
     this.error.set(null);
     try {
       const rows = this.parser.parse(await file.text());
-      this.suggestion.set(await this.importService.suggest(rows));
+      this.suggestion.set(await this.suggestions.suggest(rows));
       this.statement.set(rows);
     } catch (e: unknown) {
       this.error.set(e instanceof Error ? e.message : 'The file could not be read.');

@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import type { DailyScore } from '../../../../core/models/daily-score.model';
-import { toDateKey } from '../../../../core/dates/date-key';
+import { addDays, toDateKey } from '../../../../core/dates/date-key';
 import { StatCard } from '../../../../shared/components/stat-card/stat-card';
 
 @Component({
@@ -28,13 +28,9 @@ export class ScoresStats {
   readonly currentStreak = computed<number>(() => {
     const latest = this.latestScore();
     if (latest) {
-      const today = new Date();
-      const todayStr = toDateKey(today);
-      const yesterday = new Date();
-      yesterday.setDate(today.getDate() - 1);
-      const yesterdayStr = toDateKey(yesterday);
+      const today = toDateKey(new Date());
 
-      if (latest.date === todayStr || latest.date === yesterdayStr) {
+      if (latest.date === today || latest.date === addDays(today, -1)) {
         return latest.streakAtThisDay;
       }
     }

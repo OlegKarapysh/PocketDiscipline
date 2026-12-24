@@ -1,61 +1,54 @@
-import type { OnDestroy } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { Service, computed, signal, inject, DestroyRef } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, from, of } from 'rxjs';
+import { PomodoroAnnouncementService } from './pomodoro-announcement.service';
 import { PomodoroStorageService } from './pomodoro-storage.service';
-import { DEFAULT_RATES, PomodoroRewardRateService } from './pomodoro-reward-rate.service';
-import type { PomodoroRewardRates } from '../models/pomodoro-reward-rates.type';
+import { PomodoroRewardRateService } from './pomodoro-reward-rate.service';
+import { PomodoroRewardService } from './pomodoro-reward.service';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
-import type { NotificationContent } from '../../../core/models/notification-content.model';
 import { EngagementType } from '../../../core/models/engagement-type.enum';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
-import { CelebrationService } from '../../../shared/services/celebration.service';
 import { BrowserNotificationService } from '../../../core/services/browser-notification.service';
 import { SnackBarService } from '../../../shared/services/snack-bar.service';
-import { MONEY_FORMAT } from '../../../shared/constants/money-format.const';
 import type { TimerConfig } from '../models/timer-config.model';
-
-export type { TimerConfig };
 
 const DEFAULT_DURATION_MINUTES = 25;
 
-// Each tier multiplies the rate of a 25-minute session. Checked top-down: the first tier whose minimum the session reaches sets the multiplier.
-const REWARD_TIERS: readonly { minMinutes: number; multiplier: number }[] = [
-  { minMinutes: 80, multiplier: 3 },
-  { minMinutes: 50, multiplier: 2 },
-  { minMinutes: 25, multiplier: 1 },
-  { minMinutes: 15, multiplier: 0.5 },
-];
-
-const COMPLETION_TITLE = 'Pomodoro complete';
-const NOTIFICATION_TAG = 'pomodoro';
-
 @Service()
-export class PomodoroTimerService implements OnDestroy {
-  durationMinutes = signal<number>(DEFAULT_DURATION_MINUTES);
-  engagementType = signal<EngagementType>(EngagementType.WORK);
+export class PomodoroTimerService {
+  private readonly storage = inject(PomodoroStorageService);
+  private readonly rewardRates = inject(PomodoroRewardRateService);
+  private readonly rewards = inject(PomodoroRewardService);
+  private readonly announcement = inject(PomodoroAnnouncementService);
+  private readonly notifications = inject(BrowserNotificationService);
+  private readonly snackBar = inject(SnackBarService);
+  private readonly document = inject(DOCUMENT);
 
-  isActive = signal<boolean>(false);
+  private readonly durationMinutesState = signal(DEFAULT_DURATION_MINUTES);
+  private readonly engagementTypeState = signal(EngagementType.WORK);
+  private readonly isActiveState = signal(false);
+  private readonly isRestoringState = signal(true);
+  private readonly timeRemainingState = signal(DEFAULT_DURATION_MINUTES * 60);
+  private readonly currentSessionIdState = signal<string | null>(null);
+
+  readonly durationMinutes = this.durationMinutesState.asReadonly();
+  readonly engagementType = this.engagementTypeState.asReadonly();
+  readonly isActive = this.isActiveState.asReadonly();
   // True until the session left running before a reload has been restored; Start waits for it.
-  isRestoring = signal<boolean>(true);
-  timeRemaining = signal<number>(DEFAULT_DURATION_MINUTES * 60);
-  currentSessionId = signal<string | null>(null);
+  readonly isRestoring = this.isRestoringState.asReadonly();
+  // In seconds.
+  readonly timeRemaining = this.timeRemainingState.asReadonly();
+  readonly currentSessionId = this.currentSessionIdState.asReadonly();
 
   private timerInterval: ReturnType<typeof setInterval> | null = null;
   private expectedEndTime = 0;
-  private backgroundTimeStart: number | null = null;
+  private wasHidden = false;
   private isDestroyed = false;
   private replacementHeld = false;
   private generation = 0;
   private completingGeneration: number | undefined;
   private readonly pending = new Set<Promise<void>>();
-
-  private storage = inject(PomodoroStorageService);
-  private rewardRates = inject(PomodoroRewardRateService);
-  private celebration = inject(CelebrationService);
-  private notifications = inject(BrowserNotificationService);
-  private snackBar = inject(SnackBarService);
-  private destroyRef = inject(DestroyRef);
 
   // A failed read shows no reward rather than a default the user may have changed.
   private readonly rates = toSignal(
@@ -70,61 +63,45 @@ export class PomodoroTimerService implements OnDestroy {
   // What the configured (or running) session pays at the current rates; undefined until the rates load.
   readonly reward = computed(() => {
     const rates = this.rates();
-    return rates === undefined ? undefined : this.rewardAt(rates, this.durationMinutes(), this.engagementType());
+    return rates === undefined
+      ? undefined
+      : this.rewards.rewardAt(rates, this.durationMinutes(), this.engagementType());
   });
 
   constructor() {
     void this.track(() => this.restoreActiveSession());
 
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', this.handleVisibilityChange);
-    }
+    this.document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
-    this.destroyRef.onDestroy(() => {
-      this.cleanup();
+    inject(DestroyRef).onDestroy(() => {
+      this.isDestroyed = true;
+      this.generation++;
+      this.clearInterval();
+      this.document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     });
   }
 
-  ngOnDestroy(): void {
-    this.cleanup();
-  }
-
-  private cleanup(): void {
-    this.isDestroyed = true;
-    this.generation++;
-    this.clearInterval();
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
-    }
-  }
-
-  private handleVisibilityChange = (): void => {
+  private readonly handleVisibilityChange = (): void => {
     if (this.isDestroyed || this.replacementHeld) {
       return;
     }
 
-    if (document.visibilityState === 'visible') {
-      void this.closeCompletionNotification();
-      if (this.backgroundTimeStart && this.isActive()) {
-        const remaining = Math.round((this.expectedEndTime - Date.now()) / 1000);
-        if (remaining <= 0) {
-          this.timeRemaining.set(0);
-          this.triggerCompleteSession();
-        } else {
-          this.timeRemaining.set(remaining);
-        }
-        this.backgroundTimeStart = null;
+    if (this.document.visibilityState === 'visible') {
+      void this.announcement.closeNotification();
+      if (this.wasHidden && this.isActive()) {
+        this.updateCountdown();
+        this.wasHidden = false;
       }
     } else if (this.isActive()) {
-      this.backgroundTimeStart = Date.now();
+      this.wasHidden = true;
     }
   };
 
   setConfig(config: TimerConfig): void {
     if (this.isActive() || this.replacementHeld) return;
-    this.durationMinutes.set(config.durationMinutes);
-    this.engagementType.set(config.engagementType);
-    this.timeRemaining.set(config.durationMinutes * 60);
+    this.durationMinutesState.set(config.durationMinutes);
+    this.engagementTypeState.set(config.engagementType);
+    this.timeRemainingState.set(config.durationMinutes * 60);
   }
 
   startTimer(): Promise<void> {
@@ -139,8 +116,8 @@ export class PomodoroTimerService implements OnDestroy {
     const valid = this.operationGuard();
 
     const id = crypto.randomUUID();
-    this.currentSessionId.set(id);
-    this.isActive.set(true);
+    this.currentSessionIdState.set(id);
+    this.isActiveState.set(true);
 
     this.expectedEndTime = Date.now() + this.timeRemaining() * 1000;
 
@@ -196,15 +173,23 @@ export class PomodoroTimerService implements OnDestroy {
       return;
     }
     this.timerInterval = setInterval(() => {
-      const remaining = Math.round((this.expectedEndTime - Date.now()) / 1000);
-
-      if (remaining <= 0) {
-        this.timeRemaining.set(0);
-        this.triggerCompleteSession();
-      } else {
-        this.timeRemaining.set(remaining);
-      }
+      this.updateCountdown();
     }, 1000);
+  }
+
+  private updateCountdown(): void {
+    const remaining = this.secondsLeft();
+    if (remaining <= 0) {
+      this.timeRemainingState.set(0);
+      this.triggerCompleteSession();
+    } else {
+      this.timeRemainingState.set(remaining);
+    }
+  }
+
+  // Zero or less once the time has run out.
+  private secondsLeft(): number {
+    return Math.round((this.expectedEndTime - Date.now()) / 1000);
   }
 
   private triggerCompleteSession(): void {
@@ -230,23 +215,12 @@ export class PomodoroTimerService implements OnDestroy {
     const engagementType = this.engagementType();
     const durationMinutes = this.durationMinutes();
     try {
-      const reward = await this.calculateReward(durationMinutes, engagementType);
+      const reward = await this.rewards.currentReward(durationMinutes, engagementType);
       if (!valid() || !(await this.storage.completeSession(id, reward, valid)) || !valid()) return;
 
-      await this.notifications
-        .show(COMPLETION_TITLE, this.completionNotification(reward, engagementType))
-        .catch((err: unknown) => {
-          console.error('Failed to show notification:', err);
-        });
-
+      await this.announcement.notify(reward, engagementType);
       if (!valid()) return;
-      this.celebration
-        .show({
-          title: COMPLETION_TITLE,
-          subtitle: `Great job focusing on your ${engagementType} session.`,
-          amount: reward,
-        })
-        .subscribe();
+      this.announcement.celebrate(reward, engagementType);
     } catch (err: unknown) {
       this.snackBar.error(err, 'Failed to save completed session reward.');
     } finally {
@@ -257,29 +231,9 @@ export class PomodoroTimerService implements OnDestroy {
 
   private resetTimer(): void {
     this.clearInterval();
-    this.isActive.set(false);
-    this.currentSessionId.set(null);
-    this.timeRemaining.set(this.durationMinutes() * 60);
-  }
-
-  private async calculateReward(duration: number, type: EngagementType): Promise<number> {
-    return this.rewardAt(await this.rewardRates.getRates(), duration, type);
-  }
-
-  private rewardAt(rates: Partial<PomodoroRewardRates>, duration: number, type: EngagementType): number {
-    const multiplier = REWARD_TIERS.find((tier) => duration >= tier.minMinutes)?.multiplier ?? 0;
-    const base = rates[type] ?? DEFAULT_RATES[type];
-    const reward = Math.trunc(base * multiplier);
-    return Number.isFinite(reward) && reward >= 0 ? reward : 0;
-  }
-
-  private completionNotification(reward: number, type: EngagementType): NotificationContent {
-    return {
-      body: `You earned ${MONEY_FORMAT.format(reward)} ₴ for your ${type} session.`,
-      icon: 'icons/icon-192x192.png',
-      page: 'pomodoro',
-      tag: NOTIFICATION_TAG,
-    };
+    this.isActiveState.set(false);
+    this.currentSessionIdState.set(null);
+    this.timeRemainingState.set(this.durationMinutes() * 60);
   }
 
   private async restoreActiveSession(): Promise<void> {
@@ -293,20 +247,17 @@ export class PomodoroTimerService implements OnDestroy {
       const orphaned = sessions.slice(1);
 
       if (active) {
-        const expectedEnd = active.startTime + active.durationMinutes * 60 * 1000;
-        const remaining = Math.round((expectedEnd - Date.now()) / 1000);
+        this.expectedEndTime = active.startTime + active.durationMinutes * 60 * 1000;
+        this.durationMinutesState.set(active.durationMinutes);
+        this.engagementTypeState.set(active.engagementType);
+        this.currentSessionIdState.set(active.id);
 
-        this.durationMinutes.set(active.durationMinutes);
-        this.engagementType.set(active.engagementType);
-        this.currentSessionId.set(active.id);
-
+        const remaining = this.secondsLeft();
         if (remaining <= 0) {
-          this.expectedEndTime = expectedEnd;
           await this.completeSession();
         } else {
-          this.isActive.set(true);
-          this.expectedEndTime = expectedEnd;
-          this.timeRemaining.set(remaining);
+          this.isActiveState.set(true);
+          this.timeRemainingState.set(remaining);
           this.startInterval();
         }
       }
@@ -319,15 +270,7 @@ export class PomodoroTimerService implements OnDestroy {
     } catch (e) {
       console.error('Failed to restore active session:', e);
     } finally {
-      if (valid()) this.isRestoring.set(false);
-    }
-  }
-
-  private async closeCompletionNotification(): Promise<void> {
-    try {
-      await this.notifications.close(NOTIFICATION_TAG);
-    } catch (err: unknown) {
-      console.error('Failed to close the completion notification:', err);
+      if (valid()) this.isRestoringState.set(false);
     }
   }
 
@@ -339,7 +282,7 @@ export class PomodoroTimerService implements OnDestroy {
     if (this.replacementHeld) throw new Error('A data replacement is already in progress.');
     this.replacementHeld = true;
     // Visibility events are ignored while held; release catches up on a change the hold swallowed.
-    const visibilityAtHold = typeof document === 'undefined' ? undefined : document.visibilityState;
+    const visibilityAtHold = this.document.visibilityState;
     this.clearInterval();
     await this.ready();
     let finished = false;
@@ -349,20 +292,20 @@ export class PomodoroTimerService implements OnDestroy {
         finished = true;
         this.generation++;
         this.resetTimer();
-        this.backgroundTimeStart = null;
-        this.isRestoring.set(false);
+        this.wasHidden = false;
+        this.isRestoringState.set(false);
         this.replacementHeld = false;
-        void this.closeCompletionNotification();
+        void this.announcement.closeNotification();
       },
       release: () => {
         if (finished) return;
         finished = true;
         this.replacementHeld = false;
         if (this.isActive()) {
-          this.timeRemaining.set(Math.max(0, Math.round((this.expectedEndTime - Date.now()) / 1000)));
+          this.timeRemainingState.set(Math.max(0, this.secondsLeft()));
           this.startInterval();
         }
-        if (visibilityAtHold !== undefined && document.visibilityState !== visibilityAtHold) {
+        if (this.document.visibilityState !== visibilityAtHold) {
           this.handleVisibilityChange();
         }
       },

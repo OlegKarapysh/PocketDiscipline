@@ -17,8 +17,8 @@ const ERROR_TASK_NOT_FOUND = 'This daily task no longer exists.';
 
 @Service()
 export class DailyTasksService {
-  private db = inject(DbService);
-  private userService = inject(UserService);
+  private readonly db = inject(DbService);
+  private readonly userService = inject(UserService);
 
   private getDiffDays(ts1: number, ts2: number): number {
     const d1 = new Date(ts1);

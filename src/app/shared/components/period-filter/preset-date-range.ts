@@ -1,4 +1,4 @@
-import { toDateKey } from '../../../core/dates/date-key';
+import { addDays, toDateKey } from '../../../core/dates/date-key';
 import type { PeriodFilterValue } from './period-filter-value.model';
 import type { PeriodPreset } from './period-preset.type';
 
@@ -6,8 +6,6 @@ export function getPresetDateRange(
   preset: PeriodPreset,
   todayStr: string = toDateKey(new Date()),
 ): { startDate: string; endDate: string } {
-  const [year, month, day] = todayStr.split('-').map(Number);
-
   let days = 7;
   if (preset === 'last14') {
     days = 14;
@@ -16,10 +14,7 @@ export function getPresetDateRange(
   }
 
   // The range includes today.
-  const startDateObj = new Date(year, month - 1, day - (days - 1));
-  const startDate = toDateKey(startDateObj);
-
-  return { startDate, endDate: todayStr };
+  return { startDate: addDays(todayStr, -(days - 1)), endDate: todayStr };
 }
 
 export function formatShortDate(dateStr: string): string {

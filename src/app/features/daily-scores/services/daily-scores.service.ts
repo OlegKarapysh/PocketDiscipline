@@ -4,20 +4,14 @@ import type { DailyScore } from '../../../core/models/daily-score.model';
 import type { Observable } from 'rxjs';
 import { from, of } from 'rxjs';
 import { CURRENT_USER_ID } from '../../../core/models/user.model';
-import { toDateKey } from '../../../core/dates/date-key';
+import { addDays, toDateKey } from '../../../core/dates/date-key';
 import { getPresetDateRange } from '../../../shared/components/period-filter/preset-date-range';
-import {
-  MAX_STREAK_BONUS,
-  REWARD_GOOD,
-  REWARD_PERFECT,
-  SCORE_GOOD,
-  SCORE_PERFECT,
-  STREAK_BONUS_STEP,
-} from '../constants/daily-score-reward.const';
+import { DailyScoreRewardService } from './daily-score-reward.service';
 
 @Service()
 export class DailyScoresService {
-  private db = inject(DbService);
+  private readonly db = inject(DbService);
+  private readonly scoreReward = inject(DailyScoreRewardService);
 
   getScore(date: string): Observable<DailyScore | undefined> {
     return from(this.db.dailyScores.get(date));
@@ -51,31 +45,16 @@ export class DailyScoresService {
   }
 
   async saveTodayScore(score: number): Promise<{ reward: number; newStreak: number }> {
-    const today = new Date();
-    const todayStr = toDateKey(today);
-
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = toDateKey(yesterday);
-
-    const yesterdayScore = await this.db.dailyScores.get(yesterdayStr);
-    const previousStreak = yesterdayScore ? yesterdayScore.streakAtThisDay : 0;
-
-    let baseReward = 0;
-    let newStreak = 0;
-
-    if (score >= SCORE_GOOD) {
-      baseReward = score === SCORE_PERFECT ? REWARD_PERFECT : REWARD_GOOD;
-      newStreak = previousStreak + 1;
-    }
-
-    const bonusMultiplier = Math.min(previousStreak * STREAK_BONUS_STEP, MAX_STREAK_BONUS);
-    const rewardEarned = baseReward > 0 ? Math.round(baseReward * (1 + bonusMultiplier)) : 0;
+    const today = toDateKey(new Date());
+    const yesterdayScore = await this.db.dailyScores.get(addDays(today, -1));
+    const previousStreak = yesterdayScore?.streakAtThisDay ?? 0;
+    const newStreak = this.scoreReward.nextStreak(score, previousStreak);
+    const rewardEarned = this.scoreReward.rewardFor(score, previousStreak);
 
     const newScore: DailyScore = {
-      date: todayStr,
-      score: score,
-      rewardEarned: rewardEarned,
+      date: today,
+      score,
+      rewardEarned,
       streakAtThisDay: newStreak,
       createdAt: Date.now(),
     };

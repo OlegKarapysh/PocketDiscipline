@@ -33,7 +33,7 @@ interface ReviewModel {
   templateUrl: './jar-review-list.html',
 })
 export class JarReviewList {
-  private parser = inject(JarStatementParserService);
+  private readonly parser = inject(JarStatementParserService);
 
   readonly rows = input.required<JarReviewRow[]>();
   // Folded, as the import service matches them.

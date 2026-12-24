@@ -8,8 +8,8 @@ const REMINDER_MINUTE = 30;
 
 @Service()
 export class DailyScoreReminderService {
-  private notifications = inject(BrowserNotificationService);
-  private dailyScoresService = inject(DailyScoresService);
+  private readonly notifications = inject(BrowserNotificationService);
+  private readonly dailyScoresService = inject(DailyScoresService);
   /** When the reminder comes, for the user to read. */
   readonly time = `${REMINDER_HOUR}:${REMINDER_MINUTE}`;
 

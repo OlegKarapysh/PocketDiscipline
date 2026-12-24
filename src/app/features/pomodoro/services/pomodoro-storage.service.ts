@@ -6,8 +6,8 @@ import { DbService } from '../../../database/db.service';
 
 @Service()
 export class PomodoroStorageService {
-  private db = inject(DbService);
-  private userService = inject(UserService);
+  private readonly db = inject(DbService);
+  private readonly userService = inject(UserService);
 
   /** Saves a new session, unless one is already active: another tab may have started it. */
   async startSession(session: PomodoroSession, canMutate: () => boolean = () => true): Promise<boolean> {

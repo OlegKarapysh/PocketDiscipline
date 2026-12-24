@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject, of } from 'rxjs';
-import type { TimerConfig } from './pomodoro-timer.service';
 import { PomodoroTimerService } from './pomodoro-timer.service';
 import { PomodoroStorageService } from './pomodoro-storage.service';
 import { PomodoroRewardRateService } from './pomodoro-reward-rate.service';
@@ -9,6 +8,7 @@ import { EngagementType } from '../../../core/models/engagement-type.enum';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
 import type { PomodoroRewardRates } from '../models/pomodoro-reward-rates.type';
+import type { TimerConfig } from '../models/timer-config.model';
 import { CelebrationService } from '../../../shared/services/celebration.service';
 import { SnackBarService } from '../../../shared/services/snack-bar.service';
 import { BrowserNotificationService } from '../../../core/services/browser-notification.service';
@@ -72,7 +72,7 @@ describe('PomodoroTimerService', () => {
   });
 
   afterEach(() => {
-    service.ngOnDestroy();
+    TestBed.resetTestingModule();
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -628,7 +628,7 @@ describe('PomodoroTimerService', () => {
       await service.startTimer();
       expect(service.isActive()).toBe(true);
 
-      service.ngOnDestroy();
+      TestBed.resetTestingModule();
 
       const timeAtDestroy = service.timeRemaining();
       await vi.advanceTimersByTimeAsync(5000);
@@ -638,7 +638,7 @@ describe('PomodoroTimerService', () => {
 
     it('should remove visibilitychange event listener on destroy', () => {
       const removeEventListenerSpy = vi.spyOn(document, 'removeEventListener');
-      service.ngOnDestroy();
+      TestBed.resetTestingModule();
       expect(removeEventListenerSpy).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
       removeEventListenerSpy.mockRestore();
     });
@@ -729,7 +729,7 @@ describe('PomodoroTimerService', () => {
 
       expect(failingService.isActive()).toBe(false);
       expect(consoleSpy).toHaveBeenCalledWith('Failed to restore active session:', testError);
-      failingService.ngOnDestroy();
+      TestBed.resetTestingModule();
       consoleSpy.mockRestore();
     });
   });

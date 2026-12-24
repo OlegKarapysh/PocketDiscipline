@@ -27,15 +27,15 @@ import { BackupCard } from '../backup/components/backup-card/backup-card';
   templateUrl: './settings.html',
 })
 export class Settings {
-  private notifications = inject(BrowserNotificationService);
-  private reminder = inject(DailyScoreReminderService);
-  private confirmService = inject(ConfirmService);
-  private purgeService = inject(DatabasePurgeService);
-  private userService = inject(UserService);
-  private dialog = inject(MatDialog);
-  private snackBar = inject(SnackBarService);
-  private router = inject(Router);
-  private destroyRef = inject(DestroyRef);
+  private readonly notifications = inject(BrowserNotificationService);
+  private readonly reminder = inject(DailyScoreReminderService);
+  private readonly confirmService = inject(ConfirmService);
+  private readonly purgeService = inject(DatabasePurgeService);
+  private readonly userService = inject(UserService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(SnackBarService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly user = toSignal(
     (from(this.userService.user$) as Observable<User | undefined>).pipe(

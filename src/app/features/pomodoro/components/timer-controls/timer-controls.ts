@@ -16,10 +16,10 @@ import { Badge } from '../../../../shared/components/badge/badge';
   styleUrl: './timer-controls.scss',
 })
 export class TimerControls {
-  private timerService = inject(PomodoroTimerService);
-  private confirmService = inject(ConfirmService);
-  private snackBar = inject(SnackBarService);
-  private destroyRef = inject(DestroyRef);
+  private readonly timerService = inject(PomodoroTimerService);
+  private readonly confirmService = inject(ConfirmService);
+  private readonly snackBar = inject(SnackBarService);
+  private readonly destroyRef = inject(DestroyRef);
 
   isActive = this.timerService.isActive;
   isRestoring = this.timerService.isRestoring;
