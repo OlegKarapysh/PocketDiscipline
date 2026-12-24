@@ -1,7 +1,6 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { By } from '@angular/platform-browser';
 import { TaskForm } from './task-form';
 import type { DisciplineItem } from '../../../../core/models/discipline-item.model';
 import { DisciplineItemType } from '../../../../core/models/discipline-item-type.enum';
@@ -10,16 +9,32 @@ import { TITLE_MAX_LENGTH } from '../../../../shared/constants/text-length.const
 import { MAX_MONEY_AMOUNT } from '../../../../shared/validators/money-amount';
 
 describe('TaskForm', () => {
-  let component: TaskForm;
   let fixture: ComponentFixture<TaskForm>;
+  let saved: TaskDraft[];
 
-  const inputs = (): HTMLInputElement[] =>
-    fixture.debugElement.queryAll(By.css('input')).map((el) => el.nativeElement as HTMLInputElement);
+  const element = () => fixture.nativeElement as HTMLElement;
+  const inputs = () => Array.from(element().querySelectorAll('input'));
+  const button = (label: string) =>
+    Array.from(element().querySelectorAll<HTMLButtonElement>('button')).find((candidate) =>
+      candidate.textContent.includes(label),
+    )!;
+  const errors = () => Array.from(element().querySelectorAll('mat-error'), (error) => error.textContent.trim());
 
-  const type = async (input: HTMLInputElement, value: string): Promise<void> => {
+  const type = async (input: HTMLInputElement, value: string) => {
     input.value = value;
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    input.dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+  };
+  // Enter submits too, and unlike the button it is not disabled while the form is invalid.
+  const pressEnter = (input: HTMLInputElement) => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  };
+  const open = async (task?: DisciplineItem) => {
+    fixture = TestBed.createComponent(TaskForm);
+    saved = [];
+    fixture.componentInstance.save.subscribe((draft) => saved.push(draft));
+    if (task) fixture.componentRef.setInput('task', task);
     await fixture.whenStable();
   };
 
@@ -28,118 +43,98 @@ describe('TaskForm', () => {
       imports: [TaskForm],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(TaskForm);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+    await open();
   });
 
-  it('should initialize with empty title, default reward 100, and heading "New one-off task"', () => {
-    expect(component.draft()).toEqual({ title: '', rewardValue: 100 });
-    const heading = fixture.debugElement.query(By.css('mat-card-title')).nativeElement as HTMLElement;
-    expect(heading.textContent.trim()).toBe('New one-off task');
+  it('should start a new task without a title and with a reward of 100', () => {
+    expect(element().querySelector('mat-card-title')?.textContent.trim()).toBe('New one-off task');
+    expect(inputs().map((input) => input.value)).toEqual(['', '100']);
+    expect(button('Save task').disabled).toBe(true);
+    expect(button('Delete task')).toBeUndefined();
   });
 
-  it('should emit save with trimmed title and whole-hryvnia reward when Save task is clicked', async () => {
-    const emitted: TaskDraft[] = [];
-    component.save.subscribe((data) => emitted.push(data));
+  it('should save what was typed, with the title trimmed', async () => {
+    const [title, reward] = inputs();
+    await type(title, '  Pay internet bill  ');
+    await type(reward, '150');
 
-    const [titleInput, rewardInput] = inputs();
-    await type(titleInput, '  Pay internet bill  ');
-    await type(rewardInput, '150');
+    button('Save task').click();
 
-    const saveBtn = fixture.debugElement.query(By.css('.actions .save')).nativeElement as HTMLButtonElement;
-    expect(saveBtn.disabled).toBe(false);
-    saveBtn.click();
-
-    expect(emitted).toEqual([{ title: 'Pay internet bill', rewardValue: 150 }]);
+    expect(saved).toEqual([{ title: 'Pay internet bill', rewardValue: 150 }]);
   });
 
-  it('should block saving when title is empty or whitespace-only', async () => {
-    let emitted = false;
-    component.save.subscribe(() => (emitted = true));
+  it.each([
+    ['title', 0],
+    ['reward', 1],
+  ])('should save on Enter in the %s', async (_field, index) => {
+    await type(inputs()[0], 'Pay internet bill');
 
-    const [titleInput] = inputs();
-    await type(titleInput, '   ');
+    pressEnter(inputs()[index]);
 
-    const saveBtn = fixture.debugElement.query(By.css('.actions .save')).nativeElement as HTMLButtonElement;
-    expect(saveBtn.disabled).toBe(true);
-    saveBtn.click();
-
-    expect(emitted).toBe(false);
-    expect(
-      component.taskForm
-        .title()
-        .errors()
-        .map((e) => e.message),
-    ).toEqual(['Title is required']);
+    expect(saved).toEqual([{ title: 'Pay internet bill', rewardValue: 100 }]);
   });
 
-  it('should cap the title input at TITLE_MAX_LENGTH and reject titles over the limit', async () => {
-    let emitted = false;
-    component.save.subscribe(() => (emitted = true));
+  it('should not save a blank title, and say why', async () => {
+    const [title] = inputs();
+    await type(title, '   ');
 
-    const [titleInput] = inputs();
-    expect(titleInput.maxLength).toBe(TITLE_MAX_LENGTH);
+    pressEnter(title);
 
-    await type(titleInput, 'a'.repeat(TITLE_MAX_LENGTH + 1));
-    component.submit();
-
-    expect(emitted).toBe(false);
+    expect(saved).toEqual([]);
+    expect(button('Save task').disabled).toBe(true);
+    expect(errors()).toEqual(['Title is required']);
   });
 
-  it('should accept a title at exactly TITLE_MAX_LENGTH', async () => {
-    const emitted: TaskDraft[] = [];
-    component.save.subscribe((data) => emitted.push(data));
+  it('should accept a title at the limit, and none over it', async () => {
+    const [title] = inputs();
+    expect(title.maxLength).toBe(TITLE_MAX_LENGTH);
 
-    const [titleInput] = inputs();
-    await type(titleInput, 'a'.repeat(TITLE_MAX_LENGTH));
-    component.submit();
+    await type(title, 'a'.repeat(TITLE_MAX_LENGTH + 1));
+    pressEnter(title);
+    expect(saved).toEqual([]);
 
-    expect(emitted).toHaveLength(1);
-    expect(emitted[0].title).toHaveLength(TITLE_MAX_LENGTH);
+    await type(title, 'a'.repeat(TITLE_MAX_LENGTH));
+    pressEnter(title);
+    expect(saved).toEqual([{ title: 'a'.repeat(TITLE_MAX_LENGTH), rewardValue: 100 }]);
   });
 
-  it('should reject blank, non-positive, fractional, or oversized rewards', async () => {
-    let emitted = false;
-    component.save.subscribe(() => (emitted = true));
+  it.each([
+    ['', 'Reward is required'],
+    ['0', 'Reward must be at least 1 ₴'],
+    ['-10', 'Reward must be at least 1 ₴'],
+    ['12.5', 'Reward must be a whole number of hryvnias'],
+    [String(MAX_MONEY_AMOUNT + 1), 'Reward is too large'],
+  ])('should not save a reward of "%s", and say why', async (value, message) => {
+    const [title, reward] = inputs();
+    await type(title, 'Pay internet bill');
+    await type(reward, value);
 
-    const [titleInput, rewardInput] = inputs();
-    await type(titleInput, 'Pay internet bill');
+    pressEnter(reward);
 
-    for (const invalidReward of ['', '0', '-10', '12.5', String(MAX_MONEY_AMOUNT + 1)]) {
-      await type(rewardInput, invalidReward);
-      const saveBtn = fixture.debugElement.query(By.css('.actions .save')).nativeElement as HTMLButtonElement;
-      expect(saveBtn.disabled).toBe(true);
-      component.submit();
-    }
-
-    expect(emitted).toBe(false);
+    expect(saved).toEqual([]);
+    expect(button('Save task').disabled).toBe(true);
+    expect(errors()).toEqual([message]);
   });
 
-  it('should emit cancelForm when Cancel button is clicked', () => {
-    let cancelled = false;
-    component.cancelForm.subscribe(() => (cancelled = true));
+  it('should tell the parent when the user cancels', () => {
+    let cancelled = 0;
+    fixture.componentInstance.cancelForm.subscribe(() => cancelled++);
 
-    const cancelBtn = fixture.debugElement.query(By.css('button.cancel')).nativeElement as HTMLButtonElement;
-    cancelBtn.click();
+    button('Cancel').click();
 
-    expect(cancelled).toBe(true);
+    expect(cancelled).toBe(1);
   });
 
-  it('should disable Save task while saving input is true', async () => {
-    let emitted = false;
-    component.save.subscribe(() => (emitted = true));
-
-    const [titleInput] = inputs();
-    await type(titleInput, 'Pay internet bill');
-
+  it('should not save again while the parent is saving', async () => {
+    const [title] = inputs();
+    await type(title, 'Pay internet bill');
     fixture.componentRef.setInput('saving', true);
-    fixture.detectChanges();
+    await fixture.whenStable();
 
-    const saveBtn = fixture.debugElement.query(By.css('.actions .save')).nativeElement as HTMLButtonElement;
-    expect(saveBtn.disabled).toBe(true);
-    component.submit();
-    expect(emitted).toBe(false);
+    pressEnter(title);
+
+    expect(saved).toEqual([]);
+    expect(button('Save task').disabled).toBe(true);
   });
 
   describe('editing a task', () => {
@@ -153,65 +148,41 @@ describe('TaskForm', () => {
       createdAt: 1000,
     };
 
-    const openFor = async (edited: DisciplineItem): Promise<void> => {
-      fixture = TestBed.createComponent(TaskForm);
-      component = fixture.componentInstance;
-      fixture.componentRef.setInput('task', edited);
-      fixture.detectChanges();
-      await fixture.whenStable();
-    };
+    it('should start from the task', async () => {
+      await open(existingTask);
 
-    it('should pre-fill title and rewardValue and switch heading to "Edit one-off task"', async () => {
-      await openFor(existingTask);
-
-      const [titleInput, rewardInput] = inputs();
-      expect(titleInput.value).toBe('Pay internet bill');
-      expect(rewardInput.value).toBe('150');
-
-      const heading = fixture.debugElement.query(By.css('mat-card-title')).nativeElement as HTMLElement;
-      expect(heading.textContent.trim()).toBe('Edit one-off task');
+      expect(element().querySelector('mat-card-title')?.textContent.trim()).toBe('Edit one-off task');
+      expect(inputs().map((input) => input.value)).toEqual(['Pay internet bill', '150']);
     });
 
-    it('should emit updated draft when saved and keep typed input when task input re-emits', async () => {
-      await openFor(existingTask);
-      const emitted: TaskDraft[] = [];
-      component.save.subscribe((data) => emitted.push(data));
-
-      const [titleInput, rewardInput] = inputs();
-      await type(titleInput, '  File quarterly taxes  ');
-      await type(rewardInput, '200');
+    it('should keep what the user typed when the list re-emits the task', async () => {
+      await open(existingTask);
+      const [title, reward] = inputs();
+      await type(title, '  File quarterly taxes  ');
+      await type(reward, '200');
 
       fixture.componentRef.setInput('task', { ...existingTask, rewardValue: 999 });
-      fixture.detectChanges();
-      expect(component.draft().title).toBe('  File quarterly taxes  ');
+      await fixture.whenStable();
+      button('Save task').click();
 
-      component.submit();
-      expect(emitted).toEqual([{ title: 'File quarterly taxes', rewardValue: 200 }]);
+      expect(saved).toEqual([{ title: 'File quarterly taxes', rewardValue: 200 }]);
     });
 
-    it('should show validation error immediately when editing a task with an invalid stored reward', async () => {
-      await openFor({ ...existingTask, rewardValue: -50 });
+    it('should show at once that a stored reward is invalid, and block saving', async () => {
+      await open({ ...existingTask, rewardValue: -50 });
 
-      const errors = fixture.debugElement
-        .queryAll(By.css('mat-error'))
-        .map((el) => (el.nativeElement as HTMLElement).textContent.trim());
-      expect(errors).toEqual(['Reward must be at least 1 ₴']);
-      expect(component.canSubmit()).toBe(false);
+      expect(errors()).toEqual(['Reward must be at least 1 ₴']);
+      expect(button('Save task').disabled).toBe(true);
     });
 
-    it('should offer to delete the task in edit mode and emit delete output', async () => {
-      await openFor(existingTask);
+    it('should offer to delete the task, and leave the asking to the parent', async () => {
+      await open(existingTask);
       let deleted = 0;
-      component.delete.subscribe(() => deleted++);
+      fixture.componentInstance.delete.subscribe(() => deleted++);
 
-      const deleteBtn = fixture.debugElement.query(By.css('.actions .delete')).nativeElement as HTMLButtonElement;
-      deleteBtn.click();
+      button('Delete task').click();
 
       expect(deleted).toBe(1);
     });
-  });
-
-  it('should not offer to delete a task when creating a new one', () => {
-    expect(fixture.debugElement.query(By.css('.actions .delete'))).toBeNull();
   });
 });

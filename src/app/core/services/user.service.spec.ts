@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firstValueFrom, from } from 'rxjs';
 import { UserService } from './user.service';
 import type { DbService } from '../../database/db.service';
@@ -18,8 +18,13 @@ describe('UserService', () => {
   const storedUser = () => db.users.get(CURRENT_USER_ID);
 
   beforeEach(async () => {
+    vi.setSystemTime(new Date(2026, 8, 2, 12));
     db = await openEmptyDb();
     service = TestBed.inject(UserService);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   describe('user$ live query', () => {
@@ -198,9 +203,7 @@ describe('UserService', () => {
 
       await service.setUpBalance(12_000);
 
-      expect(await storedUser()).toEqual(
-        expect.objectContaining({ balance: 12_000, balanceSetUpAt: expect.any(Number) as number }),
-      );
+      expect(await storedUser()).toEqual(expect.objectContaining({ balance: 12_000, balanceSetUpAt: Date.now() }));
     });
 
     it('should accept a balance of 0', async () => {
@@ -215,7 +218,7 @@ describe('UserService', () => {
       await service.setUpBalance(300);
 
       expect(await storedUser()).toEqual(
-        expect.objectContaining({ id: CURRENT_USER_ID, balance: 300, balanceSetUpAt: expect.any(Number) as number }),
+        expect.objectContaining({ id: CURRENT_USER_ID, balance: 300, balanceSetUpAt: Date.now() }),
       );
     });
 

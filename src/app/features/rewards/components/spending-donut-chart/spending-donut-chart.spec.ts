@@ -5,9 +5,22 @@ import { SpendingDonutChart } from './spending-donut-chart';
 import type { CategorySpendingBreakdown } from '../../models/category-spending-breakdown.model';
 
 describe('SpendingDonutChart', () => {
-  let component: SpendingDonutChart;
   let fixture: ComponentFixture<SpendingDonutChart>;
   let mockBreakdown: CategorySpendingBreakdown[];
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const text = (selector: string) => element().querySelector(selector)?.textContent.trim();
+  const segments = () => Array.from(element().querySelectorAll('.donut-segment'));
+  const legendItems = () => Array.from(element().querySelectorAll('.legend-item'));
+  const show = async (data: CategorySpendingBreakdown[], totalSpent: number) => {
+    fixture.componentRef.setInput('data', data);
+    fixture.componentRef.setInput('totalSpent', totalSpent);
+    await fixture.whenStable();
+  };
+  const point = async (target: Element, type: 'mouseenter' | 'mouseleave') => {
+    target.dispatchEvent(new MouseEvent(type));
+    await fixture.whenStable();
+  };
 
   beforeEach(async () => {
     mockBreakdown = [
@@ -34,86 +47,65 @@ describe('SpendingDonutChart', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(SpendingDonutChart);
-    component = fixture.componentInstance;
   });
 
-  it('should create with empty data and display zero total spent', () => {
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
-    expect(component.slices().length).toBe(0);
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.center-value')?.textContent).toMatch(/^\s*0\s*₴\s*$/);
+  it('should show a total of zero and no segments without data', async () => {
+    await show([], 0);
+
+    expect(text('.center-label')).toBe('Total spent');
+    expect(text('.center-value')).toMatch(/^0\s*₴$/);
+    expect(segments()).toEqual([]);
   });
 
-  it('should compute slices and render segments and legend when data is set', () => {
-    fixture.componentRef.setInput('data', mockBreakdown);
-    fixture.componentRef.setInput('totalSpent', 1000);
-    fixture.detectChanges();
+  it('should list each category with its share and amount', async () => {
+    await show(mockBreakdown, 1000);
 
-    expect(component.slices().length).toBe(2);
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    const segments = compiled.querySelectorAll('.donut-segment');
-    expect(segments.length).toBe(2);
-
-    const legendItems = compiled.querySelectorAll('.legend-item');
-    expect(legendItems.length).toBe(2);
-    expect(legendItems[0].textContent).toContain('Food & Treats');
-    expect(legendItems[0].textContent).toContain('30%');
-    expect(legendItems[0].textContent).toMatch(/300\s*₴/);
-    expect(legendItems[1].textContent).toContain('Gear & Tech');
-    expect(legendItems[1].textContent).toContain('70%');
-    expect(legendItems[1].textContent).toMatch(/700\s*₴/);
+    expect(text('.center-value')).toMatch(/^1\s000\s*₴$/);
+    expect(
+      legendItems().map((item) =>
+        ['.legend-name', '.legend-percent', '.legend-amount'].map((part) =>
+          item.querySelector(part)?.textContent.trim(),
+        ),
+      ),
+    ).toEqual([
+      ['Food & Treats', '30%', expect.stringMatching(/^300\s*₴$/)],
+      ['Gear & Tech', '70%', expect.stringMatching(/^700\s*₴$/)],
+    ]);
   });
 
-  it('should update active category and center text when hovering a donut segment via DOM event', () => {
-    fixture.componentRef.setInput('data', mockBreakdown);
-    fixture.componentRef.setInput('totalSpent', 1000);
-    fixture.detectChanges();
+  it('should draw each category in its colour, as long as its share, one after the other', async () => {
+    await show(mockBreakdown, 1000);
+    const wholeRing = 2 * Math.PI * Number(element().querySelector('.donut-track')?.getAttribute('r'));
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    const firstSegment = compiled.querySelectorAll('.donut-segment')[0];
+    const shares = segments().map((segment) => ({
+      color: segment.getAttribute('stroke'),
+      start: -Number(segment.getAttribute('stroke-dashoffset')) / wholeRing,
+      length: Number(segment.getAttribute('stroke-dasharray')?.split(' ')[0]) / wholeRing,
+    }));
 
-    firstSegment.dispatchEvent(new MouseEvent('mouseenter'));
-    fixture.detectChanges();
-
-    expect(component.hoveredCategoryId()).toBe('cat-food');
-    expect(component.activeCategory()?.categoryName).toBe('Food & Treats');
-    expect(firstSegment.classList.contains('hovered')).toBe(true);
-
-    expect(compiled.querySelector('.center-label')?.textContent).toContain('Food & Treats');
-    expect(compiled.querySelector('.center-value')?.textContent).toMatch(/300\s*₴/);
-    expect(compiled.querySelector('.center-sub')?.textContent).toContain('30%');
-
-    firstSegment.dispatchEvent(new MouseEvent('mouseleave'));
-    fixture.detectChanges();
-
-    expect(component.hoveredCategoryId()).toBeNull();
-    expect(firstSegment.classList.contains('hovered')).toBe(false);
-    expect(compiled.querySelector('.center-label')?.textContent).toContain('Total spent');
-    expect(compiled.querySelector('.center-value')?.textContent).toMatch(/1\s000\s*₴/);
+    expect(shares).toEqual([
+      { color: '#ff9800', start: expect.closeTo(0) as number, length: expect.closeTo(0.3) as number },
+      { color: '#2196f3', start: expect.closeTo(0.3) as number, length: expect.closeTo(0.7) as number },
+    ]);
   });
 
-  it('should update active category when hovering a legend item via DOM event', () => {
-    fixture.componentRef.setInput('data', mockBreakdown);
-    fixture.componentRef.setInput('totalSpent', 1000);
-    fixture.detectChanges();
+  it.each([
+    ['segment', segments, 'hovered'],
+    ['legend item', legendItems, 'highlighted'],
+  ])('should show a category in the centre while its %s is pointed at', async (_part, parts, highlight) => {
+    await show(mockBreakdown, 1000);
+    const second = parts()[1];
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    const secondLegendItem = compiled.querySelectorAll('.legend-item')[1];
+    await point(second, 'mouseenter');
 
-    secondLegendItem.dispatchEvent(new MouseEvent('mouseenter'));
-    fixture.detectChanges();
+    expect(text('.center-label')).toBe('Gear & Tech');
+    expect(text('.center-value')).toMatch(/^700\s*₴$/);
+    expect(text('.center-sub')).toBe('70%');
+    expect(parts().map((part) => part.classList.contains(highlight))).toEqual([false, true]);
 
-    expect(component.hoveredCategoryId()).toBe('cat-gear');
-    expect(secondLegendItem.classList.contains('highlighted')).toBe(true);
-    expect(compiled.querySelector('.center-label')?.textContent).toContain('Gear & Tech');
-    expect(compiled.querySelector('.center-value')?.textContent).toMatch(/700\s*₴/);
+    await point(second, 'mouseleave');
 
-    secondLegendItem.dispatchEvent(new MouseEvent('mouseleave'));
-    fixture.detectChanges();
-
-    expect(component.hoveredCategoryId()).toBeNull();
-    expect(secondLegendItem.classList.contains('highlighted')).toBe(false);
+    expect(text('.center-label')).toBe('Total spent');
+    expect(parts().map((part) => part.classList.contains(highlight))).toEqual([false, false]);
   });
 });

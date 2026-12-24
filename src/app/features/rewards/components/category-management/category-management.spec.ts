@@ -1,18 +1,18 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { EMPTY, of, throwError } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { fakeSnackBarRef } from '../../../../shared/testing/snack-bar-ref.fake';
-import { By } from '@angular/platform-browser';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { CategoryManagement } from './category-management';
+import { CategoryFormDialog } from '../category-form-dialog/category-form-dialog';
 import { CategoryService } from '../../services/category.service';
+import { ConfirmService } from '../../../../shared/services/confirm.service';
 import type { RewardCategory } from '../../../../core/models/reward-category.model';
 import { FALLBACK_CATEGORY_ID } from '../../../../core/constants/initial-reward-categories.const';
 
 describe('CategoryManagement', () => {
-  let component: CategoryManagement;
   let fixture: ComponentFixture<CategoryManagement>;
 
   let mockCategories: RewardCategory[];
@@ -32,6 +32,26 @@ describe('CategoryManagement', () => {
     open: ReturnType<typeof vi.fn>;
   };
 
+  let mockConfirm: {
+    ask: ReturnType<typeof vi.fn>;
+  };
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const row = (name: string) =>
+    Array.from(element().querySelectorAll('.category-row')).find(
+      (candidate) => candidate.querySelector('.category-name')?.textContent === name,
+    )!;
+  const addButton = () => element().querySelector<HTMLButtonElement>('app-page-header button')!;
+  const editButton = (name: string) => row(name).querySelector<HTMLButtonElement>('[aria-label="Edit category"]')!;
+  const deleteButton = (name: string) => row(name).querySelector<HTMLButtonElement>('.delete-button')!;
+  const closeFormWith = (result: { name: string; color: string; icon: string } | undefined) => {
+    mockDialog.open.mockReturnValue({ afterClosed: () => of(result) });
+  };
+  const toast = (message: string) =>
+    vi.waitFor(() => {
+      expect(mockSnackBar.open).toHaveBeenCalledWith(message, 'Close', expect.any(Object));
+    });
+
   beforeEach(async () => {
     mockCategories = [
       {
@@ -42,6 +62,15 @@ describe('CategoryManagement', () => {
         isDefault: true,
         isProtected: true,
         createdAt: 1000,
+      },
+      {
+        id: 'cat-food',
+        name: 'Food & Treats',
+        color: '#ff9800',
+        icon: 'restaurant',
+        isDefault: true,
+        isProtected: false,
+        createdAt: 1500,
       },
       {
         id: 'cat-custom',
@@ -69,206 +98,149 @@ describe('CategoryManagement', () => {
       open: vi.fn(fakeSnackBarRef),
     };
 
+    mockConfirm = {
+      ask: vi.fn().mockReturnValue(of(true)),
+    };
+
     await TestBed.configureTestingModule({
       imports: [CategoryManagement],
       providers: [
         { provide: CategoryService, useValue: mockCategoryService },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
+        { provide: ConfirmService, useValue: mockConfirm },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CategoryManagement);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  it('should initialize and load categories', () => {
-    expect(component).toBeTruthy();
-    expect(mockCategoryService.getCategories).toHaveBeenCalled();
-    expect(component.categories()?.length).toBe(2);
+  it('should list the categories, each in its colour and marked when it is built in', () => {
+    expect(
+      Array.from(element().querySelectorAll<HTMLElement>('.category-row'), (listed) => [
+        listed.querySelector('.category-name')?.textContent,
+        listed.querySelector<HTMLElement>('.category-icon-box')?.style.backgroundColor,
+        listed.querySelector('app-badge')?.textContent.replace('lock', '').trim(),
+      ]),
+    ).toEqual([
+      ['General', 'rgb(107, 114, 128)', 'Protected'],
+      ['Food & Treats', 'rgb(255, 152, 0)', 'Default'],
+      ['Hobbies', 'rgb(63, 81, 181)', undefined],
+    ]);
   });
 
-  it('should render a single page header holding the Add category action', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const headers = compiled.querySelectorAll('app-page-header');
-    expect(headers.length).toBe(1);
-    expect(headers[0].querySelector('h1')?.textContent).toContain('Categories');
-    expect(headers[0].querySelector('.add-category-button')).toBeTruthy();
+  it('should not offer to delete the protected category', () => {
+    expect(deleteButton('General').disabled).toBe(true);
+    expect(deleteButton('Hobbies').disabled).toBe(false);
   });
 
-  it('should paint each category icon tile with the category colour', () => {
-    const tiles = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.category-icon-box');
-    expect(tiles[1].style.backgroundColor).toBe('rgb(63, 81, 181)');
-  });
+  describe('adding a category', () => {
+    it('should create it from the form and confirm', async () => {
+      closeFormWith({ name: 'Gaming', color: '#ff5722', icon: 'sports_esports' });
 
-  it('should render categories with protected lock on General and delete on custom', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const rows = compiled.querySelectorAll('.category-row');
-    expect(rows.length).toBe(2);
+      addButton().click();
 
-    expect(rows[0].textContent).toContain('General');
-    expect(rows[0].textContent).toContain('Protected');
-    const generalDeleteBtn = rows[0].querySelector<HTMLButtonElement>('.delete-button')!;
-    expect(generalDeleteBtn.disabled).toBe(true);
-
-    expect(rows[1].textContent).toContain('Hobbies');
-    const customDeleteBtn = rows[1].querySelector<HTMLButtonElement>('.delete-button')!;
-    expect(customDeleteBtn.disabled).toBe(false);
-  });
-
-  it('should open dialog and create category when clicking Add Category button in DOM', async () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of({ name: 'Gaming', color: '#ff5722', icon: 'sports_esports' }),
+      await toast('Category "Gaming" created');
+      expect(mockDialog.open).toHaveBeenCalledWith(CategoryFormDialog, { width: '420px' });
+      expect(mockCategoryService.createCategory).toHaveBeenCalledWith({
+        name: 'Gaming',
+        color: '#ff5722',
+        icon: 'sports_esports',
+      });
     });
 
-    const addBtn = fixture.debugElement.query(By.css('.add-category-button')).nativeElement as HTMLButtonElement;
-    addBtn.click();
-    await fixture.whenStable();
+    it('should create nothing when the form is cancelled', () => {
+      closeFormWith(undefined);
 
-    expect(mockDialog.open).toHaveBeenCalled();
-    expect(mockCategoryService.createCategory).toHaveBeenCalledWith({
-      name: 'Gaming',
-      color: '#ff5722',
-      icon: 'sports_esports',
-    });
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Category "Gaming" created', 'Close', { duration: 3000 });
-  });
+      addButton().click();
 
-  it('should open dialog and update category when clicking edit button in DOM', async () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of({ name: 'Fine Arts', color: '#ff5722', icon: 'palette' }),
+      expect(mockDialog.open).toHaveBeenCalled();
+      expect(mockCategoryService.createCategory).not.toHaveBeenCalled();
     });
 
-    const rows = fixture.debugElement.queryAll(By.css('.category-row'));
-    const editBtn = rows[1].query(By.css('.edit-button')).nativeElement as HTMLButtonElement;
-    editBtn.click();
-    await fixture.whenStable();
+    it('should say when it fails', async () => {
+      mockCategoryService.createCategory.mockRejectedValue(new Error('Failed'));
+      closeFormWith({ name: 'Gaming', color: '#ff5722', icon: 'sports_esports' });
 
-    expect(mockDialog.open).toHaveBeenCalled();
-    expect(mockCategoryService.updateCategory).toHaveBeenCalledWith('cat-custom', {
-      name: 'Fine Arts',
-      color: '#ff5722',
-      icon: 'palette',
-    });
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Category "Fine Arts" updated', 'Close', { duration: 3000 });
-  });
+      addButton().click();
 
-  it('should prompt confirmation and delete custom category when delete button is clicked in DOM and confirmed', async () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of(true),
-    });
-
-    const rows = fixture.debugElement.queryAll(By.css('.category-row'));
-    const deleteBtn = rows[1].query(By.css('.delete-button')).nativeElement as HTMLButtonElement;
-    deleteBtn.click();
-    await fixture.whenStable();
-
-    expect(mockDialog.open).toHaveBeenCalled();
-    expect(mockCategoryService.deleteCategory).toHaveBeenCalledWith('cat-custom');
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Category "Hobbies" deleted and items reassigned', 'Close', {
-      duration: 3000,
+      await toast('Failed to create category');
     });
   });
 
-  it('should not delete category when confirmation dialog is cancelled', async () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of(false),
+  describe('editing a category', () => {
+    it('should save the changes from the form and confirm', async () => {
+      closeFormWith({ name: 'Fine Arts', color: '#ff5722', icon: 'palette' });
+
+      editButton('Hobbies').click();
+
+      await toast('Category "Fine Arts" updated');
+      expect(mockDialog.open).toHaveBeenCalledWith(CategoryFormDialog, {
+        width: '420px',
+        data: { category: mockCategories[2] },
+      });
+      expect(mockCategoryService.updateCategory).toHaveBeenCalledWith('cat-custom', {
+        name: 'Fine Arts',
+        color: '#ff5722',
+        icon: 'palette',
+      });
     });
 
-    const rows = fixture.debugElement.queryAll(By.css('.category-row'));
-    const deleteBtn = rows[1].query(By.css('.delete-button')).nativeElement as HTMLButtonElement;
-    deleteBtn.click();
-    await fixture.whenStable();
+    it('should save nothing when the form is cancelled', () => {
+      closeFormWith(undefined);
 
-    expect(mockDialog.open).toHaveBeenCalled();
-    expect(mockCategoryService.deleteCategory).not.toHaveBeenCalled();
-  });
+      editButton('Hobbies').click();
 
-  it('should not create category when add dialog is cancelled', async () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of(undefined),
+      expect(mockDialog.open).toHaveBeenCalled();
+      expect(mockCategoryService.updateCategory).not.toHaveBeenCalled();
     });
 
-    const addBtn = fixture.debugElement.query(By.css('.add-category-button')).nativeElement as HTMLButtonElement;
-    addBtn.click();
-    await fixture.whenStable();
+    it('should say when it fails', async () => {
+      mockCategoryService.updateCategory.mockRejectedValue(new Error('Failed'));
+      closeFormWith({ name: 'Fine Arts', color: '#ff5722', icon: 'palette' });
 
-    expect(mockDialog.open).toHaveBeenCalled();
-    expect(mockCategoryService.createCategory).not.toHaveBeenCalled();
+      editButton('Hobbies').click();
+
+      await toast('Failed to update category');
+    });
   });
 
-  it('should show error snackbar when creating category fails', async () => {
-    mockCategoryService.createCategory.mockRejectedValue(new Error('Failed'));
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of({ name: 'Gaming', color: '#ff5722', icon: 'sports_esports' }),
+  describe('deleting a category', () => {
+    it('should ask first, naming the category, and delete it once confirmed', async () => {
+      deleteButton('Hobbies').click();
+
+      await toast('Category "Hobbies" deleted and items reassigned');
+      expect(mockConfirm.ask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining('"Hobbies"') as unknown,
+          isDestructive: true,
+        }),
+      );
+      expect(mockCategoryService.deleteCategory).toHaveBeenCalledWith('cat-custom');
     });
 
-    const addBtn = fixture.debugElement.query(By.css('.add-category-button')).nativeElement as HTMLButtonElement;
-    addBtn.click();
-    await fixture.whenStable();
+    it('should not delete it when the question is cancelled', () => {
+      mockConfirm.ask.mockReturnValue(EMPTY);
 
-    expect(mockDialog.open).toHaveBeenCalled();
-    expect(mockCategoryService.createCategory).toHaveBeenCalled();
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Failed to create category', 'Close', { duration: 3000 });
-  });
+      deleteButton('Hobbies').click();
 
-  it('should not update category when edit dialog is cancelled', async () => {
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of(undefined),
+      expect(mockConfirm.ask).toHaveBeenCalled();
+      expect(mockCategoryService.deleteCategory).not.toHaveBeenCalled();
     });
 
-    const rows = fixture.debugElement.queryAll(By.css('.category-row'));
-    const editBtn = rows[1].query(By.css('.edit-button')).nativeElement as HTMLButtonElement;
-    editBtn.click();
-    await fixture.whenStable();
+    it('should say when it fails', async () => {
+      mockCategoryService.deleteCategory.mockRejectedValue(new Error('Failed'));
 
-    expect(mockDialog.open).toHaveBeenCalled();
-    expect(mockCategoryService.updateCategory).not.toHaveBeenCalled();
-  });
+      deleteButton('Hobbies').click();
 
-  it('should show error snackbar when updating category fails', async () => {
-    mockCategoryService.updateCategory.mockRejectedValue(new Error('Failed'));
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of({ name: 'Fine Arts', color: '#ff5722', icon: 'palette' }),
+      await toast('Failed to delete category');
     });
-
-    const rows = fixture.debugElement.queryAll(By.css('.category-row'));
-    const editBtn = rows[1].query(By.css('.edit-button')).nativeElement as HTMLButtonElement;
-    editBtn.click();
-    await fixture.whenStable();
-
-    expect(mockDialog.open).toHaveBeenCalled();
-    expect(mockCategoryService.updateCategory).toHaveBeenCalled();
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Failed to update category', 'Close', { duration: 3000 });
-  });
-
-  it('should show error snackbar when deleting category fails', async () => {
-    mockCategoryService.deleteCategory.mockRejectedValue(new Error('Failed'));
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of(true),
-    });
-
-    const rows = fixture.debugElement.queryAll(By.css('.category-row'));
-    const deleteBtn = rows[1].query(By.css('.delete-button')).nativeElement as HTMLButtonElement;
-    deleteBtn.click();
-    await fixture.whenStable();
-
-    expect(mockDialog.open).toHaveBeenCalled();
-    expect(mockCategoryService.deleteCategory).toHaveBeenCalled();
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Failed to delete category', 'Close', { duration: 3000 });
-  });
-
-  it('should never trigger delete on protected category', () => {
-    component.confirmDeleteCategory(mockCategories[0]);
-    expect(mockDialog.open).not.toHaveBeenCalled();
-    expect(mockCategoryService.deleteCategory).not.toHaveBeenCalled();
   });
 
   it('should report a failed category query instead of breaking the view', async () => {
     mockCategoryService.getCategories.mockReturnValue(throwError(() => new Error('Database connection lost')));
     fixture = TestBed.createComponent(CategoryManagement);
-    component = fixture.componentInstance;
 
     fixture.detectChanges();
     await fixture.whenStable();

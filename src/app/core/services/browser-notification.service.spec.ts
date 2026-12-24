@@ -54,14 +54,12 @@ describe('BrowserNotificationService', () => {
       expect(result).toBe(false);
     });
 
-    it('should return true if Notification.permission is already granted', async () => {
-      vi.stubGlobal('Notification', {
-        permission: 'granted',
-        requestPermission: vi.fn().mockResolvedValue('granted'),
-      });
+    it('should not ask again when the permission is already granted', async () => {
+      const requestPermissionMock = vi.fn();
+      vi.stubGlobal('Notification', { permission: 'granted', requestPermission: requestPermissionMock });
 
-      const result = await service.requestPermission();
-      expect(result).toBe(true);
+      expect(await service.requestPermission()).toBe(true);
+      expect(requestPermissionMock).not.toHaveBeenCalled();
     });
 
     it('should request permission if not already denied', async () => {

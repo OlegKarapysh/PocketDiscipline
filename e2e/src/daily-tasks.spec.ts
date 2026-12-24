@@ -1,74 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '@playwright/test';
-
-const DATABASE = 'pocket-discipline-db';
-
-type Row = Record<string, unknown>;
-
-// Reads the given stores without asking for a version, so the app's open connection is not disturbed.
-function readStores(page: Page, storeNames: string[]): Promise<Record<string, Row[]>> {
-  return page.evaluate(
-    async ({ database, names }) => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(database);
-        request.onsuccess = () => {
-          resolve(request.result);
-        };
-        request.onerror = () => {
-          reject(new Error('could not open the database'));
-        };
-      });
-      const tx = db.transaction(names, 'readonly');
-      const entries = await Promise.all(
-        names.map(
-          (name) =>
-            new Promise<[string, Row[]]>((resolve, reject) => {
-              const request = tx.objectStore(name).getAll();
-              request.onsuccess = () => {
-                resolve([name, request.result as Row[]]);
-              };
-              request.onerror = () => {
-                reject(new Error(`could not read ${name}`));
-              };
-            }),
-        ),
-      );
-      db.close();
-      return Object.fromEntries(entries);
-    },
-    { database: DATABASE, names: storeNames },
-  );
-}
-
-// Writes a row the way an older version of the app could have left it. The app must have opened its
-// database already, and reads the row on its next load.
-async function putRow(page: Page, store: string, row: Row): Promise<void> {
-  await page.evaluate(
-    async ({ database, storeName, value }) => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(database);
-        request.onsuccess = () => {
-          resolve(request.result);
-        };
-        request.onerror = () => {
-          reject(new Error('could not open the database'));
-        };
-      });
-      const tx = db.transaction(storeName, 'readwrite');
-      tx.objectStore(storeName).put(value);
-      await new Promise<void>((resolve, reject) => {
-        tx.oncomplete = () => {
-          resolve();
-        };
-        tx.onerror = () => {
-          reject(new Error(`could not write ${storeName}`));
-        };
-      });
-      db.close();
-    },
-    { database: DATABASE, storeName: store, value: row },
-  );
-}
+import type { Row } from './indexed-db';
+import { putRows, readStores } from './indexed-db';
 
 const MONEY_STORES = ['users', 'dailyTasks', 'dailyTaskCompletions'];
 
@@ -106,6 +39,11 @@ async function openEdit(page: Page, title: string): Promise<void> {
 }
 
 test.describe('Daily Tasks Flow', () => {
+  // A fixed noon: a task completed just before midnight would no longer count as done today.
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-09-10T12:00:00'));
+  });
+
   test('should create a new daily task with Save Task and display it in the list', async ({ page }) => {
     await page.goto('tasks');
 
@@ -207,14 +145,19 @@ test.describe('Daily Tasks Flow', () => {
   }) => {
     await page.goto('tasks');
     await expect(page.locator('app-daily-task-list app-empty-state')).toBeVisible();
-    await putRow(page, 'dailyTasks', {
-      id: 'legacy',
-      title: 'Legacy task',
-      createdAt: 1,
-      sortOrder: 0,
-      difficulties: [{ id: 'easy', name: 'Easy', baseReward: -500 }],
-      streak: 0,
-      lastCompletedAt: null,
+    // As an older version of the app could have left it.
+    await putRows(page, {
+      dailyTasks: [
+        {
+          id: 'legacy',
+          title: 'Legacy task',
+          createdAt: 1,
+          sortOrder: 0,
+          difficulties: [{ id: 'easy', name: 'Easy', baseReward: -500 }],
+          streak: 0,
+          lastCompletedAt: null,
+        },
+      ],
     });
     await page.reload();
 
@@ -260,17 +203,21 @@ test.describe('Daily Tasks Flow', () => {
     await page.clock.setFixedTime(new Date('2026-10-29T12:00:00'));
     await page.goto('tasks');
     await expect(page.locator('app-daily-task-list app-empty-state')).toBeVisible();
-    await putRow(page, 'dailyTasks', {
-      id: 'streaky',
-      title: 'Cold water',
-      createdAt: 1,
-      sortOrder: 0,
-      difficulties: [
-        { id: 'easy', name: 'Easy', baseReward: 100 },
-        { id: 'hard', name: 'Hard', baseReward: 300 },
+    await putRows(page, {
+      dailyTasks: [
+        {
+          id: 'streaky',
+          title: 'Cold water',
+          createdAt: 1,
+          sortOrder: 0,
+          difficulties: [
+            { id: 'easy', name: 'Easy', baseReward: 100 },
+            { id: 'hard', name: 'Hard', baseReward: 300 },
+          ],
+          streak: 5,
+          lastCompletedAt: new Date('2026-10-28T12:00:00').getTime(),
+        },
       ],
-      streak: 5,
-      lastCompletedAt: new Date('2026-10-28T12:00:00').getTime(),
     });
     await page.reload();
 

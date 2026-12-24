@@ -1,12 +1,13 @@
+import type { HarnessLoader } from '@angular/cdk/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatDialogRef } from '@angular/material/dialog';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { fakeSnackBarRef } from '../../../../shared/testing/snack-bar-ref.fake';
 import type { Observable } from 'rxjs';
 import { Subject, firstValueFrom, of, throwError } from 'rxjs';
-import { By } from '@angular/platform-browser';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QuickSpendDialog } from './quick-spend-dialog';
 import { WithdrawalService } from '../../services/withdrawal.service';
 import { CategoryService } from '../../services/category.service';
@@ -14,298 +15,284 @@ import { UserService } from '../../../../core/services/user.service';
 import type { User } from '../../../../core/models/user.model';
 import type { RewardCategory } from '../../../../core/models/reward-category.model';
 import type { WithdrawalRecord } from '../../../../core/models/withdrawal.model';
+import { NOTES_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../../../shared/constants/text-length.const';
+import { fakeSnackBarRef } from '../../../../shared/testing/snack-bar-ref.fake';
 
 describe('QuickSpendDialog', () => {
-  let component: QuickSpendDialog;
   let fixture: ComponentFixture<QuickSpendDialog>;
+  let loader: HarnessLoader;
+  let dialogRef: { close: ReturnType<typeof vi.fn> };
+  let withdrawalService: { withdraw: ReturnType<typeof vi.fn>; getLastCategoryId: ReturnType<typeof vi.fn> };
+  let categoryService: { getCategories: ReturnType<typeof vi.fn> };
+  let userService: { user$: Observable<User | undefined> };
+  let snackBar: { open: ReturnType<typeof vi.fn> };
 
-  let mockDialogRef: { close: ReturnType<typeof vi.fn> };
-  let mockWithdrawalService: { withdraw: ReturnType<typeof vi.fn>; getLastCategoryId: ReturnType<typeof vi.fn> };
-  let mockCategoryService: { getCategories: ReturnType<typeof vi.fn> };
-  let mockUserService: { user$: Observable<User | undefined> };
-  let mockSnackBar: { open: ReturnType<typeof vi.fn> };
+  const categories: RewardCategory[] = [
+    {
+      id: 'cat-general',
+      name: 'General',
+      color: '#6b7280',
+      icon: 'category',
+      isDefault: true,
+      isProtected: true,
+      createdAt: 0,
+    },
+    {
+      id: 'cat-food',
+      name: 'Food & Treats',
+      color: '#f59e0b',
+      icon: 'restaurant',
+      isDefault: true,
+      isProtected: false,
+      createdAt: 0,
+    },
+  ];
+  const record: WithdrawalRecord = {
+    id: 'w-1',
+    amount: 100,
+    title: 'Protein Bar',
+    categoryId: 'cat-food',
+    date: '2026-09-05',
+    timestamp: 1000,
+  };
 
-  let mockCategories: RewardCategory[];
-  let mockRecord: WithdrawalRecord;
+  const element = () => fixture.nativeElement as HTMLElement;
+  const amount = () => element().querySelector<HTMLInputElement>('input[type="number"]')!;
+  const title = () => element().querySelector<HTMLInputElement>('input[type="text"]')!;
+  const notes = () => element().querySelector('textarea')!;
+  const button = (label: string) =>
+    Array.from(element().querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')).find(
+      (candidate) => candidate.textContent.trim() === label,
+    )!;
+  const errors = () => Array.from(element().querySelectorAll('mat-error'), (error) => error.textContent.trim());
+  const category = async () => {
+    const select = await loader.getHarness(MatSelectHarness);
+    // An option's text starts with its icon's name.
+    return (await select.getValueText()).replace(/^(category|restaurant)\s*/, '');
+  };
+
+  const enter = async (field: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+  };
+  const chooseCategory = async (name: RegExp) => {
+    await (await loader.getHarness(MatSelectHarness)).clickOptions({ text: name });
+  };
+  const open = async () => {
+    fixture = TestBed.createComponent(QuickSpendDialog);
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    await fixture.whenStable();
+  };
 
   beforeEach(async () => {
-    mockCategories = [
-      {
-        id: 'cat-general',
-        name: 'General',
-        color: '#6b7280',
-        icon: 'category',
-        isDefault: true,
-        isProtected: true,
-        createdAt: 0,
-      },
-      {
-        id: 'cat-food',
-        name: 'Food & Treats',
-        color: '#f59e0b',
-        icon: 'restaurant',
-        isDefault: true,
-        isProtected: false,
-        createdAt: 0,
-      },
-    ];
-
-    mockRecord = {
-      id: 'w-1',
-      amount: 100,
-      title: 'Protein Bar',
-      categoryId: 'cat-food',
-      date: '2026-09-05',
-      timestamp: 1000,
-    };
-
-    mockDialogRef = { close: vi.fn() };
-    mockWithdrawalService = {
-      withdraw: vi.fn().mockResolvedValue(mockRecord),
+    dialogRef = { close: vi.fn() };
+    withdrawalService = {
+      withdraw: vi.fn().mockResolvedValue(record),
       getLastCategoryId: vi.fn().mockResolvedValue(undefined),
     };
-    mockCategoryService = { getCategories: vi.fn().mockReturnValue(of(mockCategories)) };
-    mockUserService = {
-      user$: of({ id: 1, name: 'Current', balance: 500, createdAt: 0, updatedAt: 0 }),
-    };
-    mockSnackBar = { open: vi.fn(fakeSnackBarRef) };
+    categoryService = { getCategories: vi.fn().mockReturnValue(of(categories)) };
+    userService = { user$: of({ id: 1, name: 'Current', balance: 500, createdAt: 0, updatedAt: 0 }) };
+    snackBar = { open: vi.fn(fakeSnackBarRef) };
 
     await TestBed.configureTestingModule({
       imports: [QuickSpendDialog],
       providers: [
-        { provide: MatDialogRef, useValue: mockDialogRef },
-        { provide: WithdrawalService, useValue: mockWithdrawalService },
-        { provide: CategoryService, useValue: mockCategoryService },
-        { provide: UserService, useValue: mockUserService },
-        { provide: MatSnackBar, useValue: mockSnackBar },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: WithdrawalService, useValue: withdrawalService },
+        { provide: CategoryService, useValue: categoryService },
+        { provide: UserService, useValue: userService },
+        { provide: MatSnackBar, useValue: snackBar },
       ],
     }).compileComponents();
-
-    fixture = TestBed.createComponent(QuickSpendDialog);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
   });
 
-  const reopen = () => {
-    fixture = TestBed.createComponent(QuickSpendDialog);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  };
+  it('should start empty, show the balance and not be ready to withdraw', async () => {
+    await open();
 
-  const selectedCategory = () =>
-    (fixture.nativeElement as HTMLElement).querySelector('.mat-mdc-select-value')?.textContent.trim();
-
-  it('should create and initialize form with defaults, keeping submit button disabled', () => {
-    expect(component).toBeTruthy();
-    expect(component.model().categoryId).toBe('cat-general');
-    expect(component.model().amount).toBeNull();
-    expect(component.spendForm().invalid()).toBe(true);
-
-    const submitBtn = fixture.debugElement.query(By.css('mat-dialog-actions button:last-child'))
-      .nativeElement as HTMLButtonElement;
-    expect(submitBtn.disabled).toBe(true);
+    expect([amount().value, title().value, notes().value]).toEqual(['', '', '']);
+    expect(element().querySelector('h2 app-amount')?.textContent.replace(/\s+/g, '')).toBe('500₴');
+    expect(button('Withdraw').disabled).toBe(true);
   });
 
-  it('should preselect the category of the last reward', async () => {
-    mockWithdrawalService.getLastCategoryId.mockResolvedValue('cat-food');
+  it('should withdraw what was entered, then confirm and close', async () => {
+    await open();
+    await enter(amount(), '100');
+    await enter(title(), 'Protein Bar');
+    await chooseCategory(/Food & Treats/);
+    await enter(notes(), '  After workout ');
 
-    reopen();
-
-    await vi.waitFor(() => {
-      expect(selectedCategory()).toContain('Food & Treats');
-    });
-    expect(component.model().categoryId).toBe('cat-food');
-  });
-
-  it('should show no category until the last one is read', async () => {
-    const lastCategory = new Subject<string>();
-    mockWithdrawalService.getLastCategoryId.mockReturnValue(firstValueFrom(lastCategory));
-
-    reopen();
-    await fixture.whenStable();
-    expect(selectedCategory()).toBe('');
-
-    lastCategory.next('cat-food');
-    await vi.waitFor(() => {
-      expect(selectedCategory()).toContain('Food & Treats');
-    });
-  });
-
-  it('should keep what was entered while the last category was being read', async () => {
-    const lastCategory = new Subject<string>();
-    mockWithdrawalService.getLastCategoryId.mockReturnValue(firstValueFrom(lastCategory));
-
-    reopen();
-    component.spendForm.title().value.set('Coffee');
-    component.spendForm.categoryId().value.set('cat-general');
-    lastCategory.next('cat-food');
+    button('Withdraw').click();
     await fixture.whenStable();
 
-    expect(component.model().title).toBe('Coffee');
-    expect(component.model().categoryId).toBe('cat-general');
-  });
-
-  it('should report a failed last category read and fall back to General', async () => {
-    mockWithdrawalService.getLastCategoryId.mockRejectedValue(new Error('Database connection lost'));
-
-    reopen();
-    await fixture.whenStable();
-
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Database connection lost', 'Close', expect.any(Object));
-    expect(component.model().categoryId).toBe('cat-general');
-  });
-
-  it('should show the current balance in the header', () => {
-    const header = fixture.debugElement.query(By.css('[mat-dialog-title]'));
-    const amount = header.query(By.css('app-amount')).nativeElement as HTMLElement;
-    expect((header.nativeElement as HTMLElement).textContent).toContain('Balance');
-    expect(amount.textContent.replace(/\s+/g, '')).toBe('500₴');
-  });
-
-  it('should invalidate form when amount exceeds balance', () => {
-    component.spendForm.amount().value.set(600);
-    component.spendForm.title().value.set('Expensive Item');
-    component.spendForm.categoryId().value.set('cat-general');
-
-    expect(
-      component.spendForm
-        .amount()
-        .errors()
-        .some((e) => e.kind === 'max'),
-    ).toBe(true);
-    expect(component.spendForm().invalid()).toBe(true);
-
-    fixture.detectChanges();
-    const submitBtn = fixture.debugElement.query(By.css('mat-dialog-actions button:last-child'))
-      .nativeElement as HTMLButtonElement;
-    expect(submitBtn.disabled).toBe(true);
-  });
-
-  it('should invalidate form when amount is zero or negative', () => {
-    component.spendForm.amount().value.set(0);
-    expect(
-      component.spendForm
-        .amount()
-        .errors()
-        .some((e) => e.kind === 'min'),
-    ).toBe(true);
-
-    component.spendForm.amount().value.set(-10);
-    expect(
-      component.spendForm
-        .amount()
-        .errors()
-        .some((e) => e.kind === 'min'),
-    ).toBe(true);
-  });
-
-  it('should enable submit button and submit valid withdrawal when clicking Withdraw button in DOM', async () => {
-    component.spendForm.amount().value.set(120);
-    component.spendForm.title().value.set('Protein Bar');
-    component.spendForm.categoryId().value.set('cat-food');
-    component.spendForm.notes().value.set('After workout');
-
-    fixture.detectChanges();
-    expect(component.spendForm().valid()).toBe(true);
-
-    const submitBtn = fixture.debugElement.query(By.css('mat-dialog-actions button:last-child'))
-      .nativeElement as HTMLButtonElement;
-    expect(submitBtn.disabled).toBe(false);
-
-    submitBtn.click();
-    await fixture.whenStable();
-
-    expect(mockWithdrawalService.withdraw).toHaveBeenCalledWith({
-      amount: 120,
+    expect(withdrawalService.withdraw).toHaveBeenCalledWith({
+      amount: 100,
       title: 'Protein Bar',
       categoryId: 'cat-food',
       notes: 'After workout',
     });
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Withdrawn 100 ₴ for Protein Bar', 'Close', { duration: 3000 });
-    expect(mockDialogRef.close).toHaveBeenCalledWith(mockRecord);
+    expect(snackBar.open).toHaveBeenCalledWith('Withdrawn 100 ₴ for Protein Bar', 'Close', expect.any(Object));
+    expect(dialogRef.close).toHaveBeenCalledWith(record);
   });
 
-  it('should not withdraw again when submit is tapped while the dialog is closing', async () => {
-    component.spendForm.amount().value.set(50);
-    component.spendForm.title().value.set('Coffee');
-    component.spendForm.categoryId().value.set('cat-food');
+  it('should leave blank notes out', async () => {
+    await open();
+    await enter(amount(), '100');
+    await enter(title(), 'Protein Bar');
+    await enter(notes(), '   ');
 
-    await component.submit();
-    await component.submit();
+    button('Withdraw').click();
 
-    expect(mockWithdrawalService.withdraw).toHaveBeenCalledTimes(1);
+    expect(withdrawalService.withdraw).toHaveBeenCalledWith(expect.objectContaining({ notes: undefined }));
   });
 
-  it('should handle submission errors with a snackbar message and reset isSubmitting', async () => {
-    mockWithdrawalService.withdraw.mockRejectedValueOnce(new Error('Network error'));
+  it('should withdraw once, however often the button is tapped', async () => {
+    await open();
+    await enter(amount(), '50');
+    await enter(title(), 'Coffee');
 
-    component.spendForm.amount().value.set(50);
-    component.spendForm.title().value.set('Coffee');
-    component.spendForm.categoryId().value.set('cat-food');
-
-    fixture.detectChanges();
-    const submitBtn = fixture.debugElement.query(By.css('mat-dialog-actions button:last-child'))
-      .nativeElement as HTMLButtonElement;
-    submitBtn.click();
+    button('Withdraw').click();
+    button('Withdraw').click();
     await fixture.whenStable();
 
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Network error', 'Close', { duration: 3000 });
-    expect(mockDialogRef.close).not.toHaveBeenCalled();
-    expect(component.isSubmitting()).toBe(false);
+    expect(withdrawalService.withdraw).toHaveBeenCalledTimes(1);
+    expect(button('Withdraw').disabled).toBe(true);
   });
 
-  it('should accept spending exactly the whole balance', () => {
-    mockUserService.user$ = of({ id: 1, name: 'Current', balance: 100 - 99, createdAt: 0, updatedAt: 0 });
-    fixture = TestBed.createComponent(QuickSpendDialog);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+  it('should show why a withdrawal failed, and stay open for another try', async () => {
+    withdrawalService.withdraw.mockRejectedValueOnce(new Error('Network error'));
+    await open();
+    await enter(amount(), '50');
+    await enter(title(), 'Coffee');
 
-    component.spendForm.amount().value.set(1);
+    button('Withdraw').click();
+    await fixture.whenStable();
 
-    expect(component.spendForm.amount().errors()).toEqual([]);
+    expect(snackBar.open).toHaveBeenCalledWith('Network error', 'Close', expect.any(Object));
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(button('Withdraw').disabled).toBe(false);
   });
 
-  it('should refuse an amount one hryvnia over the balance', () => {
-    component.spendForm.amount().value.set(501);
+  it('should allow spending the whole balance', async () => {
+    await open();
 
-    expect(
-      component.spendForm
-        .amount()
-        .errors()
-        .some((e) => e.kind === 'max'),
-    ).toBe(true);
+    await enter(amount(), '500');
+    await enter(title(), 'Coffee');
+
+    expect(errors()).toEqual([]);
+    expect(button('Withdraw').disabled).toBe(false);
   });
 
-  it('should refuse a fraction of a hryvnia', () => {
-    component.spendForm.amount().value.set(1.5);
+  it.each([
+    ['one hryvnia over the balance', '501', 'Amount exceeds your available balance'],
+    ['zero', '0', 'Amount must be at least 1 ₴'],
+    ['a negative amount', '-10', 'Amount must be at least 1 ₴'],
+    ['a fraction of a hryvnia', '1.5', 'Amount must be a whole number of hryvnias'],
+    ['no amount', '', 'Amount is required'],
+  ])('should not withdraw %s, and say why', async (_case, value, message) => {
+    await open();
 
-    expect(
-      component.spendForm
-        .amount()
-        .errors()
-        .map((e) => e.message),
-    ).toEqual(['Amount must be a whole number of hryvnias']);
+    await enter(title(), 'Coffee');
+    await enter(amount(), value);
+
+    expect(errors()).toEqual([message]);
+    expect(button('Withdraw').disabled).toBe(true);
   });
 
-  it('should close dialog without submitting when cancel button is clicked in DOM', () => {
-    const cancelBtn = fixture.debugElement.query(By.css('mat-dialog-actions button:first-child'))
-      .nativeElement as HTMLButtonElement;
-    cancelBtn.click();
+  it.each([
+    ['a blank title', ' ', '', 'Title is required'],
+    ['a title over the limit', 'a'.repeat(TITLE_MAX_LENGTH + 1), '', 'Title is too long'],
+    ['notes over the limit', 'Coffee', 'a'.repeat(NOTES_MAX_LENGTH + 1), 'Notes are too long'],
+  ])('should not accept %s, and say why', async (_case, titleText, notesText, message) => {
+    await open();
 
-    expect(mockDialogRef.close).toHaveBeenCalled();
-    expect(mockWithdrawalService.withdraw).not.toHaveBeenCalled();
+    await enter(amount(), '50');
+    await enter(title(), titleText);
+    await enter(notes(), notesText);
+
+    expect(errors()).toEqual([message]);
+    expect(button('Withdraw').disabled).toBe(true);
+  });
+
+  describe('the category', () => {
+    it('should be General when nothing was spent yet', async () => {
+      await open();
+
+      expect(await category()).toBe('General');
+    });
+
+    it('should be the last one used, and stay empty until it is read', async () => {
+      const lastCategory = new Subject<string>();
+      withdrawalService.getLastCategoryId.mockReturnValue(firstValueFrom(lastCategory));
+      await open();
+      await enter(amount(), '50');
+      await enter(title(), 'Coffee');
+      expect(await category()).toBe('');
+      expect(button('Withdraw').disabled).toBe(true);
+
+      lastCategory.next('cat-food');
+
+      await vi.waitFor(async () => {
+        expect(await category()).toBe('Food & Treats');
+      });
+      expect(button('Withdraw').disabled).toBe(false);
+    });
+
+    it('should stay as picked while the last one was being read, like the rest of the form', async () => {
+      const lastCategory = new Subject<string>();
+      const lastCategoryId = firstValueFrom(lastCategory);
+      withdrawalService.getLastCategoryId.mockReturnValue(lastCategoryId);
+      await open();
+      await enter(title(), 'Coffee');
+      await chooseCategory(/General/);
+
+      lastCategory.next('cat-food');
+      await lastCategoryId;
+      await fixture.whenStable();
+
+      expect(await category()).toBe('General');
+      expect(title().value).toBe('Coffee');
+    });
+
+    it('should fall back to General, with a message, when the last one cannot be read', async () => {
+      withdrawalService.getLastCategoryId.mockRejectedValue(new Error('Database connection lost'));
+
+      await open();
+
+      await vi.waitFor(async () => {
+        expect(await category()).toBe('General');
+      });
+      expect(snackBar.open).toHaveBeenCalledWith('Database connection lost', 'Close', expect.any(Object));
+    });
+  });
+
+  it('should close without withdrawing on cancel', async () => {
+    await open();
+
+    button('Cancel').click();
+
+    expect(dialogRef.close).toHaveBeenCalledWith();
+    expect(withdrawalService.withdraw).not.toHaveBeenCalled();
   });
 
   it('should report a failed category query instead of breaking the view', async () => {
-    mockCategoryService.getCategories.mockReturnValue(throwError(() => new Error('Database connection lost')));
-    fixture = TestBed.createComponent(QuickSpendDialog);
-    component = fixture.componentInstance;
+    categoryService.getCategories.mockReturnValue(throwError(() => new Error('Database connection lost')));
 
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await open();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('mat-select')).not.toBeNull();
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Database connection lost', 'Close', expect.any(Object));
+    expect(snackBar.open).toHaveBeenCalledWith('Database connection lost', 'Close', expect.any(Object));
+    expect(amount()).not.toBeNull();
+  });
+
+  it('should report a failed balance query, and let nothing be spent', async () => {
+    userService.user$ = throwError(() => new Error('Database connection lost'));
+    await open();
+
+    await enter(title(), 'Coffee');
+    await enter(amount(), '1');
+
+    expect(snackBar.open).toHaveBeenCalledWith('Database connection lost', 'Close', expect.any(Object));
+    expect(button('Withdraw').disabled).toBe(true);
   });
 });

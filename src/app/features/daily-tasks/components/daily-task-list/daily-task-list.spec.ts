@@ -16,14 +16,12 @@ import type { DailyTask } from '../../../../core/models/daily-task.model';
 import type { DailyTaskDifficulty } from '../../../../core/models/daily-task-difficulty.model';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 import { DailyTaskItem } from '../daily-task-item/daily-task-item';
-import { DailyTaskForm } from '../daily-task-form/daily-task-form';
 import { DailyTaskReorderList } from '../daily-task-reorder-list/daily-task-reorder-list';
 import type { DailyTaskCompletion } from '../../../../core/models/daily-task-completion.model';
 import { ConfirmService } from '../../../../shared/services/confirm.service';
 
 describe('DailyTaskList', () => {
   const easy: DailyTaskDifficulty = { id: 'easy', name: 'Easy', baseReward: 100 };
-  let component: DailyTaskList;
   let fixture: ComponentFixture<DailyTaskList>;
   let dailyTasksServiceMock: {
     tasks$: Observable<DailyTask[]>;
@@ -40,12 +38,32 @@ describe('DailyTaskList', () => {
   let confirmMock: { ask: ReturnType<typeof vi.fn> };
   const today = signal('2026-09-30');
 
+  const element = () => fixture.nativeElement as HTMLElement;
+  const form = () => element().querySelector('app-daily-task-form');
+  const formTitle = () => form()?.querySelector('input')?.value;
+  const button = (label: string) =>
+    Array.from(element().querySelectorAll<HTMLButtonElement>('button')).find((candidate) =>
+      candidate.textContent.includes(label),
+    );
+  const click = async (label: string) => {
+    button(label)!.click();
+    await fixture.whenStable();
+  };
+  const summary = (title: string) =>
+    Array.from(element().querySelectorAll<HTMLButtonElement>('button.summary')).find(
+      (candidate) => candidate.querySelector('.title')?.textContent === title,
+    )!;
+  const show = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+
   const mockTasks: DailyTask[] = [
     {
       id: 'task-1',
       title: 'Stretch Daily',
       difficulties: [easy],
-      createdAt: Date.now(),
+      createdAt: 0,
       sortOrder: 0,
       streak: 2,
       lastCompletedAt: null,
@@ -80,7 +98,6 @@ describe('DailyTaskList', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(DailyTaskList);
-    component = fixture.componentInstance;
   });
 
   it('should reset broken streaks on start and again when the day changes', async () => {
@@ -98,12 +115,11 @@ describe('DailyTaskList', () => {
   it('should report a failed daily task query instead of breaking the view', async () => {
     dailyTasksServiceMock.tasks$ = throwError(() => new Error('Database connection lost'));
     fixture = TestBed.createComponent(DailyTaskList);
-    component = fixture.componentInstance;
 
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(component.tasks()).toBeUndefined();
+    expect(element().querySelector('app-daily-task-item, app-empty-state')).toBeNull();
     expect(snackBarMock.open).toHaveBeenCalledWith('Database connection lost', 'Close', expect.any(Object));
   });
 
@@ -142,111 +158,88 @@ describe('DailyTaskList', () => {
     expect((emptyState.nativeElement as HTMLElement).textContent).toContain('No daily tasks yet');
   });
 
-  it('should open form when Add Daily Task button is clicked in header', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
+  it('should open the form from Add daily task, and close it on Cancel', async () => {
+    await show();
+    expect(form()).toBeNull();
 
-    const addBtn = fixture.debugElement.query(By.css('.header button.add'));
-    expect(addBtn).toBeTruthy();
+    await click('Add daily task');
+    expect(form()).not.toBeNull();
+    expect(button('Add daily task')).toBeUndefined();
 
-    (addBtn.nativeElement as HTMLElement).click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.showForm()).toBe(true);
-    const formEl = fixture.debugElement.query(By.directive(DailyTaskForm));
-    expect(formEl).toBeTruthy();
-  });
-
-  it('should close form when cancelForm event is emitted by DailyTaskForm', async () => {
-    component.showForm.set(true);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const formEl = fixture.debugElement.query(By.directive(DailyTaskForm));
-    const formComp = formEl.componentInstance as DailyTaskForm;
-
-    formComp.cancelForm.emit();
-    fixture.detectChanges();
-
-    expect(component.showForm()).toBe(false);
+    await click('Cancel');
+    expect(form()).toBeNull();
+    expect(dailyTasksServiceMock.createTask).not.toHaveBeenCalled();
   });
 
   it('should create the task, then close the form and confirm', async () => {
-    component.showForm.set(true);
-    await component.onTaskCreated({ title: 'Stretch Daily', difficulties: [easy] });
+    await show();
+    await click('Add daily task');
 
-    expect(dailyTasksServiceMock.createTask).toHaveBeenCalledWith('Stretch Daily', [easy]);
-    expect(component.showForm()).toBe(false);
+    await saveThroughForm('Read 30 minutes');
+
+    expect(dailyTasksServiceMock.createTask).toHaveBeenCalledWith('Read 30 minutes', [
+      { id: 'easy', name: 'Easy', baseReward: 100 },
+      { id: 'medium', name: 'Medium', baseReward: 200 },
+      { id: 'hard', name: 'Hard', baseReward: 300 },
+    ]);
+    expect(form()).toBeNull();
     expect(snackBarMock.open).toHaveBeenCalledWith('Daily task added', 'Close', expect.any(Object));
+  });
+
+  it('should take no second tap on Save while the task is being saved', async () => {
+    dailyTasksServiceMock.createTask.mockReturnValue(new Promise(() => undefined));
+    await show();
+    await click('Add daily task');
+
+    await saveThroughForm('Read 30 minutes');
+
+    expect(button('Save task')?.disabled).toBe(true);
   });
 
   it('should keep the form open with the draft and show the error when creating fails', async () => {
     dailyTasksServiceMock.createTask.mockRejectedValueOnce(new Error('Disk is full'));
-    component.openForm();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await show();
+    await click('Add daily task');
 
-    await saveThroughForm('Stretch Daily');
+    await saveThroughForm('Read 30 minutes');
 
-    expect(dailyTasksServiceMock.createTask).toHaveBeenCalledTimes(1);
     expect(snackBarMock.open).toHaveBeenCalledWith('Disk is full', 'Close', expect.any(Object));
-    const form = fixture.debugElement.query(By.directive(DailyTaskForm)).componentInstance as DailyTaskForm;
-    expect(form.draft().title).toBe('Stretch Daily');
-    expect(component.saving()).toBe(false);
-  });
-
-  it('should forward completion to service when child item emits complete event', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const itemEl = fixture.debugElement.query(By.directive(DailyTaskItem));
-    const itemComp = itemEl.componentInstance as DailyTaskItem;
-
-    itemComp.complete.emit(easy);
-    await fixture.whenStable();
-
-    expect(dailyTasksServiceMock.completeTask).toHaveBeenCalledWith(mockTasks[0], easy);
+    expect(formTitle()).toBe('Read 30 minutes');
+    expect(button('Save task')?.disabled).toBe(false);
   });
 
   it('should open the form when reached with ?new, then drop the param from the URL', async () => {
     const harness = await RouterTestingHarness.create();
-    const list = await harness.navigateByUrl('/tasks?new=1', DailyTaskList);
+    await harness.navigateByUrl('/tasks?new=1', DailyTaskList);
     await harness.fixture.whenStable();
 
-    expect(list.showForm()).toBe(true);
+    expect(harness.routeNativeElement?.querySelector('app-daily-task-form')).not.toBeNull();
     expect(TestBed.inject(Router).url).toBe('/tasks');
   });
 
   it('should reopen the form when ?new is requested again after closing it', async () => {
     const harness = await RouterTestingHarness.create();
-    const list = await harness.navigateByUrl('/tasks?new=1', DailyTaskList);
+    await harness.navigateByUrl('/tasks?new=1', DailyTaskList);
     await harness.fixture.whenStable();
-    list.closeForm();
+    const page = harness.routeNativeElement!;
+    Array.from(page.querySelectorAll('button'))
+      .find((candidate) => candidate.textContent.trim() === 'Cancel')!
+      .click();
+    await harness.fixture.whenStable();
+    expect(page.querySelector('app-daily-task-form')).toBeNull();
 
     await harness.navigateByUrl('/tasks?new=1');
     await harness.fixture.whenStable();
 
-    expect(list.showForm()).toBe(true);
+    expect(page.querySelector('app-daily-task-form')).not.toBeNull();
   });
 
   it('should keep the form closed when reached without ?new', async () => {
     const harness = await RouterTestingHarness.create();
-    const list = await harness.navigateByUrl('/tasks', DailyTaskList);
+    await harness.navigateByUrl('/tasks', DailyTaskList);
+    await harness.fixture.whenStable();
 
-    expect(list.showForm()).toBe(false);
-  });
-
-  it('should show why a completion failed', async () => {
-    dailyTasksServiceMock.completeTask.mockRejectedValueOnce(new Error('"Easy" has no valid reward. Edit the task.'));
-
-    await component.onCompleteTask(mockTasks[0], easy);
-
-    expect(snackBarMock.open).toHaveBeenCalledWith(
-      '"Easy" has no valid reward. Edit the task.',
-      'Close',
-      expect.any(Object),
-    );
+    expect(harness.routeNativeElement?.querySelector('app-daily-task-form')).toBeNull();
   });
 
   describe('editing a task', () => {
@@ -260,10 +253,10 @@ describe('DailyTaskList', () => {
       await startEditing();
 
       expect(fixture.debugElement.query(By.directive(DailyTaskItem))).toBeNull();
-      const form = fixture.debugElement.query(By.directive(DailyTaskForm)).componentInstance as DailyTaskForm;
-      expect(form.draft().title).toBe('Stretch Daily');
-      expect(form.draft().difficulties).toEqual([
-        expect.objectContaining({ id: 'easy', name: 'Easy', baseReward: 100 }),
+      expect(Array.from(form()!.querySelectorAll('input'), (input) => input.value)).toEqual([
+        'Stretch Daily',
+        'Easy',
+        '100',
       ]);
     });
 
@@ -273,7 +266,7 @@ describe('DailyTaskList', () => {
       await saveThroughForm('Stretch Twice');
 
       expect(dailyTasksServiceMock.updateTask).toHaveBeenCalledWith('task-1', 'Stretch Twice', [easy]);
-      expect(fixture.debugElement.query(By.directive(DailyTaskForm))).toBeNull();
+      expect(form()).toBeNull();
       expect(snackBarMock.open).toHaveBeenCalledWith('Daily task updated', 'Close', expect.any(Object));
     });
 
@@ -284,18 +277,17 @@ describe('DailyTaskList', () => {
       await saveThroughForm('Stretch Twice');
 
       expect(snackBarMock.open).toHaveBeenCalledWith('Disk is full', 'Close', expect.any(Object));
-      const form = fixture.debugElement.query(By.directive(DailyTaskForm)).componentInstance as DailyTaskForm;
-      expect(form.draft().title).toBe('Stretch Twice');
+      expect(formTitle()).toBe('Stretch Twice');
     });
 
     it('should show the task again when editing is cancelled', async () => {
       await startEditing();
 
-      (fixture.debugElement.query(By.directive(DailyTaskForm)).componentInstance as DailyTaskForm).cancelForm.emit();
-      fixture.detectChanges();
+      await click('Cancel');
 
       expect(dailyTasksServiceMock.updateTask).not.toHaveBeenCalled();
-      expect(fixture.debugElement.query(By.directive(DailyTaskItem))).toBeTruthy();
+      expect(form()).toBeNull();
+      expect(summary('Stretch Daily')).toBeDefined();
     });
   });
 
@@ -335,9 +327,11 @@ describe('DailyTaskList', () => {
     it('should delete the task once confirmed, close the form and confirm', async () => {
       await clickDelete();
 
+      await vi.waitFor(() => {
+        expect(form()).toBeNull();
+      });
       expect(dailyTasksServiceMock.deleteTask).toHaveBeenCalledWith('task-1');
       expect(snackBarMock.open).toHaveBeenCalledWith('Daily task deleted', 'Close', expect.any(Object));
-      expect(component.editingTaskId()).toBeNull();
     });
 
     it('should keep the form open when the deletion is cancelled', async () => {
@@ -345,7 +339,7 @@ describe('DailyTaskList', () => {
 
       await clickDelete();
 
-      expect(component.editingTaskId()).toBe('task-1');
+      expect(formTitle()).toBe('Stretch Daily');
     });
 
     it('should show the error when deleting fails', async () => {
@@ -353,7 +347,10 @@ describe('DailyTaskList', () => {
 
       await clickDelete();
 
-      expect(snackBarMock.open).toHaveBeenCalledWith('Disk is full', 'Close', expect.any(Object));
+      await vi.waitFor(() => {
+        expect(snackBarMock.open).toHaveBeenCalledWith('Disk is full', 'Close', expect.any(Object));
+      });
+      expect(formTitle()).toBe('Stretch Daily');
     });
   });
 
@@ -378,7 +375,6 @@ describe('DailyTaskList', () => {
     const render = async (shown: DailyTask[]): Promise<void> => {
       dailyTasksServiceMock.tasks$ = of(shown);
       fixture = TestBed.createComponent(DailyTaskList);
-      component = fixture.componentInstance;
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
@@ -411,20 +407,18 @@ describe('DailyTaskList', () => {
     });
 
     it('should open one task at a time', () => {
-      component.setExpanded(tasks[1], true);
-      component.setExpanded(tasks[2], true);
-      fixture.detectChanges();
+      const toggle = (title: string) => {
+        summary(title).click();
+        fixture.detectChanges();
+      };
+      const opened = () => ['Read', 'Swim'].filter((title) => summary(title).getAttribute('aria-expanded') === 'true');
 
-      expect(
-        items()
-          .filter((item) => item.expanded())
-          .map((item) => item.task().title),
-      ).toEqual(['Swim']);
+      toggle('Read');
+      toggle('Swim');
+      expect(opened()).toEqual(['Swim']);
 
-      component.setExpanded(tasks[2], false);
-      fixture.detectChanges();
-
-      expect(items().some((item) => item.expanded())).toBe(false);
+      toggle('Swim');
+      expect(opened()).toEqual([]);
     });
 
     it('should say when everything is done for today', async () => {
@@ -468,21 +462,41 @@ describe('DailyTaskList', () => {
   });
 
   describe('completing a task', () => {
-    it('should close the task and say what it earned', async () => {
-      component.setExpanded(mockTasks[0], true);
+    const complete = async () => {
+      await show();
+      summary('Stretch Daily').click();
+      await fixture.whenStable();
+      element().querySelector<HTMLButtonElement>('.pd-difficulty')!.click();
+      await fixture.whenStable();
+    };
 
-      await component.onCompleteTask(mockTasks[0], easy);
+    it('should complete it at the chosen difficulty, close it and say what it earned', async () => {
+      await complete();
 
-      expect(component.expandedTaskId()).toBeNull();
+      expect(dailyTasksServiceMock.completeTask).toHaveBeenCalledWith(mockTasks[0], easy);
+      expect(summary('Stretch Daily').getAttribute('aria-expanded')).toBe('false');
       expect(snackBarMock.open).toHaveBeenCalledWith('Stretch Daily done · +100 ₴', 'Close', expect.any(Object));
     });
 
     it('should say nothing when the task had already been done today', async () => {
       dailyTasksServiceMock.completeTask.mockResolvedValueOnce(null);
 
-      await component.onCompleteTask(mockTasks[0], easy);
+      await complete();
 
+      expect(summary('Stretch Daily').getAttribute('aria-expanded')).toBe('false');
       expect(snackBarMock.open).not.toHaveBeenCalled();
+    });
+
+    it('should show why it failed', async () => {
+      dailyTasksServiceMock.completeTask.mockRejectedValueOnce(new Error('"Easy" has no valid reward. Edit the task.'));
+
+      await complete();
+
+      expect(snackBarMock.open).toHaveBeenCalledWith(
+        '"Easy" has no valid reward. Edit the task.',
+        'Close',
+        expect.any(Object),
+      );
     });
   });
 
@@ -491,69 +505,77 @@ describe('DailyTaskList', () => {
       { ...mockTasks[0], id: 'a', title: 'First', sortOrder: 0 },
       { ...mockTasks[0], id: 'b', title: 'Second', sortOrder: 1 },
     ];
-    const reorderButton = () =>
-      [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((button) =>
-        button.textContent.includes('Reorder'),
-      );
-
     const render = async (shown: DailyTask[]): Promise<void> => {
       dailyTasksServiceMock.tasks$ = of(shown);
       fixture = TestBed.createComponent(DailyTaskList);
-      component = fixture.componentInstance;
       fixture.detectChanges();
       await fixture.whenStable();
     };
 
+    const reorderList = () => fixture.debugElement.query(By.directive(DailyTaskReorderList));
+
     it('should not offer to reorder a single task', async () => {
       await render(mockTasks);
 
-      expect(reorderButton()).toBeUndefined();
+      expect(button('Reorder')).toBeUndefined();
     });
 
     it('should show every task in order to rearrange, and save the new order', async () => {
       await render(twoTasks);
-      reorderButton()?.click();
-      fixture.detectChanges();
+      await click('Reorder');
 
-      const reorderList = fixture.debugElement.query(By.directive(DailyTaskReorderList))
-        .componentInstance as DailyTaskReorderList;
-      expect(reorderList.tasks()).toEqual(twoTasks);
+      expect((reorderList().componentInstance as DailyTaskReorderList).tasks()).toEqual(twoTasks);
       expect(fixture.debugElement.queryAll(By.directive(DailyTaskItem))).toHaveLength(0);
 
-      reorderList.reorder.emit(['b', 'a']);
+      reorderList().triggerEventHandler('reorder', ['b', 'a']);
       await fixture.whenStable();
 
       expect(dailyTasksServiceMock.reorder).toHaveBeenCalledWith(['b', 'a']);
     });
 
+    it('should leave reordering for the form when ?new arrives', async () => {
+      dailyTasksServiceMock.tasks$ = of(twoTasks);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/tasks', DailyTaskList);
+      await harness.fixture.whenStable();
+      const page = harness.routeNativeElement!;
+      Array.from(page.querySelectorAll('button'))
+        .find((candidate) => candidate.textContent.trim().endsWith('Reorder'))!
+        .click();
+      await harness.fixture.whenStable();
+      expect(page.querySelector('app-daily-task-reorder-list')).not.toBeNull();
+
+      await harness.navigateByUrl('/tasks?new=1');
+      await harness.fixture.whenStable();
+
+      expect(page.querySelector('app-daily-task-reorder-list')).toBeNull();
+      expect(page.querySelector('app-daily-task-form')).not.toBeNull();
+    });
+
     it('should show the error when the order cannot be saved', async () => {
       dailyTasksServiceMock.reorder.mockRejectedValueOnce(new Error('Disk is full'));
 
-      await component.onReorder(['b', 'a']);
+      await render(twoTasks);
+      await click('Reorder');
+
+      reorderList().triggerEventHandler('reorder', ['b', 'a']);
+      await fixture.whenStable();
 
       expect(snackBarMock.open).toHaveBeenCalledWith('Disk is full', 'Close', expect.any(Object));
     });
 
-    it('should close an open form when reordering starts', async () => {
+    it('should close the open forms when reordering starts, and go back to the list when done', async () => {
       await render(twoTasks);
-      component.openForm();
-      component.openEdit(twoTasks[0]);
+      await openEdit();
+      await click('Add daily task');
+      expect(element().querySelectorAll('app-daily-task-form')).toHaveLength(2);
 
-      component.startReordering();
-      fixture.detectChanges();
+      await click('Reorder');
+      expect(form()).toBeNull();
 
-      expect(fixture.debugElement.query(By.directive(DailyTaskForm))).toBeNull();
-    });
-
-    it('should go back to the list when done', async () => {
-      await render(twoTasks);
-      component.startReordering();
-      fixture.detectChanges();
-
-      component.stopReordering();
-      fixture.detectChanges();
-
-      expect(fixture.debugElement.query(By.directive(DailyTaskReorderList))).toBeNull();
+      await click('Done');
+      expect(form()).toBeNull();
+      expect(reorderList()).toBeNull();
       expect(fixture.debugElement.queryAll(By.directive(DailyTaskItem))).toHaveLength(2);
     });
   });

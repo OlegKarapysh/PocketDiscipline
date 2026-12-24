@@ -57,6 +57,7 @@ describe('BackupCard', () => {
   };
 
   beforeEach(async () => {
+    vi.setSystemTime(new Date(2026, 0, 4, 12));
     sharing = {
       canShare: vi.fn().mockReturnValue(true),
       share: vi.fn<(file: File) => Promise<ShareOutcome>>().mockResolvedValue('shared'),
@@ -105,7 +106,7 @@ describe('BackupCard', () => {
     expect(sharing.share).toHaveBeenCalledWith(expect.any(File));
     expect(snackBar.show).toHaveBeenCalledWith('Backup shared.');
     expect(primary().textContent).toContain('Export data');
-    expect((await db.users.get(1))?.lastExportedAt).toEqual(expect.any(Number));
+    expect((await db.users.get(1))?.lastExportedAt).toBe(Date.now());
   });
   it('silently cancels without downloading', async () => {
     sharing.share.mockResolvedValue('cancelled');
@@ -153,7 +154,7 @@ describe('BackupCard', () => {
     expect(sharing.share).not.toHaveBeenCalled();
     expect(sharing.download).toHaveBeenCalledWith(expect.any(File));
     expect(snackBar.show).toHaveBeenCalledWith('Backup saved.');
-    expect((await db.users.get(1))?.lastExportedAt).toEqual(expect.any(Number));
+    expect((await db.users.get(1))?.lastExportedAt).toBe(Date.now());
   });
   it('allows explicit download even when sharing is supported', async () => {
     download().click();
@@ -268,7 +269,6 @@ describe('BackupCard', () => {
   });
 
   it('updates the age live after download and when the calendar day changes', async () => {
-    vi.setSystemTime(new Date(2026, 0, 4, 12));
     download().click();
     await settle();
     await vi.waitFor(() => {

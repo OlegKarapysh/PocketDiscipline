@@ -73,7 +73,8 @@ describe('PomodoroTimerService', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
-    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    // Drops the test's own property, so the document answers for itself again.
+    Reflect.deleteProperty(document, 'visibilityState');
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -513,63 +514,20 @@ describe('PomodoroTimerService', () => {
   });
 
   describe('Reward Calculation Tiers', () => {
-    it('should calculate Tier 1 (15-24 min) reward: 0.5x base', async () => {
-      service.setConfig({
-        durationMinutes: 20,
-        engagementType: EngagementType.WORK,
-      });
+    // The base rate is 100 ₴ for work and 125 ₴ for study.
+    it.each([
+      [20, EngagementType.WORK, 50],
+      [20, EngagementType.STUDY, 62],
+      [25, EngagementType.STUDY, 125],
+      [60, EngagementType.WORK, 200],
+      [90, EngagementType.STUDY, 375],
+    ])('should pay a completed session of %i minutes of %s with %i ₴', async (durationMinutes, engagementType, pay) => {
+      service.setConfig({ durationMinutes, engagementType });
       await service.startTimer();
-      await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
+      await vi.advanceTimersByTimeAsync(durationMinutes * 60 * 1000);
 
-      // Math.trunc(100 * 0.5) = 50
-      expect(storageMock.completeSession.mock.calls.map((call: unknown[]) => call.slice(0, 2))).toContainEqual([
-        '12345678-1234-1234-1234-123456789abc',
-        50,
-      ]);
-    });
-
-    it('should calculate Tier 1 (15-24 min) study reward: 0.5x base', async () => {
-      service.setConfig({
-        durationMinutes: 20,
-        engagementType: EngagementType.STUDY,
-      });
-      await service.startTimer();
-      await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
-
-      // Math.trunc(125 * 0.5) = 62
-      expect(storageMock.completeSession.mock.calls.map((call: unknown[]) => call.slice(0, 2))).toContainEqual([
-        '12345678-1234-1234-1234-123456789abc',
-        62,
-      ]);
-    });
-
-    it('should calculate Tier 3 (50-75 min) reward: 2.0x base', async () => {
-      service.setConfig({
-        durationMinutes: 60,
-        engagementType: EngagementType.WORK,
-      });
-      await service.startTimer();
-      await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
-
-      // Math.trunc(100 * 2.0) = 200
-      expect(storageMock.completeSession.mock.calls.map((call: unknown[]) => call.slice(0, 2))).toContainEqual([
-        '12345678-1234-1234-1234-123456789abc',
-        200,
-      ]);
-    });
-
-    it('should calculate Tier 4 (80-120 min) reward: 3.0x base', async () => {
-      service.setConfig({
-        durationMinutes: 90,
-        engagementType: EngagementType.STUDY,
-      });
-      await service.startTimer();
-      await vi.advanceTimersByTimeAsync(90 * 60 * 1000);
-
-      // Math.trunc(125 * 3.0) = 375
-      expect(storageMock.completeSession.mock.calls.map((call: unknown[]) => call.slice(0, 2))).toContainEqual([
-        '12345678-1234-1234-1234-123456789abc',
-        375,
+      expect(storageMock.completeSession.mock.calls.map((call: unknown[]) => call.slice(0, 2))).toEqual([
+        ['12345678-1234-1234-1234-123456789abc', pay],
       ]);
     });
   });
@@ -632,7 +590,6 @@ describe('PomodoroTimerService', () => {
       const removeEventListenerSpy = vi.spyOn(document, 'removeEventListener');
       TestBed.resetTestingModule();
       expect(removeEventListenerSpy).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
-      removeEventListenerSpy.mockRestore();
     });
   });
 

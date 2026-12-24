@@ -267,6 +267,10 @@ describe('BackupExportService', () => {
     it('leaves no table name, title or date readable in the file', async () => {
       await seed();
       const text = await read(await service.createBackup({ encrypted: true, passphrase }));
+      const { encryption } = JSON.parse(text) as EncryptedBackupEnvelope;
+      // Base64 hides plain text too, so the bytes behind it are searched as well. The quotes the data has
+      // around every value keep a short title from turning up in the random bytes by chance.
+      const readable = text + atob(encryption.ciphertext);
       for (const secret of [
         ...db.tables.map((table) => table.name),
         'Read',
@@ -276,7 +280,7 @@ describe('BackupExportService', () => {
         'Book',
         '2026-01-01',
       ])
-        expect(text, secret).not.toContain(secret);
+        expect(readable, secret).not.toContain(`"${secret}"`);
     });
   });
 });

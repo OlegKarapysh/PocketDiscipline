@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Daily Scores Flow', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-09-10T12:00:00'));
+  });
+
   test('should navigate to daily scores page and render all components without freezing', async ({ page }) => {
     await page.goto('daily-scores');
 

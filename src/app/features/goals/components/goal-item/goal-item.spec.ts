@@ -1,15 +1,33 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { By } from '@angular/platform-browser';
 import { GoalItem } from './goal-item';
 import type { Goal } from '../../../../core/models/goal.model';
 import { GOAL_STATUS } from '../../../../core/models/goal.model';
-import { MONEY_FORMAT } from '../../../../shared/constants/money-format.const';
 
 describe('GoalItem', () => {
-  let component: GoalItem;
   let fixture: ComponentFixture<GoalItem>;
+
+  const activeGoal: Goal = {
+    id: 'g-1',
+    title: 'do 50 push-ups on fists',
+    rewardValue: 2000,
+    status: GOAL_STATUS.ACTIVE,
+    completedAt: null,
+    createdAt: 1000,
+  };
+  const completedGoal: Goal = { ...activeGoal, status: GOAL_STATUS.COMPLETED, completedAt: 2000 };
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const buttons = () => Array.from(element().querySelectorAll('button'));
+  const button = (name: string) =>
+    buttons().find(
+      (candidate) => candidate.getAttribute('aria-label') === name || candidate.textContent.includes(name),
+    )!;
+  const show = async (goal: Goal) => {
+    fixture.componentRef.setInput('goal', goal);
+    await fixture.whenStable();
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -17,95 +35,44 @@ describe('GoalItem', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(GoalItem);
-    component = fixture.componentInstance;
   });
 
-  it('should render active goal details and action buttons', async () => {
-    const activeGoal: Goal = {
-      id: 'g-1',
-      title: 'do 50 push-ups on fists',
-      rewardValue: 2000,
-      status: GOAL_STATUS.ACTIVE,
-      completedAt: null,
-      createdAt: Date.now(),
-    };
+  it('should show the title and the reward of a goal', async () => {
+    await show(activeGoal);
 
-    fixture.componentRef.setInput('goal', activeGoal);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const titleEl = fixture.debugElement.query(By.css('mat-card-title'));
-    const subtitleEl = fixture.debugElement.query(By.css('mat-card-subtitle'));
-    expect((titleEl.nativeElement as HTMLElement).textContent.trim()).toBe('do 50 push-ups on fists');
-    expect((subtitleEl.nativeElement as HTMLElement).textContent).toContain(MONEY_FORMAT.format(2000));
-    expect((subtitleEl.nativeElement as HTMLElement).textContent).toContain('₴');
-
-    const editBtn = fixture.debugElement.query(By.css('button[aria-label="Edit"]'));
-    const deleteBtn = fixture.debugElement.query(By.css('button[aria-label="Delete"]'));
-    const completeBtn = fixture.debugElement.query(By.css('button.complete'));
-
-    expect(editBtn).toBeTruthy();
-    expect(deleteBtn).toBeTruthy();
-    expect(completeBtn).toBeTruthy();
+    expect(element().querySelector('mat-card-title')?.textContent.trim()).toBe('do 50 push-ups on fists');
+    expect(element().querySelector('mat-card-subtitle')?.textContent).toMatch(/Reward\s*\+2\s000\s*₴/);
   });
 
-  it('should emit complete, edit, and delete events for active goal', async () => {
-    const activeGoal: Goal = {
-      id: 'g-1',
-      title: 'do 50 push-ups on fists',
-      rewardValue: 2000,
-      status: GOAL_STATUS.ACTIVE,
-      completedAt: null,
-      createdAt: Date.now(),
-    };
+  it.each([
+    ['Edit', 'edit', activeGoal],
+    ['Delete', 'delete', 'g-1'],
+    ['Complete', 'complete', 'g-1'],
+  ] as const)('should offer %s for an active goal', async (name, output, payload) => {
+    const emitted: unknown[] = [];
+    fixture.componentInstance[output].subscribe((value: unknown) => emitted.push(value));
+    await show(activeGoal);
 
-    fixture.componentRef.setInput('goal', activeGoal);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    button(name).click();
 
-    let completedId = '';
-    let editedGoal: Goal | null = null;
-    let deletedId = '';
-
-    component.complete.subscribe((id) => (completedId = id));
-    component.edit.subscribe((g) => (editedGoal = g));
-    component.delete.subscribe((id) => (deletedId = id));
-
-    const editBtn = fixture.debugElement.query(By.css('button[aria-label="Edit"]'));
-    (editBtn.nativeElement as HTMLButtonElement).click();
-    expect(editedGoal).toEqual(activeGoal);
-
-    const deleteBtn = fixture.debugElement.query(By.css('button[aria-label="Delete"]'));
-    (deleteBtn.nativeElement as HTMLButtonElement).click();
-    expect(deletedId).toBe('g-1');
-
-    const completeBtn = fixture.debugElement.query(By.css('button.complete'));
-    (completeBtn.nativeElement as HTMLButtonElement).click();
-    expect(completedId).toBe('g-1');
+    expect(emitted).toEqual([payload]);
   });
 
-  it('should render completed goal with undo button and emit undo event on click', async () => {
-    const completedGoal: Goal = {
-      id: 'g-1',
-      title: 'do 50 push-ups on fists',
-      rewardValue: 2000,
-      status: GOAL_STATUS.COMPLETED,
-      completedAt: Date.now(),
-      createdAt: Date.now(),
-    };
+  it('should offer only to undo a completed goal, and mark it as completed', async () => {
+    const undone: string[] = [];
+    fixture.componentInstance.undo.subscribe((id) => undone.push(id));
+    await show(completedGoal);
 
-    fixture.componentRef.setInput('goal', completedGoal);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    expect(buttons()).toHaveLength(1);
+    expect(element().querySelector('mat-card')?.classList.contains('completed')).toBe(true);
+    button('Undo').click();
 
-    let undoneId = '';
-    component.undo.subscribe((id) => (undoneId = id));
+    expect(undone).toEqual(['g-1']);
+  });
 
-    const undoBtn = fixture.debugElement.query(By.css('button[mat-stroked-button]'));
-    expect(undoBtn).toBeTruthy();
-    expect((undoBtn.nativeElement as HTMLElement).textContent).toContain('Undo');
+  it('should not mark an active goal as completed', async () => {
+    await show(activeGoal);
 
-    (undoBtn.nativeElement as HTMLButtonElement).click();
-    expect(undoneId).toBe('g-1');
+    expect(element().querySelector('mat-card')?.classList.contains('completed')).toBe(false);
   });
 });

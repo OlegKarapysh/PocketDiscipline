@@ -23,7 +23,7 @@ describe('DashboardEarningsService', () => {
       rewardValue: 2000,
       status: GOAL_STATUS.COMPLETED,
       completedAt: new Date('2026-09-02T10:00:00').getTime(),
-      createdAt: Date.now(),
+      createdAt: 0,
     },
   ];
 
@@ -33,7 +33,7 @@ describe('DashboardEarningsService', () => {
       score: 10,
       rewardEarned: 500,
       streakAtThisDay: 1,
-      createdAt: Date.now(),
+      createdAt: 0,
     },
   ];
 
@@ -55,7 +55,7 @@ describe('DashboardEarningsService', () => {
       date: '2026-09-02',
       difficultyId: 'd1',
       rewardEarned: 100,
-      completedAt: Date.now(),
+      completedAt: 0,
     },
   ];
 
@@ -65,6 +65,7 @@ describe('DashboardEarningsService', () => {
   };
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     db = await openEmptyDb();
     await db.goals.bulkAdd(sampleGoals);
     await db.dailyScores.bulkAdd(sampleScores);
@@ -74,51 +75,20 @@ describe('DashboardEarningsService', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
   describe('getPresetDateRange', () => {
-    it('should return 7 days range for last7 preset', () => {
-      const range = service.getPresetDateRange('last7');
-      expect(range.startDate).toBeDefined();
-      expect(range.endDate).toBeDefined();
+    it.each([
+      ['last7', '2026-08-28'],
+      ['last14', '2026-08-21'],
+      ['last30', '2026-08-05'],
+      ['custom', '2026-08-28'],
+    ] as const)('should end the %s range today and start it on %s', (preset, startDate) => {
+      vi.setSystemTime(new Date(2026, 8, 3, 23, 59));
 
-      const [sY, sM, sD] = range.startDate.split('-').map(Number);
-      const [eY, eM, eD] = range.endDate.split('-').map(Number);
-      const start = new Date(sY, sM - 1, sD);
-      const end = new Date(eY, eM - 1, eD);
-      const diffDays = Math.round((end.getTime() - start.getTime()) / 86_400_000);
-      expect(diffDays).toBe(6);
-    });
-
-    it('should return 14 days range for last14 preset', () => {
-      const range = service.getPresetDateRange('last14');
-      const [sY, sM, sD] = range.startDate.split('-').map(Number);
-      const [eY, eM, eD] = range.endDate.split('-').map(Number);
-      const start = new Date(sY, sM - 1, sD);
-      const end = new Date(eY, eM - 1, eD);
-      const diffDays = Math.round((end.getTime() - start.getTime()) / 86_400_000);
-      expect(diffDays).toBe(13);
-    });
-
-    it('should return 30 days range for last30 preset', () => {
-      const range = service.getPresetDateRange('last30');
-      const [sY, sM, sD] = range.startDate.split('-').map(Number);
-      const [eY, eM, eD] = range.endDate.split('-').map(Number);
-      const start = new Date(sY, sM - 1, sD);
-      const end = new Date(eY, eM - 1, eD);
-      const diffDays = Math.round((end.getTime() - start.getTime()) / 86_400_000);
-      expect(diffDays).toBe(29);
-    });
-
-    it('should fallback to 7 days offset when custom preset is passed', () => {
-      const range = service.getPresetDateRange('custom');
-      const [sY, sM, sD] = range.startDate.split('-').map(Number);
-      const [eY, eM, eD] = range.endDate.split('-').map(Number);
-      const start = new Date(sY, sM - 1, sD);
-      const end = new Date(eY, eM - 1, eD);
-      const diffDays = Math.round((end.getTime() - start.getTime()) / 86_400_000);
-      expect(diffDays).toBe(6);
+      expect(service.getPresetDateRange(preset)).toEqual({ startDate, endDate: '2026-09-03' });
     });
   });
 
@@ -126,20 +96,24 @@ describe('DashboardEarningsService', () => {
     it('should aggregate earnings across all 4 sources for each day in range', async () => {
       const records = await firstValueFrom(service.getDailyEarnings('2026-09-01', '2026-09-02'));
 
-      expect(records.length).toBe(2);
-
-      const day1 = records.find((r) => r.date === '2026-09-01');
-      expect(day1).toBeDefined();
-      expect(day1?.pomodoroEarned).toBe(250);
-      expect(day1?.goalsEarned).toBe(0);
-      expect(day1?.totalEarned).toBe(250);
-
-      const day2 = records.find((r) => r.date === '2026-09-02');
-      expect(day2).toBeDefined();
-      expect(day2?.goalsEarned).toBe(2000);
-      expect(day2?.dailyScoresEarned).toBe(500);
-      expect(day2?.dailyTasksEarned).toBe(100);
-      expect(day2?.totalEarned).toBe(2600);
+      expect(records).toEqual([
+        {
+          date: '2026-09-01',
+          totalEarned: 250,
+          goalsEarned: 0,
+          dailyTasksEarned: 0,
+          pomodoroEarned: 250,
+          dailyScoresEarned: 0,
+        },
+        {
+          date: '2026-09-02',
+          totalEarned: 2600,
+          goalsEarned: 2000,
+          dailyTasksEarned: 100,
+          pomodoroEarned: 0,
+          dailyScoresEarned: 500,
+        },
+      ]);
     });
 
     it('should leave out activity on days outside the range', async () => {
@@ -154,6 +128,38 @@ describe('DashboardEarningsService', () => {
           pomodoroEarned: 0,
           dailyScoresEarned: 500,
         },
+      ]);
+    });
+
+    it('should count activity from the first moment of the range to the last', async () => {
+      const start = new Date(2026, 8, 1, 0, 0, 0, 0).getTime();
+      const end = new Date(2026, 8, 2, 23, 59, 59, 999).getTime();
+      const goal = (id: string, completedAt: number): Goal => ({ ...sampleGoals[0], id, completedAt, rewardValue: 10 });
+      const session = (id: string, endTime: number): PomodoroSession => ({
+        ...sampleSessions[0],
+        id,
+        endTime,
+        rewardEarned: 1,
+      });
+      await db.goals.clear();
+      await db.goals.bulkAdd([
+        goal('before', start - 1),
+        goal('first', start),
+        goal('last', end),
+        goal('after', end + 1),
+      ]);
+      await storeSessions([
+        session('before', start - 1),
+        session('first', start),
+        session('last', end),
+        session('after', end + 1),
+      ]);
+
+      const records = await firstValueFrom(service.getDailyEarnings('2026-09-01', '2026-09-02'));
+
+      expect(records.map((r) => [r.date, r.goalsEarned, r.pomodoroEarned])).toEqual([
+        ['2026-09-01', 10, 1],
+        ['2026-09-02', 10, 1],
       ]);
     });
 
@@ -197,7 +203,7 @@ describe('DashboardEarningsService', () => {
         rewardValue: 1000,
         status: GOAL_STATUS.COMPLETED,
         completedAt: null,
-        createdAt: Date.now(),
+        createdAt: 0,
       });
       await storeSessions([
         {
@@ -309,21 +315,27 @@ describe('DashboardEarningsService', () => {
     });
 
     it('should calculate monthly average using elapsed days for current month', async () => {
-      const now = new Date();
-      const currentYear = now.getFullYear();
-      const currentMonth = now.getMonth() + 1;
-      const currentDay = now.getDate();
-      await db.goals.add(completedGoal('g-now', new Date(currentYear, currentMonth - 1, 1, 12), 31_000));
+      vi.setSystemTime(new Date(2026, 8, 10, 12));
+      await db.goals.add(completedGoal('g-now', new Date(2026, 8, 1, 12), 31_000));
 
-      const summary = await firstValueFrom(service.getMonthlyEarningsSummary(currentYear, currentMonth));
+      const summary = await firstValueFrom(service.getMonthlyEarningsSummary(2026, 9));
 
       expect(summary.isCurrentMonth).toBe(true);
-      expect(summary.daysCount).toBe(currentDay);
-      expect(summary.averageEarnedPerDay).toBe(Math.round(31_000 / currentDay));
+      expect(summary.daysCount).toBe(10);
+      expect(summary.averageEarnedPerDay).toBe(3100);
+    });
+
+    it('should not take the same month of another year for the current one', async () => {
+      vi.setSystemTime(new Date(2026, 8, 10, 12));
+
+      const summary = await firstValueFrom(service.getMonthlyEarningsSummary(2025, 9));
+
+      expect(summary.isCurrentMonth).toBe(false);
+      expect(summary.daysCount).toBe(30);
     });
 
     it('should calculate monthly average using total month days for completed past month', async () => {
-      // Past month: August 2026 (31 days)
+      vi.setSystemTime(new Date(2026, 8, 10, 12));
       await db.goals.bulkAdd([
         completedGoal('g-aug', new Date(2026, 7, 1, 12), 10_000),
         completedGoal('g-sep', new Date(2026, 8, 1, 12), 5000),
@@ -347,11 +359,42 @@ describe('DashboardEarningsService', () => {
       await expect(firstValueFrom(service.getMonthlyEarningsSummary(2026, 8))).rejects.toThrow('IndexedDB is gone');
     });
 
-    it('should return fallback summary for invalid year or month', async () => {
-      const summary = await firstValueFrom(service.getMonthlyEarningsSummary(0, 13));
-      expect(summary).toBeDefined();
-      expect(summary.totalEarned).toBe(0);
-      expect(summary.averageEarnedPerDay).toBe(0);
+    it.each([
+      ['January', 1],
+      ['December', 12],
+    ])('should total the activity of %s', async (name, month) => {
+      vi.setSystemTime(new Date(2026, 8, 10, 12));
+      await db.goals.add(completedGoal('g-1', new Date(2025, month - 1, 31, 12), 3100));
+
+      const summary = await firstValueFrom(service.getMonthlyEarningsSummary(2025, month));
+
+      expect(summary).toEqual({
+        year: 2025,
+        month,
+        monthLabel: `${name} 2025`,
+        totalEarned: 3100,
+        daysCount: 31,
+        averageEarnedPerDay: 100,
+        isCurrentMonth: false,
+      });
+    });
+
+    it.each([
+      [0, 9],
+      [2026, 0],
+      [2026, 13],
+    ])('should show the current month without earnings for the invalid year %i, month %i', async (year, month) => {
+      vi.setSystemTime(new Date(2026, 8, 10, 12));
+
+      const summary = await firstValueFrom(service.getMonthlyEarningsSummary(year, month));
+
+      expect(summary).toMatchObject({
+        year: 2026,
+        month: 9,
+        monthLabel: 'September 2026',
+        totalEarned: 0,
+        averageEarnedPerDay: 0,
+      });
     });
   });
 });

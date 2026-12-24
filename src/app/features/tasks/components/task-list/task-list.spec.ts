@@ -1,7 +1,6 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { By } from '@angular/platform-browser';
 import type { Observable } from 'rxjs';
 import { EMPTY, Subject, of, throwError } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -10,14 +9,9 @@ import { TaskList } from './task-list';
 import { TaskService } from '../../services/task.service';
 import type { DisciplineItem } from '../../../../core/models/discipline-item.model';
 import { DisciplineItemType } from '../../../../core/models/discipline-item-type.enum';
-import { MONEY_FORMAT } from '../../../../shared/constants/money-format.const';
-import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 import { ConfirmService } from '../../../../shared/services/confirm.service';
-import { TaskForm } from '../task-form/task-form';
-import { TaskItem } from '../task-item/task-item';
 
 describe('TaskList', () => {
-  let component: TaskList;
   let fixture: ComponentFixture<TaskList>;
   let taskServiceMock: {
     tasks$: Observable<DisciplineItem[]>;
@@ -50,6 +44,36 @@ describe('TaskList', () => {
     createdAt: 1000,
   };
 
+  const element = () => fixture.nativeElement as HTMLElement;
+  const form = () => element().querySelector('app-task-form');
+  const button = (name: string) =>
+    Array.from(element().querySelectorAll<HTMLButtonElement>('button')).find(
+      (candidate) => candidate.getAttribute('aria-label') === name || candidate.textContent.includes(name),
+    );
+  const click = async (name: string) => {
+    button(name)!.click();
+    await fixture.whenStable();
+  };
+  const show = async (tasks$: Observable<DisciplineItem[]> = of([pendingTask, completedTask])) => {
+    taskServiceMock.tasks$ = tasks$;
+    fixture = TestBed.createComponent(TaskList);
+    await fixture.whenStable();
+  };
+  const fillIn = async (title: string, reward: string) => {
+    const values = [title, reward];
+    form()!
+      .querySelectorAll('input')
+      .forEach((input, index) => {
+        input.value = values[index];
+        input.dispatchEvent(new Event('input'));
+      });
+    await fixture.whenStable();
+  };
+  const toast = (message: string) =>
+    vi.waitFor(() => {
+      expect(snackBarMock.open).toHaveBeenCalledWith(message, 'Close', expect.any(Object));
+    });
+
   beforeEach(async () => {
     taskServiceMock = {
       tasks$: of([pendingTask, completedTask]),
@@ -72,199 +96,196 @@ describe('TaskList', () => {
         { provide: MatSnackBar, useValue: snackBarMock },
       ],
     }).compileComponents();
-
-    fixture = TestBed.createComponent(TaskList);
-    component = fixture.componentInstance;
   });
 
   it('should not show the empty state before the first read of the tasks arrives', async () => {
     const tasks = new Subject<DisciplineItem[]>();
-    taskServiceMock.tasks$ = tasks;
-    fixture = TestBed.createComponent(TaskList);
-
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(fixture.debugElement.query(By.directive(EmptyState))).toBeNull();
-    expect(fixture.debugElement.query(By.css('.all-done'))).toBeNull();
+    await show(tasks);
+    expect(element().querySelector('app-empty-state')).toBeNull();
+    expect(element().querySelector('.all-done')).toBeNull();
 
     tasks.next([]);
-    fixture.detectChanges();
     await fixture.whenStable();
-    expect(fixture.debugElement.query(By.directive(EmptyState))).not.toBeNull();
-  });
-
-  it('should render empty state without any "Add initial tasks" button when tasks stream is empty', async () => {
-    taskServiceMock.tasks$ = of([]);
-    fixture = TestBed.createComponent(TaskList);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const emptyState = fixture.debugElement.query(By.directive(EmptyState));
-    expect(emptyState).toBeTruthy();
-    expect((emptyState.nativeElement as HTMLElement).textContent).toContain('No one-off tasks yet');
-    expect(emptyState.query(By.css('button'))).toBeNull();
+    expect(element().querySelector('app-empty-state')?.textContent).toContain('No one-off tasks yet');
   });
 
   it('should report a failed task query instead of breaking the view', async () => {
-    taskServiceMock.tasks$ = throwError(() => new Error('Database connection lost'));
-    fixture = TestBed.createComponent(TaskList);
-    component = fixture.componentInstance;
+    await show(throwError(() => new Error('Database connection lost')));
 
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.tasks()).toBeUndefined();
     expect(snackBarMock.open).toHaveBeenCalledWith('Database connection lost', 'Close', expect.any(Object));
+    expect(element().querySelector('app-task-item, app-empty-state')).toBeNull();
+    expect(button('Add one-off task')).toBeDefined();
   });
 
-  it('should open TaskForm when "Add one-off task" is clicked, create a task, and show a snackbar', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
+  it('should list the pending tasks and keep the completed ones folded away', async () => {
+    await show();
 
-    const addBtn = fixture.debugElement.query(By.css('button.add')).nativeElement as HTMLButtonElement;
-    addBtn.click();
-    fixture.detectChanges();
-
-    const formDebug = fixture.debugElement.query(By.directive(TaskForm));
-    expect(formDebug).toBeTruthy();
-
-    await component.onTaskCreated({ title: 'Renew passport', rewardValue: 300 });
-    fixture.detectChanges();
-
-    expect(taskServiceMock.addTask).toHaveBeenCalledWith('Renew passport', 300);
-    expect(component.showForm()).toBe(false);
-    expect(snackBarMock.open).toHaveBeenCalledWith('One-off task added', 'Close', expect.any(Object));
+    expect(element().querySelector('.progress')?.textContent).toBe('1 pending · 1 completed');
+    expect(Array.from(element().querySelectorAll('app-task-item .title'), (title) => title.textContent)).toEqual([
+      'Pay internet bill',
+    ]);
+    expect(button('Completed (1)')?.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('should keep the form open and show an error snackbar when adding a task fails', async () => {
-    taskServiceMock.addTask.mockRejectedValueOnce(new Error('Add failed'));
-    component.openForm();
+  it('should say when everything is done', async () => {
+    await show(of([completedTask]));
 
-    await component.onTaskCreated({ title: 'Renew passport', rewardValue: 300 });
-
-    expect(component.showForm()).toBe(true);
-    expect(snackBarMock.open).toHaveBeenCalledWith('Add failed', 'Close', expect.any(Object));
+    expect(element().querySelector('.all-done')?.textContent).toContain('Everything is done.');
   });
 
-  it('should complete a pending task and show earned reward in snackbar', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
+  describe('adding a task', () => {
+    beforeEach(async () => {
+      await show();
+      expect(form()).toBeNull();
+      await click('Add one-off task');
+    });
 
-    const pendingItem = fixture.debugElement.query(By.directive(TaskItem));
-    const completeBtn = pendingItem.query(By.css('button.complete')).nativeElement as HTMLButtonElement;
-    completeBtn.click();
-    await fixture.whenStable();
+    it('should save it, then close the form and confirm', async () => {
+      await fillIn('Renew passport', '300');
+      await click('Save task');
 
-    expect(taskServiceMock.completeTask).toHaveBeenCalledWith('t-1');
-    expect(snackBarMock.open).toHaveBeenCalledWith(
-      `Pay internet bill done · +${MONEY_FORMAT.format(150)} ₴`,
-      'Close',
-      expect.any(Object),
-    );
+      await toast('One-off task added');
+      expect(taskServiceMock.addTask).toHaveBeenCalledWith('Renew passport', 300);
+      expect(form()).toBeNull();
+    });
+
+    it('should take no second tap on Save while it is being saved', async () => {
+      taskServiceMock.addTask.mockReturnValue(new Promise(() => undefined));
+
+      await fillIn('Renew passport', '300');
+      await click('Save task');
+
+      expect(button('Save task')?.disabled).toBe(true);
+    });
+
+    it('should keep the form open with the draft and show the error when saving fails', async () => {
+      taskServiceMock.addTask.mockRejectedValueOnce(new Error('Add failed'));
+
+      await fillIn('Renew passport', '300');
+      await click('Save task');
+
+      await toast('Add failed');
+      expect(form()?.querySelector('input')?.value).toBe('Renew passport');
+      expect(button('Save task')?.disabled).toBe(false);
+    });
+
+    it('should close the form without saving when cancelled', async () => {
+      await click('Cancel');
+
+      expect(form()).toBeNull();
+      expect(taskServiceMock.addTask).not.toHaveBeenCalled();
+    });
   });
 
-  it('should show "Everything is done." when all tasks are completed', async () => {
-    taskServiceMock.tasks$ = of([completedTask]);
-    fixture = TestBed.createComponent(TaskList);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
+  describe('completing a task', () => {
+    it('should complete it and say what it earned', async () => {
+      await show();
 
-    const allDoneEl = fixture.debugElement.query(By.css('.all-done')).nativeElement as HTMLElement;
-    expect(allDoneEl.textContent).toContain('Everything is done.');
+      await click('Complete');
+
+      await toast('Pay internet bill done · +150 ₴');
+      expect(taskServiceMock.completeTask).toHaveBeenCalledWith('t-1');
+    });
+
+    it('should show why it failed', async () => {
+      taskServiceMock.completeTask.mockRejectedValueOnce(new Error('Disk is full'));
+      await show();
+
+      await click('Complete');
+
+      await toast('Disk is full');
+    });
+
+    it('should undo a completed task from its folded group', async () => {
+      await show();
+      await click('Completed (1)');
+
+      await click('Undo');
+
+      await toast('Completion undone');
+      expect(taskServiceMock.undoCompleteTask).toHaveBeenCalledWith('t-2');
+    });
+
+    it('should show why an undo failed', async () => {
+      taskServiceMock.undoCompleteTask.mockRejectedValueOnce(new Error('Disk is full'));
+      await show();
+      await click('Completed (1)');
+
+      await click('Undo');
+
+      await toast('Disk is full');
+    });
   });
 
-  it('should toggle the collapsible Completed section and undo a completed task', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
+  describe('editing a task', () => {
+    beforeEach(async () => {
+      await show();
+      await click('Edit one-off task');
+    });
 
-    expect(fixture.debugElement.query(By.css('#oneoff-tasks-done'))).toBeNull();
+    it('should save the changes from a form in place of the task, then close it and confirm', async () => {
+      expect(element().querySelector('app-task-item')).toBeNull();
+      expect(form()?.querySelector('input')?.value).toBe('Pay internet bill');
 
-    const doneToggle = fixture.debugElement.query(By.css('button.done-toggle')).nativeElement as HTMLButtonElement;
-    expect(doneToggle.textContent).toContain('Completed (1)');
-    doneToggle.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
+      await fillIn('File quarterly taxes', '200');
+      await click('Save task');
 
-    const doneContainer = fixture.debugElement.query(By.css('#oneoff-tasks-done'));
-    expect(doneContainer).toBeTruthy();
+      await toast('One-off task updated');
+      expect(taskServiceMock.updateTask).toHaveBeenCalledWith('t-1', 'File quarterly taxes', 200);
+      expect(form()).toBeNull();
+    });
 
-    const undoBtn = doneContainer.query(By.css('button.undo')).nativeElement as HTMLButtonElement;
-    undoBtn.click();
-    await fixture.whenStable();
+    it('should show the task again when cancelled', async () => {
+      await click('Cancel');
 
-    expect(taskServiceMock.undoCompleteTask).toHaveBeenCalledWith('t-2');
-    expect(snackBarMock.open).toHaveBeenCalledWith('Completion undone', 'Close', expect.any(Object));
+      expect(form()).toBeNull();
+      expect(element().querySelector('app-task-item')).not.toBeNull();
+      expect(taskServiceMock.updateTask).not.toHaveBeenCalled();
+    });
+
+    it('should close the form once the task is deleted from it', async () => {
+      await click('Delete task');
+
+      await toast('One-off task deleted');
+      await fixture.whenStable();
+      expect(taskServiceMock.deleteTask).toHaveBeenCalledWith('t-1');
+      expect(form()).toBeNull();
+    });
   });
 
-  it('should open in-place edit form for a pending task, save changes, and close the edit form', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
+  describe('deleting a task', () => {
+    it('should ask first, naming the task, and delete it once confirmed', async () => {
+      await show();
 
-    const pendingItem = fixture.debugElement.query(By.directive(TaskItem));
-    const editBtn = pendingItem.query(By.css('button.edit')).nativeElement as HTMLButtonElement;
-    editBtn.click();
-    fixture.detectChanges();
+      await click('Delete one-off task');
 
-    expect(component.editingTaskId()).toBe('t-1');
-    const formDebug = fixture.debugElement.query(By.directive(TaskForm));
-    expect(formDebug).toBeTruthy();
+      await toast('One-off task deleted');
+      expect(confirmServiceMock.ask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Are you sure you want to delete "Pay internet bill"?',
+          isDestructive: true,
+        }),
+      );
+      expect(taskServiceMock.deleteTask).toHaveBeenCalledWith('t-1');
+    });
 
-    await component.onTaskEdited(pendingTask, { title: 'File quarterly taxes', rewardValue: 200 });
-    fixture.detectChanges();
+    it('should not delete it when the question is cancelled', async () => {
+      confirmServiceMock.ask.mockReturnValueOnce(EMPTY);
+      await show();
 
-    expect(taskServiceMock.updateTask).toHaveBeenCalledWith('t-1', 'File quarterly taxes', 200);
-    expect(component.editingTaskId()).toBeNull();
-    expect(snackBarMock.open).toHaveBeenCalledWith('One-off task updated', 'Close', expect.any(Object));
-  });
+      await click('Delete one-off task');
 
-  it('should close the in-place edit form without saving when cancelled', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
+      expect(confirmServiceMock.ask).toHaveBeenCalled();
+      expect(taskServiceMock.deleteTask).not.toHaveBeenCalled();
+    });
 
-    component.openEdit(pendingTask);
-    fixture.detectChanges();
+    it('should show why it failed', async () => {
+      taskServiceMock.deleteTask.mockRejectedValueOnce(new Error('Disk is full'));
+      await show();
 
-    const formDebug = fixture.debugElement.query(By.directive(TaskForm));
-    const cancelBtn = formDebug.query(By.css('button.cancel')).nativeElement as HTMLButtonElement;
-    cancelBtn.click();
-    fixture.detectChanges();
+      await click('Delete one-off task');
 
-    expect(component.editingTaskId()).toBeNull();
-    expect(taskServiceMock.updateTask).not.toHaveBeenCalled();
-  });
-
-  it('should confirm and delete a pending task when confirmed', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const pendingItem = fixture.debugElement.query(By.directive(TaskItem));
-    const deleteBtn = pendingItem.query(By.css('button.delete')).nativeElement as HTMLButtonElement;
-    deleteBtn.click();
-    await fixture.whenStable();
-
-    expect(confirmServiceMock.ask).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Delete one-off task',
-        message: 'Are you sure you want to delete "Pay internet bill"?',
-        isDestructive: true,
-      }),
-    );
-    expect(taskServiceMock.deleteTask).toHaveBeenCalledWith('t-1');
-    expect(snackBarMock.open).toHaveBeenCalledWith('One-off task deleted', 'Close', expect.any(Object));
-  });
-
-  it('should not delete a pending task when the confirmation dialog is cancelled', async () => {
-    confirmServiceMock.ask.mockReturnValueOnce(EMPTY);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const pendingItem = fixture.debugElement.query(By.directive(TaskItem));
-    const deleteBtn = pendingItem.query(By.css('button.delete')).nativeElement as HTMLButtonElement;
-    deleteBtn.click();
-    await fixture.whenStable();
-
-    expect(taskServiceMock.deleteTask).not.toHaveBeenCalled();
+      await toast('Disk is full');
+    });
   });
 });

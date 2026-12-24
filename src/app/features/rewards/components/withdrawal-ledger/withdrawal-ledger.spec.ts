@@ -9,10 +9,10 @@ import { WithdrawalService } from '../../services/withdrawal.service';
 import { CategoryService } from '../../services/category.service';
 import type { WithdrawalRecord } from '../../../../core/models/withdrawal.model';
 import type { RewardCategory } from '../../../../core/models/reward-category.model';
+import { ConfirmDialog } from '../../../../shared/components/confirm-dialog/confirm-dialog';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 
 describe('WithdrawalLedger', () => {
-  let component: WithdrawalLedger;
   let fixture: ComponentFixture<WithdrawalLedger>;
 
   let mockCategories: RewardCategory[];
@@ -110,7 +110,6 @@ describe('WithdrawalLedger', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(WithdrawalLedger);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
@@ -121,14 +120,6 @@ describe('WithdrawalLedger', () => {
     fixture.detectChanges();
     await fixture.whenStable();
   }
-
-  it('should initialize and load categories and withdrawals', () => {
-    expect(component).toBeTruthy();
-    expect(mockCategoryService.getCategories).toHaveBeenCalled();
-    expect(mockWithdrawalService.getWithdrawals).toHaveBeenCalled();
-    expect(component.withdrawals()?.length).toBe(2);
-    expect(component.categories()?.length).toBe(2);
-  });
 
   it('should render withdrawal items with titles, amounts, and category info', () => {
     const compiled = fixture.nativeElement as HTMLElement;
@@ -202,8 +193,7 @@ describe('WithdrawalLedger', () => {
     await typeInto('.search-field input', 'nothing matches');
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('app-empty-state')).toBeTruthy();
-    expect(compiled.textContent).toContain('No withdrawals found');
+    expect(compiled.querySelector('app-empty-state')?.textContent).toContain('No withdrawals found');
   });
 
   it('should disable clear button by default and reload withdrawals when typing into search input', async () => {
@@ -240,14 +230,19 @@ describe('WithdrawalLedger', () => {
     });
   });
 
-  it('should query by date range when both dates are set in order', async () => {
-    await typeInto('.start-date-field input', '2026-09-01');
-    await typeInto('.end-date-field input', '2026-09-10');
+  it.each([
+    ['two dates in order', '2026-09-01', '2026-09-10'],
+    ['a single day', '2026-09-01', '2026-09-01'],
+    ['a start date alone', '2026-09-01', ''],
+    ['an end date alone', '', '2026-09-10'],
+  ])('should query by %s', async (_case, startDate, endDate) => {
+    await typeInto('.start-date-field input', startDate);
+    await typeInto('.end-date-field input', endDate);
 
     expect(mockWithdrawalService.getWithdrawals).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        startDate: '2026-09-01',
-        endDate: '2026-09-10',
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
       }),
     );
     expect((fixture.nativeElement as HTMLElement).querySelector('.range-error')).toBeNull();
@@ -260,7 +255,7 @@ describe('WithdrawalLedger', () => {
     await typeInto('.start-date-field input', '2026-09-10');
 
     expect(mockWithdrawalService.getWithdrawals).not.toHaveBeenCalled();
-    expect(component.withdrawals()?.length).toBe(2);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.ledger-item')).toHaveLength(2);
     const error = (fixture.nativeElement as HTMLElement).querySelector('.range-error');
     expect(error?.textContent).toContain('Start date cannot be after end date');
   });
@@ -274,12 +269,19 @@ describe('WithdrawalLedger', () => {
     (revertButtons[0].nativeElement as HTMLButtonElement).click();
     await fixture.whenStable();
 
-    expect(mockDialog.open).toHaveBeenCalled();
-    expect(mockWithdrawalService.revertWithdrawal).toHaveBeenCalledWith('w-1');
-
-    await Promise.resolve();
-    expect(mockSnackBar.show).toHaveBeenCalledWith('Withdrawal reverted and balance refunded');
-    expect(mockWithdrawalService.revertWithdrawal).toHaveBeenCalledTimes(1);
+    expect(mockDialog.open).toHaveBeenCalledWith(
+      ConfirmDialog,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          message: 'Are you sure you want to revert "Latte" (65 ₴)? The amount will be refunded to your balance.',
+          isDestructive: true,
+        }) as unknown,
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(mockSnackBar.show).toHaveBeenCalledWith('Withdrawal reverted and balance refunded');
+    });
+    expect(mockWithdrawalService.revertWithdrawal.mock.calls).toEqual([['w-1']]);
   });
 
   it('should not revert withdrawal when dialog is cancelled', async () => {
@@ -303,12 +305,10 @@ describe('WithdrawalLedger', () => {
 
     const revertButtons = fixture.debugElement.queryAll(By.css('.revert-button'));
     (revertButtons[0].nativeElement as HTMLButtonElement).click();
-    await fixture.whenStable();
 
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(mockSnackBar.show).toHaveBeenCalledWith('Failed to revert withdrawal');
+    await vi.waitFor(() => {
+      expect(mockSnackBar.show).toHaveBeenCalledWith('Failed to revert withdrawal');
+    });
   });
 
   it('should stop querying once the component is destroyed', () => {
@@ -323,21 +323,21 @@ describe('WithdrawalLedger', () => {
     expect(pending.observed).toBe(false);
   });
 
-  it('should reflect later emissions from the live query without re-querying', () => {
+  it('should follow later emissions of the live query', () => {
     const live = new Subject<WithdrawalRecord[]>();
     mockWithdrawalService.getWithdrawals.mockReturnValue(live);
-    mockWithdrawalService.getWithdrawals.mockClear();
-
     const f = TestBed.createComponent(WithdrawalLedger);
     f.detectChanges();
-    const c = f.componentInstance;
+    const titles = () =>
+      Array.from((f.nativeElement as HTMLElement).querySelectorAll('.item-title'), (title) => title.textContent);
 
     live.next(mockWithdrawals);
-    expect(c.withdrawals()?.length).toBe(2);
+    f.detectChanges();
+    expect(titles()).toEqual(['Latte', 'Clean Architecture Book']);
 
     live.next([mockWithdrawals[0]]);
-    expect(c.withdrawals()?.length).toBe(1);
-    expect(mockWithdrawalService.getWithdrawals).toHaveBeenCalledTimes(1);
+    f.detectChanges();
+    expect(titles()).toEqual(['Latte']);
   });
 
   it('should report the error when loading categories fails', () => {

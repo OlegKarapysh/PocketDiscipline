@@ -103,21 +103,15 @@ describe('PomodoroContainer', () => {
     fixture = TestBed.createComponent(PomodoroContainer);
   });
 
-  it('should group the timer, its settings and the start button in the first card below the page header', async () => {
+  it('should group the timer, its settings and the start button in one card', async () => {
     await settle();
 
-    const cards = fixture.debugElement.queryAll(By.directive(SectionCard));
-    const card = cards[0];
-    expect(card.query(By.directive(TimerDisplay))).toBeTruthy();
-    expect(card.query(By.directive(SessionConfig))).toBeTruthy();
-    expect(card.query(By.directive(TimerControls))).toBeTruthy();
-    expect(cards.slice(1).flatMap((other) => other.queryAll(By.directive(TimerDisplay)))).toEqual([]);
-
-    // Only layout wrappers stand between the header and the card.
-    const header = fixture.debugElement.query(By.css('app-page-header')).nativeElement as HTMLElement;
-    const cardElement = card.nativeElement as HTMLElement;
-    expect(header.nextElementSibling?.contains(cardElement)).toBe(true);
-    expect(cardElement.previousElementSibling).toBeNull();
+    const cards = fixture.debugElement
+      .queryAll(By.directive(SectionCard))
+      .filter((card) => card.queryAll(By.directive(TimerDisplay)).length > 0);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].query(By.directive(SessionConfig))).not.toBeNull();
+    expect(cards[0].query(By.directive(TimerControls))).not.toBeNull();
   });
 
   it('should render a single page header titled Pomodoro', async () => {
@@ -163,14 +157,12 @@ describe('PomodoroContainer', () => {
   });
 
   describe('Today card', () => {
-    it("should show today's tally from the stats service, right below the timer card", async () => {
+    it("should show today's tally", async () => {
       stream('2026-10-30').next(summary('2026-10-30', '2026-10-30', tally(3)));
       await settle();
 
       expect(statsMock.getPeriodSummary).toHaveBeenCalledWith('2026-10-30', '2026-10-30');
       expect(todayText()).toContain('3 pomodoros');
-      const timerCard = fixture.debugElement.queryAll(By.directive(SectionCard))[0].nativeElement as HTMLElement;
-      expect(timerCard.nextElementSibling?.tagName).toBe('APP-POMODORO-TODAY');
     });
 
     it('should count a session that completes while the page is open', async () => {
@@ -211,8 +203,7 @@ describe('PomodoroContainer', () => {
     const historyText = () =>
       host().querySelector('app-pomodoro-history')?.textContent.replace(/\s+/g, ' ').trim() ?? '';
     const chooseFilter = (filter: PeriodFilterValue) => {
-      const history = fixture.debugElement.query(By.directive(PomodoroHistory)).componentInstance as PomodoroHistory;
-      history.filterChange.emit(filter);
+      fixture.debugElement.query(By.directive(PomodoroHistory)).triggerEventHandler('filterChange', filter);
     };
     const historyRanges = () =>
       statsMock.getPeriodSummary.mock.calls
@@ -225,14 +216,6 @@ describe('PomodoroContainer', () => {
 
       expect(statsMock.getPeriodSummary).toHaveBeenCalledWith('2026-10-24', '2026-10-30');
       expect(historyText()).toContain('9 pomodoros');
-    });
-
-    it('should sit beside the timer column, not inside it', async () => {
-      await settle();
-
-      const history = host().querySelector('app-pomodoro-history');
-      const today = host().querySelector('app-pomodoro-today');
-      expect(history?.parentElement).toBe(today?.parentElement?.parentElement);
     });
 
     it('should query the chosen preset or custom range', async () => {

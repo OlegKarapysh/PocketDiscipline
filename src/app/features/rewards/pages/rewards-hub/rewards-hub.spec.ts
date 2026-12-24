@@ -1,7 +1,10 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
+import { MatTabGroupHarness } from '@angular/material/tabs/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { fakeSnackBarRef } from '../../../../shared/testing/snack-bar-ref.fake';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -14,7 +17,6 @@ import { UserService } from '../../../../core/services/user.service';
 import { QuickSpendDialog } from '../../components/quick-spend-dialog/quick-spend-dialog';
 
 describe('RewardsHub', () => {
-  let component: RewardsHub;
   let fixture: ComponentFixture<RewardsHub>;
 
   let mockDialog: {
@@ -71,6 +73,8 @@ describe('RewardsHub', () => {
     await TestBed.configureTestingModule({
       imports: [RewardsHub],
       providers: [
+        // A tab switch otherwise waits for a CSS transition, which jsdom never runs.
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
         { provide: RewardsService, useValue: mockRewardsService },
@@ -82,29 +86,37 @@ describe('RewardsHub', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(RewardsHub);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  it('should create and render action button and tab labels', () => {
-    expect(component).toBeTruthy();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.quick-spend-action-button')).toBeTruthy();
+  it('should have one heading, "Rewards", and open on the store', () => {
+    const element = fixture.nativeElement as HTMLElement;
 
-    const tabs = compiled.querySelectorAll('.mat-mdc-tab');
-    expect(tabs.length).toBe(3);
-    expect(tabs[0].textContent).toContain('Store');
-    expect(tabs[1].textContent).toContain('History');
-    expect(tabs[2].textContent).toContain('Analytics');
-    expect(compiled.querySelector('app-reward-store')).toBeTruthy();
+    expect(Array.from(element.querySelectorAll('h1'), (heading) => heading.textContent.trim())).toEqual(['Rewards']);
+    expect(element.querySelector('app-reward-store')).not.toBeNull();
+    expect(element.querySelector('app-withdrawal-ledger, app-spending-analytics')).toBeNull();
   });
 
-  it('should render a single page header with the Quick spend action', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const headers = compiled.querySelectorAll('app-page-header');
-    expect(headers.length).toBe(1);
-    expect(headers[0].querySelector('h1')?.textContent).toContain('Rewards');
-    expect(headers[0].querySelector('.quick-spend-action-button')).toBeTruthy();
+  it('should name its tabs Store, History and Analytics', async () => {
+    const group = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatTabGroupHarness);
+    const labels = await Promise.all((await group.getTabs()).map((tab) => tab.getLabel()));
+
+    expect(labels).toEqual([
+      expect.stringContaining('Store'),
+      expect.stringContaining('History'),
+      expect.stringContaining('Analytics'),
+    ]);
+  });
+
+  it.each([
+    ['History', 'app-withdrawal-ledger'],
+    ['Analytics', 'app-spending-analytics'],
+  ])('should show %s on its own tab', async (label, content) => {
+    const tabs = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatTabGroupHarness);
+
+    await tabs.selectTab({ label: new RegExp(label) });
+
+    expect((fixture.nativeElement as HTMLElement).querySelector(content)).not.toBeNull();
   });
 
   it('should open Quick Spend dialog and show snackbar when submitted via DOM button click', () => {

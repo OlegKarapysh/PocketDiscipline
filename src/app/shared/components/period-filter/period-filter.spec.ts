@@ -1,15 +1,45 @@
+import type { HarnessLoader } from '@angular/cdk/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MatDateRangeInput } from '@angular/material/datepicker';
+import { MatDateRangeInputHarness } from '@angular/material/datepicker/testing';
+import { By } from '@angular/platform-browser';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { PeriodFilter } from './period-filter';
+import type { PeriodFilterValue } from './period-filter-value.model';
 import { ClockService } from '../../../core/services/clock.service';
 import { formatPeriodLabel, getPresetDateRange } from './preset-date-range';
 
 describe('PeriodFilter', () => {
-  let component: PeriodFilter;
   let fixture: ComponentFixture<PeriodFilter>;
+  let loader: HarnessLoader;
+  let emitted: PeriodFilterValue[];
   const today = signal('2026-09-02');
+
+  const options = () =>
+    Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('app-segmented-control button'),
+    );
+  const choose = async (label: string) => {
+    options()
+      .find((option) => option.textContent.trim() === label)!
+      .click();
+    await fixture.whenStable();
+  };
+  const chosen = () =>
+    options()
+      .filter(
+        (option) => option.getAttribute('aria-pressed') === 'true' || option.getAttribute('aria-checked') === 'true',
+      )
+      .map((option) => option.textContent.trim());
+  const rangeInput = () => loader.getHarnessOrNull(MatDateRangeInputHarness);
+  const enterRange = async (start: string, end: string) => {
+    const range = (await rangeInput())!;
+    await (await range.getStartInput()).setValue(start);
+    await (await range.getEndInput()).setValue(end);
+  };
 
   beforeEach(async () => {
     today.set('2026-09-02');
@@ -20,149 +50,106 @@ describe('PeriodFilter', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(PeriodFilter);
-    component = fixture.componentInstance;
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    emitted = [];
+    fixture.componentInstance.filterChange.subscribe((filter) => emitted.push(filter));
+    await fixture.whenStable();
   });
 
-  it('should emit filterChange when selecting a preset', () => {
-    const spy = vi.fn();
-    component.filterChange.subscribe(spy);
-
-    component.selectPreset('last14');
-
-    expect(spy).toHaveBeenCalledWith({
-      preset: 'last14',
-      startDate: '2026-08-20',
-      endDate: '2026-09-02',
-    });
+  it('should offer three presets and a custom range, starting from the last 7 days', async () => {
+    expect(options().map((option) => option.textContent.trim())).toEqual(['7 days', '14 days', '30 days', 'Custom']);
+    expect(chosen()).toEqual(['7 days']);
+    expect(await rangeInput()).toBeNull();
   });
 
-  it('should show custom date picker and not emit when custom preset is selected', () => {
-    const spy = vi.fn();
-    component.filterChange.subscribe(spy);
+  it.each([
+    ['14 days', { preset: 'last14', startDate: '2026-08-20', endDate: '2026-09-02' }],
+    ['30 days', { preset: 'last30', startDate: '2026-08-04', endDate: '2026-09-02' }],
+  ])('should emit the range of the %s preset', async (label, filter) => {
+    await choose(label);
 
-    component.selectPreset('custom');
-
-    expect(component.activePreset()).toBe('custom');
-    expect(component.showCustomPicker()).toBe(true);
-    expect(spy).not.toHaveBeenCalled();
+    expect(chosen()).toEqual([label]);
+    expect(emitted).toEqual([filter]);
   });
 
-  it('should not emit if only one date is picked in custom range', () => {
-    const spy = vi.fn();
-    component.filterChange.subscribe(spy);
+  it('should ask for the dates of a custom range before emitting it', async () => {
+    await choose('Custom');
 
-    component.rangeForm.start().value.set(new Date(2026, 7, 10));
-    component.rangeForm.end().value.set(null);
-    component.onCustomDateChange();
-
-    expect(spy).not.toHaveBeenCalled();
+    expect(chosen()).toEqual(['Custom']);
+    expect(await rangeInput()).not.toBeNull();
+    expect(emitted).toEqual([]);
   });
 
-  it('should emit custom filterChange when custom dates are applied', () => {
-    const spy = vi.fn();
-    component.filterChange.subscribe(spy);
+  it('should emit a custom range once both dates are entered', async () => {
+    await choose('Custom');
+    const range = (await rangeInput())!;
 
-    const start = new Date(2026, 7, 10);
-    const end = new Date(2026, 7, 15);
-    component.applyCustomRange(start, end);
+    await (await range.getStartInput()).setValue('8/10/2026');
+    expect(emitted).toEqual([]);
 
-    expect(spy).toHaveBeenCalledWith({
-      preset: 'custom',
-      startDate: '2026-08-10',
-      endDate: '2026-08-15',
-    });
+    await (await range.getEndInput()).setValue('8/15/2026');
+    expect(emitted).toEqual([{ preset: 'custom', startDate: '2026-08-10', endDate: '2026-08-15' }]);
   });
 
-  it('should emit custom filterChange when both dates are filled via the range fields', () => {
-    const spy = vi.fn();
-    component.filterChange.subscribe(spy);
+  it('should accept a custom range of a single day', async () => {
+    await choose('Custom');
 
-    component.rangeForm.start().value.set(new Date(2026, 7, 10));
-    component.rangeForm.end().value.set(new Date(2026, 7, 15));
-    component.onCustomDateChange();
+    await enterRange('8/10/2026', '8/10/2026');
 
-    expect(spy).toHaveBeenCalledWith({
-      preset: 'custom',
-      startDate: '2026-08-10',
-      endDate: '2026-08-15',
-    });
+    expect(emitted).toEqual([{ preset: 'custom', startDate: '2026-08-10', endDate: '2026-08-10' }]);
   });
 
-  it('should not emit if start date is after end date', () => {
-    const spy = vi.fn();
-    component.filterChange.subscribe(spy);
+  it.each([
+    ['that ends before it starts', '8/20/2026', '8/10/2026'],
+    ['with a date that is not one', '8/10/2026', 'soon'],
+  ])('should not emit a custom range %s', async (_case, start, end) => {
+    await choose('Custom');
 
-    const start = new Date(2026, 7, 20);
-    const end = new Date(2026, 7, 10);
-    component.rangeForm.start().value.set(start);
-    component.rangeForm.end().value.set(end);
-    component.onCustomDateChange();
+    await enterRange(start, end);
 
-    expect(spy).not.toHaveBeenCalled();
+    expect(emitted).toEqual([]);
   });
 
-  it('should render the period presets as a segmented control and emit on selection', () => {
-    const spy = vi.fn();
-    component.filterChange.subscribe(spy);
-    fixture.detectChanges();
+  it('should follow the filter it is given', async () => {
+    fixture.componentRef.setInput('filter', { preset: 'last30', startDate: '2026-08-04', endDate: '2026-09-02' });
+    await fixture.whenStable();
 
-    const toggles = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('app-segmented-control button'),
-    );
-    expect(toggles.map((button) => button.textContent.trim())).toEqual(['7 days', '14 days', '30 days', 'Custom']);
-
-    toggles[2].click();
-    fixture.detectChanges();
-
-    expect(component.activePreset()).toBe('last30');
-    expect(spy).toHaveBeenCalledWith({ preset: 'last30', startDate: '2026-08-04', endDate: '2026-09-02' });
+    expect(chosen()).toEqual(['30 days']);
   });
 
-  it('should synchronize activePreset when filter input changes', () => {
-    fixture.componentRef.setInput('filter', {
-      preset: 'last30',
-      startDate: '2026-08-04',
-      endDate: '2026-09-02',
-    });
-    fixture.detectChanges();
-
-    expect(component.activePreset()).toBe('last30');
-    expect(component.showCustomPicker()).toBe(false);
-  });
-
-  it('should cap the custom range at today and follow the calendar day', () => {
-    today.set('2026-09-30');
-    expect(component.maxDate()).toEqual(new Date(2026, 8, 30));
+  it('should end a custom range today at the latest, also after the day changes', async () => {
+    await choose('Custom');
+    // Not the `max` attribute: Material writes it in UTC, so it depends on the time zone.
+    const latest = () =>
+      (fixture.debugElement.query(By.directive(MatDateRangeInput)).componentInstance as MatDateRangeInput<Date>).max;
+    expect(latest()).toEqual(new Date(2026, 8, 2));
 
     today.set('2026-10-01');
+    await fixture.whenStable();
 
-    expect(component.maxDate()).toEqual(new Date(2026, 9, 1));
+    expect(latest()).toEqual(new Date(2026, 9, 1));
   });
+});
 
-  describe('preset-date-range helpers', () => {
-    it('should compute date ranges for last7, last14, and last30', () => {
-      expect(getPresetDateRange('last7', '2026-09-02')).toEqual({
-        startDate: '2026-08-27',
-        endDate: '2026-09-02',
-      });
-      expect(getPresetDateRange('last14', '2026-09-02')).toEqual({
-        startDate: '2026-08-20',
-        endDate: '2026-09-02',
-      });
-      expect(getPresetDateRange('last30', '2026-09-02')).toEqual({
-        startDate: '2026-08-04',
-        endDate: '2026-09-02',
-      });
-    });
+describe('getPresetDateRange', () => {
+  it.each([
+    ['last7', '2026-08-27'],
+    ['last14', '2026-08-20'],
+    ['last30', '2026-08-04'],
+  ] as const)('should end %s today and count today in', (preset, startDate) => {
+    expect(getPresetDateRange(preset, '2026-09-02')).toEqual({ startDate, endDate: '2026-09-02' });
+  });
+});
 
-    it('should format period labels for presets and custom ranges', () => {
-      expect(formatPeriodLabel({ preset: 'last7', startDate: '2026-08-27', endDate: '2026-09-02' })).toBe('7 days');
-      expect(formatPeriodLabel({ preset: 'last14', startDate: '2026-08-20', endDate: '2026-09-02' })).toBe('14 days');
-      expect(formatPeriodLabel({ preset: 'last30', startDate: '2026-08-04', endDate: '2026-09-02' })).toBe('30 days');
-      expect(formatPeriodLabel({ preset: 'custom', startDate: '2026-10-01', endDate: '2026-10-15' })).toBe(
-        '10/01 – 10/15',
-      );
-      expect(formatPeriodLabel({ preset: 'custom', startDate: '', endDate: '' })).toBe('custom');
-    });
+describe('formatPeriodLabel', () => {
+  it.each([
+    [{ preset: 'last7', startDate: '2026-08-27', endDate: '2026-09-02' }, '7 days'],
+    [{ preset: 'last14', startDate: '2026-08-20', endDate: '2026-09-02' }, '14 days'],
+    [{ preset: 'last30', startDate: '2026-08-04', endDate: '2026-09-02' }, '30 days'],
+    [{ preset: 'custom', startDate: '2026-10-01', endDate: '2026-10-15' }, '10/01 – 10/15'],
+    [{ preset: 'custom', startDate: '2026-10-01', endDate: '' }, 'custom'],
+    [{ preset: 'custom', startDate: '', endDate: '' }, 'custom'],
+  ] satisfies [PeriodFilterValue, string][])('should label %o', (filter, label) => {
+    expect(formatPeriodLabel(filter)).toBe(label);
   });
 });

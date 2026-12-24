@@ -21,6 +21,7 @@ describe('PomodoroRewardSettings', () => {
   const type = (input: HTMLInputElement, value: string) => {
     input.value = value;
     input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
     fixture.detectChanges();
   };
 
@@ -64,13 +65,42 @@ describe('PomodoroRewardSettings', () => {
     expect(snackBarMock.show).toHaveBeenCalledWith('Pomodoro rewards saved.');
   });
 
-  it.each(['0', '12.5', ''])('should not save a rate of "%s"', async (value) => {
-    type(inputs()[0], value);
+  it.each([
+    ['a work rate of zero', 0, '0', 'Work reward must be at least 1 ₴'],
+    ['a work rate with a fraction', 0, '12.5', 'Work reward must be a whole number of hryvnias'],
+    ['no work rate', 0, '', 'Work reward is required'],
+    ['a study rate of zero', 1, '0', 'Study reward must be at least 1 ₴'],
+    ['no study rate', 1, '', 'Study reward is required'],
+  ])('should not save %s, and say why', async (_case, field, value, message) => {
+    type(inputs()[field], value);
+    await fixture.whenStable();
 
+    const errors = fixture.debugElement.queryAll(By.css('mat-error'));
+    expect(errors.map((error) => (error.nativeElement as HTMLElement).textContent.trim())).toEqual([message]);
     expect(saveButton().disabled).toBe(true);
     saveButton().click();
     await fixture.whenStable();
     expect(saveRatesMock).not.toHaveBeenCalled();
+  });
+
+  it('should not save again while a save is still running', async () => {
+    let finish!: () => void;
+    saveRatesMock.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+
+    saveButton().click();
+    fixture.detectChanges();
+    expect(saveButton().disabled).toBe(true);
+    saveButton().click();
+    finish();
+
+    await vi.waitFor(() => {
+      expect(saveButton().disabled).toBe(false);
+    });
+    expect(saveRatesMock).toHaveBeenCalledTimes(1);
   });
 
   it('should keep unsaved edits when the stored rates change', async () => {

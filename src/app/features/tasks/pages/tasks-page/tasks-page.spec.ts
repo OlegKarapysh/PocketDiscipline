@@ -1,13 +1,20 @@
-import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { TasksPage } from './tasks-page';
 
 describe('TasksPage', () => {
-  let component: TasksPage;
-  let fixture: ComponentFixture<TasksPage>;
+  let harness: RouterTestingHarness;
+
+  const page = () => harness.routeNativeElement!;
+  const openTab = async (label: string) => {
+    Array.from(page().querySelectorAll<HTMLElement>('[role="tab"]'))
+      .find((tab) => tab.textContent.includes(label))!
+      .click();
+    await harness.fixture.whenStable();
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -19,45 +26,33 @@ describe('TasksPage', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(TasksPage);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
+    harness = await RouterTestingHarness.create('/tasks');
+    await harness.fixture.whenStable();
   });
 
-  const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
-  const tab = (label: string): HTMLElement =>
-    [...element().querySelectorAll<HTMLElement>('[role="tab"]')].find((el) => el.textContent.includes(label))!;
-
   it('should open on the daily tasks', () => {
-    expect(element().querySelector('app-daily-task-list')).toBeTruthy();
-    expect(element().querySelector('app-task-list')).toBeNull();
+    expect(page().querySelector('app-daily-task-list')).not.toBeNull();
+    expect(page().querySelector('app-task-list')).toBeNull();
   });
 
   it('should show the one-off tasks on their own tab', async () => {
-    tab('One-off').click();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await openTab('One-off');
 
-    expect(element().querySelector('app-task-list')).toBeTruthy();
-    expect(component.selectedTab()).toBe(1);
+    expect(page().querySelector('app-task-list')).not.toBeNull();
+    expect(page().querySelector('app-daily-task-list')).toBeNull();
   });
 
-  it('should go to the daily tasks when "New task" asks for the form from the other tab', async () => {
-    const harness = await RouterTestingHarness.create();
-    const page = await harness.navigateByUrl('/tasks', TasksPage);
-    page.selectedTab.set(1);
-    await harness.fixture.whenStable();
+  it('should go to the daily task form when "New task" asks for it from the other tab', async () => {
+    await openTab('One-off');
 
     await harness.navigateByUrl('/tasks?new=1');
     await harness.fixture.whenStable();
 
-    expect(page.selectedTab()).toBe(0);
+    expect(page().querySelector('app-task-list')).toBeNull();
+    expect(page().querySelector('app-daily-task-form')).not.toBeNull();
   });
 
-  it('should render a single page header titled Tasks', () => {
-    const headers = element().querySelectorAll('app-page-header');
-    expect(headers.length).toBe(1);
-    expect(headers[0].querySelector('h1')?.textContent.trim()).toBe('Tasks');
+  it('should have one heading, "Tasks"', () => {
+    expect(Array.from(page().querySelectorAll('h1'), (heading) => heading.textContent.trim())).toEqual(['Tasks']);
   });
 });

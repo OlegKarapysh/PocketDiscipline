@@ -1,16 +1,32 @@
 import { signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EarningsStats } from './earnings-stats';
 import { ClockService } from '../../../../core/services/clock.service';
-import { toDateKey } from '../../../../core/dates/date-key';
 import type { MonthlyEarningsSummary } from '../../models/monthly-earnings-summary.model';
+import type { MonthChangeEvent } from '../../models/month-change-event.model';
 
 describe('EarningsStats', () => {
-  let component: EarningsStats;
   let fixture: ComponentFixture<EarningsStats>;
+  let changes: MonthChangeEvent[];
   const today = signal('');
+
+  const monthButton = (label: 'Previous month' | 'Next month') =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  const goTo = (label: 'Previous month' | 'Next month') => {
+    monthButton(label).click();
+    fixture.detectChanges();
+  };
+  // The component opens on the month of the given day.
+  const openOn = (year: number, month: number, day: number) => {
+    vi.setSystemTime(new Date(year, month - 1, day, 12));
+    today.set([year, month, day].map((part) => String(part).padStart(2, '0')).join('-'));
+    fixture = TestBed.createComponent(EarningsStats);
+    changes = [];
+    fixture.componentInstance.monthChange.subscribe((change) => changes.push(change));
+    fixture.detectChanges();
+  };
 
   const mockSummary: MonthlyEarningsSummary = {
     year: 2026,
@@ -23,14 +39,17 @@ describe('EarningsStats', () => {
   };
 
   beforeEach(async () => {
-    today.set(toDateKey(new Date()));
+    vi.useFakeTimers({ toFake: ['Date'] });
     await TestBed.configureTestingModule({
       imports: [EarningsStats],
       providers: [{ provide: ClockService, useValue: { today } }],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(EarningsStats);
-    component = fixture.componentInstance;
+    openOn(2026, 9, 15);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('should display monthly summary details', () => {
@@ -47,63 +66,40 @@ describe('EarningsStats', () => {
     expect(total.querySelector('app-amount')?.textContent).toBe(`${(3000).toLocaleString('uk-UA')}₴`);
   });
 
-  it('should navigate to previous month and emit monthChange', () => {
-    const spy = vi.fn();
-    component.monthChange.subscribe(spy);
+  it('should emit each earlier month as the user goes back, across the start of a year', () => {
+    openOn(2026, 2, 15);
 
-    component.currentYear.set(2026);
-    component.currentMonth.set(9);
-    component.goToPreviousMonth();
+    goTo('Previous month');
+    goTo('Previous month');
 
-    expect(component.currentMonth()).toBe(8);
-    expect(component.currentYear()).toBe(2026);
-    expect(spy).toHaveBeenCalledWith({ year: 2026, month: 8 });
+    expect(changes).toEqual([
+      { year: 2026, month: 1 },
+      { year: 2025, month: 12 },
+    ]);
   });
 
-  it('should roll over to December of previous year when navigating back from January', () => {
-    const spy = vi.fn();
-    component.monthChange.subscribe(spy);
+  it('should emit each later month as the user comes back, across the end of a year', () => {
+    openOn(2026, 2, 15);
+    for (let i = 0; i < 3; i++) goTo('Previous month');
+    changes = [];
 
-    component.currentYear.set(2026);
-    component.currentMonth.set(1);
-    component.goToPreviousMonth();
+    for (let i = 0; i < 3; i++) goTo('Next month');
 
-    expect(component.currentMonth()).toBe(12);
-    expect(component.currentYear()).toBe(2025);
-    expect(spy).toHaveBeenCalledWith({ year: 2025, month: 12 });
+    expect(changes).toEqual([
+      { year: 2025, month: 12 },
+      { year: 2026, month: 1 },
+      { year: 2026, month: 2 },
+    ]);
   });
 
-  it('should navigate to next month and emit monthChange when viewing a past month', () => {
-    const spy = vi.fn();
-    component.monthChange.subscribe(spy);
+  it('should not go past the current month', () => {
+    expect(monthButton('Next month').disabled).toBe(true);
 
-    component.currentYear.set(2026);
-    component.currentMonth.set(7);
-    component.goToNextMonth();
+    goTo('Previous month');
+    expect(monthButton('Next month').disabled).toBe(false);
 
-    expect(component.currentMonth()).toBe(8);
-    expect(component.currentYear()).toBe(2026);
-    expect(spy).toHaveBeenCalledWith({ year: 2026, month: 8 });
-  });
-
-  it('should disable next month button and block navigation when on current month', () => {
-    const spy = vi.fn();
-    component.monthChange.subscribe(spy);
-
-    const now = new Date();
-    component.currentYear.set(now.getFullYear());
-    component.currentMonth.set(now.getMonth() + 1);
-    fixture.detectChanges();
-
-    expect(component.isNextDisabled()).toBe(true);
-
-    const nextBtn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'button[aria-label="Next month"]',
-    );
-    expect(nextBtn?.disabled).toBe(true);
-
-    component.goToNextMonth();
-    expect(spy).not.toHaveBeenCalled();
+    goTo('Next month');
+    expect(monthButton('Next month').disabled).toBe(true);
   });
 
   it('should display friendly empty earnings indicator when totalEarned is 0', () => {
@@ -122,7 +118,6 @@ describe('EarningsStats', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     const emptyIndicator = compiled.querySelector('.empty-earnings-indicator');
-    expect(emptyIndicator).toBeTruthy();
     expect(emptyIndicator?.textContent).toContain('No earnings recorded for this month');
     expect(compiled.textContent).toContain('Based on 31 calendar days');
   });
@@ -131,9 +126,7 @@ describe('EarningsStats', () => {
     fixture.componentRef.setInput('summary', mockSummary);
     fixture.detectChanges();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    const emptyIndicator = compiled.querySelector('.empty-earnings-indicator');
-    expect(emptyIndicator).toBeFalsy();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.empty-earnings-indicator')).toBeNull();
   });
 
   it('should show no figures and no "no earnings" badge before the summary is read', () => {
@@ -146,13 +139,12 @@ describe('EarningsStats', () => {
   });
 
   it('should allow moving to the next month once the calendar reaches it', () => {
-    component.currentYear.set(2026);
-    component.currentMonth.set(9);
-    today.set('2026-09-30');
-    expect(component.isNextDisabled()).toBe(true);
+    openOn(2026, 9, 30);
+    expect(monthButton('Next month').disabled).toBe(true);
 
     today.set('2026-10-01');
+    fixture.detectChanges();
 
-    expect(component.isNextDisabled()).toBe(false);
+    expect(monthButton('Next month').disabled).toBe(false);
   });
 });

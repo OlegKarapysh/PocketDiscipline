@@ -1,16 +1,25 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { By } from '@angular/platform-browser';
+import { MatMenuHarness } from '@angular/material/menu/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { RewardCard } from './reward-card';
 import type { RewardItem } from '../../../../core/models/reward.model';
 import type { RewardCategory } from '../../../../core/models/reward-category.model';
 
 describe('RewardCard', () => {
-  let component: RewardCard;
   let fixture: ComponentFixture<RewardCard>;
   let mockReward: RewardItem;
   let mockCategory: RewardCategory;
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const text = (selector: string) => element().querySelector(selector)?.textContent.trim();
+  const action = () => element().querySelector<HTMLButtonElement>('mat-card-actions button')!;
+  const show = async (reward: Partial<RewardItem>, currentBalance = 600) => {
+    fixture.componentRef.setInput('reward', { ...mockReward, ...reward });
+    fixture.componentRef.setInput('currentBalance', currentBalance);
+    await fixture.whenStable();
+  };
 
   beforeEach(async () => {
     mockReward = {
@@ -40,134 +49,91 @@ describe('RewardCard', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(RewardCard);
-    component = fixture.componentInstance;
     fixture.componentRef.setInput('reward', mockReward);
     fixture.componentRef.setInput('category', mockCategory);
     fixture.componentRef.setInput('currentBalance', 600);
     fixture.detectChanges();
   });
 
-  it('should create and render reward details and category info', () => {
-    expect(component).toBeTruthy();
-    const titleEl = fixture.debugElement.query(By.css('.card-title')).nativeElement as HTMLElement;
-    expect(titleEl.textContent.trim()).toBe('Noise-Cancelling Headphones');
-
-    const subtitleEl = fixture.debugElement.query(By.css('.card-subtitle')).nativeElement as HTMLElement;
-    expect(subtitleEl.textContent.trim()).toBe('Gear & Tech');
-
-    const avatarEl = fixture.debugElement.query(By.css('.category-avatar')).nativeElement as HTMLElement;
-    expect(avatarEl.style.backgroundColor).toBe('rgb(59, 130, 246)');
+  it('should show the reward and its category', () => {
+    expect(text('.card-title')).toBe('Noise-Cancelling Headphones');
+    expect(text('.card-subtitle')).toBe('Gear & Tech');
+    expect(text('.type-tag')).toBe('Milestone');
+    expect(element().querySelector<HTMLElement>('.category-avatar')?.style.backgroundColor).toBe('rgb(59, 130, 246)');
   });
 
-  it('should calculate 50% progress and display disabled "Need X ₴ more" button when unaffordable', () => {
-    expect(component.progressPercentage()).toBe(50);
-    expect(component.isAffordable()).toBe(false);
-    expect(component.remainingNeeded()).toBe(600);
+  it.each([
+    [0, '0%', /Need\s*1\s*200\s*₴\s*more/],
+    [600, '50%', /Need\s*600\s*₴\s*more/],
+    [-300, '0%', /Need\s*1\s*500\s*₴\s*more/],
+  ])('should say how much is missing with a balance of %i', async (balance, progress, missing) => {
+    await show({}, balance);
 
-    const progressEl = fixture.debugElement.query(By.css('.progress-text .percentage')).nativeElement as HTMLElement;
-    expect(progressEl.textContent.trim()).toBe('50%');
-
-    const needMoreBtn = fixture.debugElement.query(By.css('.need-more-btn')).nativeElement as HTMLButtonElement;
-    expect(needMoreBtn).toBeTruthy();
-    expect(needMoreBtn.disabled).toBe(true);
-    expect(needMoreBtn.textContent).toMatch(/Need\s*600\s*₴\s*more/);
+    expect(text('.percentage')).toBe(progress);
+    expect(action().textContent).toMatch(missing);
+    expect(action().disabled).toBe(true);
   });
 
-  it('should enable claim button and cap progress at 100% when affordable', () => {
-    fixture.componentRef.setInput('currentBalance', 1500);
-    fixture.detectChanges();
+  it('should not offer the claim while a single hryvnia is missing', async () => {
+    await show({}, 1199);
 
-    expect(component.progressPercentage()).toBe(100);
-    expect(component.isAffordable()).toBe(true);
-    expect(component.remainingNeeded()).toBe(0);
-
-    const claimBtn = fixture.debugElement.query(By.css('.claim-btn')).nativeElement as HTMLButtonElement;
-    expect(claimBtn).toBeTruthy();
-    expect(claimBtn.disabled).toBe(false);
+    expect(action().textContent).toMatch(/Need\s*1\s*₴\s*more/);
+    expect(action().disabled).toBe(true);
   });
 
-  it('should emit claim event when clicking Claim Reward button in the DOM', () => {
-    fixture.componentRef.setInput('currentBalance', 1200);
-    fixture.detectChanges();
+  it.each([1200, 1500])('should offer to claim it with a balance of %i', async (balance) => {
+    const claimed: RewardItem[] = [];
+    fixture.componentInstance.claim.subscribe((reward) => claimed.push(reward));
+    await show({}, balance);
 
-    const claimSpy = vi.fn();
-    component.claim.subscribe(claimSpy);
+    expect(text('.percentage')).toBe('100%');
+    expect(action().textContent).toContain('Claim reward');
+    action().click();
 
-    const claimBtn = fixture.debugElement.query(By.css('.claim-btn')).nativeElement as HTMLButtonElement;
-    claimBtn.click();
-
-    expect(claimSpy).toHaveBeenCalledWith(mockReward);
+    expect(claimed).toEqual([mockReward]);
   });
 
-  it('should render claimed state when reward is claimed', () => {
-    const claimedReward: RewardItem = {
-      ...mockReward,
-      status: 'claimed',
-      claimedAt: 1700000000000,
-    };
-    fixture.componentRef.setInput('reward', claimedReward);
-    fixture.detectChanges();
+  it('should not offer the claim again while it is running', async () => {
+    fixture.componentRef.setInput('claiming', true);
+    await show({}, 1200);
 
-    const claimedTag = fixture.debugElement.query(By.css('.claimed-tag'));
-    expect(claimedTag).toBeTruthy();
-
-    const claimedBtn = fixture.debugElement.query(By.css('.claimed-btn')).nativeElement as HTMLButtonElement;
-    expect(claimedBtn).toBeTruthy();
-    expect(claimedBtn.disabled).toBe(true);
+    expect(action().textContent).toContain('Claim reward');
+    expect(action().disabled).toBe(true);
   });
 
-  it('should render count tag for repeatable reward with claimCount > 0', () => {
-    const repeatableReward: RewardItem = {
-      ...mockReward,
-      id: 'rew-repeatable',
-      title: 'Espresso',
-      cost: 40,
-      type: 'repeatable',
-      claimCount: 3,
-    };
-    fixture.componentRef.setInput('reward', repeatableReward);
-    fixture.detectChanges();
+  it('should show when a claimed reward was claimed, and not offer it again', async () => {
+    await show({ status: 'claimed', claimedAt: new Date(2026, 8, 5, 12).getTime() }, 1500);
 
-    const countTag = fixture.debugElement.query(By.css('.count-tag')).nativeElement as HTMLElement;
-    expect(countTag).toBeTruthy();
-    expect(countTag.textContent).toContain('Claimed 3x');
+    expect(text('.claimed-tag')).toContain('Claimed');
+    expect(text('.claimed-info span')).toBe('Claimed on Sep 5, 2026');
+    expect(action().textContent).toContain('Completed');
+    expect(action().disabled).toBe(true);
   });
 
-  it('should fall back gracefully when category is undefined', () => {
+  it('should count the claims of a repeatable reward once there are any', async () => {
+    await show({ type: 'repeatable', claimCount: 0 });
+    expect(text('.type-tag')).toBe('Repeatable treat');
+    expect(text('.count-tag')).toBeUndefined();
+
+    await show({ type: 'repeatable', claimCount: 3 });
+    expect(text('.count-tag')).toBe('Claimed 3x');
+  });
+
+  it('should show a reward whose category is gone as uncategorized', async () => {
     fixture.componentRef.setInput('category', undefined);
-    fixture.detectChanges();
+    await fixture.whenStable();
 
-    const subtitleEl = fixture.debugElement.query(By.css('.card-subtitle')).nativeElement as HTMLElement;
-    expect(subtitleEl.textContent.trim()).toBe('Uncategorized');
-
-    const avatarEl = fixture.debugElement.query(By.css('.category-avatar')).nativeElement as HTMLElement;
-    expect(avatarEl.style.backgroundColor).toBe('');
+    expect(text('.card-subtitle')).toBe('Uncategorized');
+    expect(element().querySelector<HTMLElement>('.category-avatar')?.style.backgroundColor).toBe('');
   });
 
-  it('should emit edit and delete outputs when menu actions are clicked in the DOM', async () => {
-    const editSpy = vi.fn();
-    const deleteSpy = vi.fn();
-    component.edit.subscribe(editSpy);
-    component.delete.subscribe(deleteSpy);
+  it.each(['edit', 'delete'] as const)('should offer to %s it from its menu', async (output) => {
+    const emitted: RewardItem[] = [];
+    fixture.componentInstance[output].subscribe((reward) => emitted.push(reward));
+    const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
 
-    const menuTriggerBtn = fixture.debugElement.query(By.css('button[aria-label="Reward options"]'))
-      .nativeElement as HTMLButtonElement;
-    menuTriggerBtn.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await menu.clickItem({ text: new RegExp(output, 'i') });
 
-    const menuItems = document.querySelectorAll('.mat-mdc-menu-item');
-    expect(menuItems.length).toBe(2);
-
-    (menuItems[0] as HTMLElement).click();
-    expect(editSpy).toHaveBeenCalledWith(mockReward);
-
-    menuTriggerBtn.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const updatedMenuItems = document.querySelectorAll('.mat-mdc-menu-item');
-    (updatedMenuItems[1] as HTMLElement).click();
-    expect(deleteSpy).toHaveBeenCalledWith(mockReward);
+    expect(emitted).toEqual([mockReward]);
   });
 });

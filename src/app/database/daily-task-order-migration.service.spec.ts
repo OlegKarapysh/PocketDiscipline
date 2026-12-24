@@ -1,40 +1,38 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Transaction } from 'dexie';
 import { DailyTaskOrderMigrationService } from './daily-task-order-migration.service';
+import { openEmptyDb } from '../shared/testing/empty-db';
 
 type Row = Record<string, unknown>;
-
-const fakeTransaction = (rows: Row[]) =>
-  ({
-    table: () => ({
-      toCollection: () => ({
-        modify: (change: (row: Row) => void) => {
-          rows.forEach(change);
-          return Promise.resolve(rows.length);
-        },
-      }),
-    }),
-  }) as unknown as Transaction;
 
 describe('DailyTaskOrderMigrationService', () => {
   let service: DailyTaskOrderMigrationService;
 
+  const migrate = async (tasks: Row[]): Promise<Row[]> => {
+    const db = await openEmptyDb();
+    await db.table('dailyTasks').bulkAdd(tasks);
+
+    await db.transaction('rw', db.tables, (tx) => service.migrate(tx));
+
+    return db.table<Row>('dailyTasks').toArray();
+  };
+
   beforeEach(() => {
-    TestBed.configureTestingModule({});
     service = TestBed.inject(DailyTaskOrderMigrationService);
   });
 
-  it('should number the tasks in the order they were listed in', async () => {
-    const rows: Row[] = [
+  it('should number the tasks in the order they were listed in, whatever order they were created in', async () => {
+    const tasks = await migrate([
+      { id: 'c', title: 'Stretch', createdAt: 1 },
       { id: 'a', title: 'Read', createdAt: 3 },
-      { id: 'b', title: 'Run', createdAt: 1 },
-      { id: 'c', title: 'Stretch', createdAt: 2 },
-    ];
+      { id: 'b', title: 'Run', createdAt: 2 },
+    ]);
 
-    await service.migrate(fakeTransaction(rows));
-
-    expect(rows.map((row) => row['sortOrder'])).toEqual([0, 1, 2]);
+    expect(tasks.map(({ id, sortOrder }) => ({ id, sortOrder }))).toEqual([
+      { id: 'a', sortOrder: 0 },
+      { id: 'b', sortOrder: 1 },
+      { id: 'c', sortOrder: 2 },
+    ]);
   });
 
   it('should number detached tasks in primary key order, as the upgrade visits stored ones', () => {
@@ -54,11 +52,11 @@ describe('DailyTaskOrderMigrationService', () => {
   });
 
   it('should leave the rest of each task as it was', async () => {
-    const rows: Row[] = [{ id: 'a', title: 'Read', createdAt: 3, streak: 4, lastCompletedAt: 5, difficulties: [] }];
+    const [task] = await migrate([
+      { id: 'a', title: 'Read', createdAt: 3, streak: 4, lastCompletedAt: 5, difficulties: [] },
+    ]);
 
-    await service.migrate(fakeTransaction(rows));
-
-    expect(rows[0]).toEqual({
+    expect(task).toEqual({
       id: 'a',
       title: 'Read',
       createdAt: 3,

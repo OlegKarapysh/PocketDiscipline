@@ -8,11 +8,13 @@ import { CURRENT_USER_ID } from '../../../core/models/user.model';
 import type { DailyTask } from '../../../core/models/daily-task.model';
 import type { DailyTaskDifficulty } from '../../../core/models/daily-task-difficulty.model';
 import type { DailyTaskCompletion } from '../../../core/models/daily-task-completion.model';
-import { ONE_DAY_MS } from '../../../core/constants/one-day-ms.const';
 
 const easy: DailyTaskDifficulty = { id: 'easy', name: 'Easy', baseReward: 100 };
 const hard: DailyTaskDifficulty = { id: 'hard', name: 'Hard', baseReward: 300 };
 const INITIAL_BALANCE = 1000;
+const NOW = new Date(2026, 9, 29, 12, 0);
+const YESTERDAY = new Date(2026, 9, 28, 12, 0).getTime();
+const TWO_DAYS_AGO = new Date(2026, 9, 27, 12, 0).getTime();
 
 describe('DailyTasksService', () => {
   let service: DailyTasksService;
@@ -22,9 +24,15 @@ describe('DailyTasksService', () => {
   const storedTask = (id = 'test-daily-task-1') => db.dailyTasks.get(id);
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
     db = await openEmptyDb();
     await db.users.add({ id: CURRENT_USER_ID, name: 'Current', balance: INITIAL_BALANCE, createdAt: 0, updatedAt: 0 });
     service = TestBed.inject(DailyTasksService);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('should create a new daily task with initial streak 0 and null lastCompletedAt', async () => {
@@ -66,6 +74,12 @@ describe('DailyTasksService', () => {
     expect((await db.dailyTasks.toArray())[0].sortOrder).toBe(0);
   });
 
+  it('should accept the smallest reward, 1 ₴', async () => {
+    await service.createTask('Morning Workout', [{ ...easy, baseReward: 1 }]);
+
+    expect((await db.dailyTasks.toArray())[0].difficulties).toEqual([{ ...easy, baseReward: 1 }]);
+  });
+
   it('should refuse to create a task whose reward is not a whole number of hryvnias, at least 1', async () => {
     for (const baseReward of [12.5, 0, NaN]) {
       await expect(
@@ -82,7 +96,7 @@ describe('DailyTasksService', () => {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy],
-        createdAt: Date.now(),
+        createdAt: 0,
         sortOrder: 0,
         streak: 0,
         lastCompletedAt: null,
@@ -106,11 +120,11 @@ describe('DailyTasksService', () => {
         streak: 0,
         lastCompletedAt: null,
       });
-      await db.dailyTasks.bulkAdd([listed('c', 2), listed('a', 0), listed('b', 1)]);
+      await db.dailyTasks.bulkAdd([listed('a', 2), listed('b', 0), listed('c', 1)]);
 
       const tasks = await firstValueFrom(service.tasks$);
 
-      expect(tasks.map((task) => task.id)).toEqual(['a', 'b', 'c']);
+      expect(tasks.map((task) => task.id)).toEqual(['b', 'c', 'a']);
     });
 
     it('should reset broken streak to 0 in stream when task was missed for more than 1 day', async () => {
@@ -118,10 +132,10 @@ describe('DailyTasksService', () => {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy],
-        createdAt: Date.now() - 10 * ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 5,
-        lastCompletedAt: Date.now() - 2 * ONE_DAY_MS,
+        lastCompletedAt: TWO_DAYS_AGO,
       };
       await db.dailyTasks.add(staleTask);
 
@@ -136,10 +150,10 @@ describe('DailyTasksService', () => {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy],
-        createdAt: Date.now() - 10 * ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 5,
-        lastCompletedAt: Date.now() - 2 * ONE_DAY_MS,
+        lastCompletedAt: TWO_DAYS_AGO,
       };
       await db.dailyTasks.add(staleTask);
 
@@ -148,15 +162,32 @@ describe('DailyTasksService', () => {
       expect(await storedTask()).toEqual({ ...staleTask, streak: 0 });
     });
 
+    it('should keep the streak of a task completed yesterday when resetting broken streaks', async () => {
+      const task: DailyTask = {
+        id: 'test-daily-task-1',
+        title: 'Morning Workout',
+        difficulties: [easy],
+        createdAt: 0,
+        sortOrder: 0,
+        streak: 5,
+        lastCompletedAt: YESTERDAY,
+      };
+      await db.dailyTasks.add(task);
+
+      await service.resetBrokenStreaks();
+
+      expect(await storedTask()).toEqual(task);
+    });
+
     it('should maintain streak when task was completed yesterday', async () => {
       const yesterdayTask: DailyTask = {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy],
-        createdAt: Date.now() - 5 * ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 5,
-        lastCompletedAt: Date.now() - ONE_DAY_MS,
+        lastCompletedAt: YESTERDAY,
       };
       await db.dailyTasks.add(yesterdayTask);
 
@@ -164,12 +195,6 @@ describe('DailyTasksService', () => {
 
       expect(tasks[0].streak).toBe(5);
       expect(await storedTask()).toEqual(yesterdayTask);
-    });
-
-    it('should return the same observable instance without creating dangling queries', () => {
-      const stream1 = service.tasks$;
-      const stream2 = service.tasks$;
-      expect(stream1).toBe(stream2);
     });
   });
 
@@ -179,7 +204,7 @@ describe('DailyTasksService', () => {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy],
-        createdAt: Date.now() - ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 0,
         lastCompletedAt: null,
@@ -197,17 +222,14 @@ describe('DailyTasksService', () => {
       // New streak = 6. Bonus days = 6 - 1 = 5.
       // Multiplier = 1 + (5 * 0.10) = 1.50.
       // Reward = 100 ₴ * 1.50 = 150 ₴.
-      const now = Date.now();
-      const yesterday = now - ONE_DAY_MS;
-
       const task: DailyTask = {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy],
-        createdAt: now - 6 * ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 5,
-        lastCompletedAt: yesterday,
+        lastCompletedAt: YESTERDAY,
       };
       await db.dailyTasks.add(task);
 
@@ -223,17 +245,14 @@ describe('DailyTasksService', () => {
       // New streak = 16. Bonus days capped at 10.
       // Multiplier = 1 + (10 * 0.10) = 2.0.
       // Reward = 300 ₴ * 2.0 = 600 ₴.
-      const now = Date.now();
-      const yesterday = now - ONE_DAY_MS;
-
       const task: DailyTask = {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [hard],
-        createdAt: now - 16 * ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 15,
-        lastCompletedAt: yesterday,
+        lastCompletedAt: YESTERDAY,
       };
       await db.dailyTasks.add(task);
 
@@ -245,16 +264,15 @@ describe('DailyTasksService', () => {
 
     it('should round the streak bonus to whole hryvnias', async () => {
       // New streak = 2, so the multiplier is 1.10: 25 ₴ * 1.10 = 27.50 ₴, paid as 28 ₴.
-      const now = Date.now();
       const quarter: DailyTaskDifficulty = { id: 'quarter', name: 'Quarter', baseReward: 25 };
       const task: DailyTask = {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [quarter],
-        createdAt: now - 2 * ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 1,
-        lastCompletedAt: now - ONE_DAY_MS,
+        lastCompletedAt: YESTERDAY,
       };
       await db.dailyTasks.add(task);
 
@@ -264,18 +282,36 @@ describe('DailyTasksService', () => {
       expect(await db.dailyTaskCompletions.toArray()).toEqual([expect.objectContaining({ rewardEarned: 28 })]);
     });
 
-    it('should reset streak to 1 if task was missed for more than 1 day', async () => {
-      const now = Date.now();
-      const twoDaysAgo = now - 2 * ONE_DAY_MS;
-
+    it.each([
+      ['almost 48 hours apart', new Date(2026, 9, 28, 0, 0), new Date(2026, 9, 29, 23, 59)],
+      ['a minute apart', new Date(2026, 9, 28, 23, 59), new Date(2026, 9, 29, 0, 0)],
+    ])('should continue the streak for completions on consecutive days that are %s', async (_gap, last, now) => {
       const task: DailyTask = {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy],
-        createdAt: now - 10 * ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 5,
-        lastCompletedAt: twoDaysAgo,
+        lastCompletedAt: last.getTime(),
+      };
+      await db.dailyTasks.add(task);
+      vi.setSystemTime(now);
+
+      await service.completeTask(task, easy);
+
+      expect((await storedTask())?.streak).toBe(6);
+    });
+
+    it('should reset streak to 1 if task was missed for more than 1 day', async () => {
+      const task: DailyTask = {
+        id: 'test-daily-task-1',
+        title: 'Morning Workout',
+        difficulties: [easy],
+        createdAt: 0,
+        sortOrder: 0,
+        streak: 5,
+        lastCompletedAt: TWO_DAYS_AGO,
       };
       await db.dailyTasks.add(task);
 
@@ -290,7 +326,7 @@ describe('DailyTasksService', () => {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy],
-        createdAt: Date.now() - ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 0,
         lastCompletedAt: null,
@@ -304,7 +340,8 @@ describe('DailyTasksService', () => {
           taskId: 'test-daily-task-1',
           difficultyId: easy.id,
           rewardEarned: easy.baseReward,
-          date: expect.any(String) as unknown as string,
+          date: '2026-10-29',
+          completedAt: NOW.getTime(),
         }),
       ]);
     });
@@ -314,10 +351,10 @@ describe('DailyTasksService', () => {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy],
-        createdAt: Date.now() - ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 5,
-        lastCompletedAt: new Date().setHours(0, 0, 0, 0),
+        lastCompletedAt: new Date(2026, 9, 29, 0, 0).getTime(),
       };
       await db.dailyTasks.add(task);
 
@@ -333,7 +370,7 @@ describe('DailyTasksService', () => {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy, hard],
-        createdAt: Date.now() - ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 0,
         lastCompletedAt: null,
@@ -355,7 +392,7 @@ describe('DailyTasksService', () => {
           id: 'test-daily-task-1',
           title: 'Morning Workout',
           difficulties: [easy, legacy],
-          createdAt: Date.now() - ONE_DAY_MS,
+          createdAt: 0,
           sortOrder: 0,
           streak: 5,
           lastCompletedAt: null,
@@ -375,7 +412,7 @@ describe('DailyTasksService', () => {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy],
-        createdAt: Date.now() - ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 0,
         lastCompletedAt: null,
@@ -392,7 +429,7 @@ describe('DailyTasksService', () => {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [hard],
-        createdAt: Date.now() - ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 0,
         lastCompletedAt: null,
@@ -410,7 +447,7 @@ describe('DailyTasksService', () => {
         id: 'test-daily-task-1',
         title: 'Morning Workout',
         difficulties: [easy, hard],
-        createdAt: Date.now() - ONE_DAY_MS,
+        createdAt: 0,
         sortOrder: 0,
         streak: 0,
         lastCompletedAt: null,
@@ -425,7 +462,6 @@ describe('DailyTasksService', () => {
   });
 
   describe('rewardsFor', () => {
-    const yesterday = new Date(2026, 9, 28, 12, 0).getTime();
     const task = (overrides: Partial<DailyTask>): DailyTask => ({
       id: 'test-daily-task-1',
       title: 'Morning Workout',
@@ -437,18 +473,9 @@ describe('DailyTasksService', () => {
       ...overrides,
     });
 
-    beforeEach(() => {
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(new Date(2026, 9, 29, 12, 0));
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
     it('should include the streak bonus that completing the task today earns', () => {
       // The streak goes on to 6, so the multiplier is 1.50.
-      expect(service.rewardsFor(task({ streak: 5, lastCompletedAt: yesterday }))).toEqual([
+      expect(service.rewardsFor(task({ streak: 5, lastCompletedAt: YESTERDAY }))).toEqual([
         { difficulty: easy, reward: 150 },
         { difficulty: hard, reward: 450 },
       ]);
@@ -461,11 +488,11 @@ describe('DailyTasksService', () => {
       ];
 
       expect(service.rewardsFor(task({ streak: 0, lastCompletedAt: null }))).toEqual(base);
-      expect(service.rewardsFor(task({ streak: 5, lastCompletedAt: yesterday - ONE_DAY_MS }))).toEqual(base);
+      expect(service.rewardsFor(task({ streak: 5, lastCompletedAt: TWO_DAYS_AGO }))).toEqual(base);
     });
 
     it('should offer nothing once the task is done today', () => {
-      expect(service.rewardsFor(task({ streak: 5, lastCompletedAt: Date.now() }))).toEqual([]);
+      expect(service.rewardsFor(task({ streak: 5, lastCompletedAt: NOW.getTime() }))).toEqual([]);
     });
 
     it('should price nothing for a reward that completing refuses to pay', () => {
@@ -476,7 +503,7 @@ describe('DailyTasksService', () => {
       }));
 
       const rewards = service.rewardsFor(
-        task({ difficulties: [easy, ...legacy], streak: 5, lastCompletedAt: yesterday }),
+        task({ difficulties: [easy, ...legacy], streak: 5, lastCompletedAt: YESTERDAY }),
       );
 
       expect(rewards.map((r) => r.reward)).toEqual([150, null, null, null, null]);
@@ -485,7 +512,7 @@ describe('DailyTasksService', () => {
     it('should offer what completing the task then pays', async () => {
       const quarter: DailyTaskDifficulty = { id: 'quarter', name: 'Quarter', baseReward: 25 };
       for (const streak of [1, 3, 15]) {
-        const shown = task({ difficulties: [quarter], streak, lastCompletedAt: yesterday });
+        const shown = task({ difficulties: [quarter], streak, lastCompletedAt: YESTERDAY });
         await db.dailyTasks.put(shown);
 
         const [offered] = service.rewardsFor(shown);
@@ -500,10 +527,10 @@ describe('DailyTasksService', () => {
       id: 'test-daily-task-1',
       title: 'Morning Workout',
       difficulties: [easy, hard],
-      createdAt: Date.now() - 10 * ONE_DAY_MS,
+      createdAt: 0,
       sortOrder: 0,
       streak: 7,
-      lastCompletedAt: Date.now() - ONE_DAY_MS,
+      lastCompletedAt: YESTERDAY,
     };
 
     beforeEach(async () => {

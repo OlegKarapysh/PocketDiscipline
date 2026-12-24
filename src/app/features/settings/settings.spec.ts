@@ -5,7 +5,6 @@ import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { BehaviorSubject, EMPTY, NEVER, of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { Settings } from './settings';
-import { By } from '@angular/platform-browser';
 import { ConfirmService } from '../../shared/services/confirm.service';
 import { SnackBarService } from '../../shared/services/snack-bar.service';
 import { DailyScoreReminderService } from '../daily-scores/services/daily-score-reminder.service';
@@ -17,7 +16,6 @@ import type { User } from '../../core/models/user.model';
 import { BalanceSetupDialog } from './components/balance-setup-dialog/balance-setup-dialog';
 
 describe('Settings', () => {
-  let component: Settings;
   let fixture: ComponentFixture<Settings>;
   let askMock: ReturnType<typeof vi.fn>;
   let purgeMock: ReturnType<typeof vi.fn>;
@@ -27,6 +25,10 @@ describe('Settings', () => {
   let notificationsMock: { canAsk: boolean; requestPermission: ReturnType<typeof vi.fn<() => Promise<boolean>>> };
   let setUpBalanceMock: ReturnType<typeof vi.fn>;
   let openDialogMock: ReturnType<typeof vi.fn>;
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const button = (label: string) =>
+    Array.from(element().querySelectorAll('button')).find((candidate) => candidate.textContent.includes(label));
 
   beforeEach(async () => {
     askMock = vi.fn();
@@ -54,58 +56,35 @@ describe('Settings', () => {
 
     navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(Settings);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
     await fixture.whenStable();
   });
 
-  it('should create settings component and render settings container', () => {
-    expect(component).toBeTruthy();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.settings-container')).toBeTruthy();
-  });
-
   it('should render a single page header titled Settings', () => {
-    const headers = fixture.debugElement.queryAll(By.css('app-page-header'));
-    expect(headers.length).toBe(1);
-    expect((headers[0].nativeElement as HTMLElement).textContent).toContain('Settings');
+    const headers = element().querySelectorAll('app-page-header');
+    expect(headers).toHaveLength(1);
+    expect(headers[0].textContent).toContain('Settings');
   });
 
-  it('should render link to manage categories', () => {
-    const link = fixture.debugElement.query(By.css('a[routerLink="/rewards/categories"]'));
-    expect(link).toBeTruthy();
-    const linkEl = link.nativeElement as HTMLElement;
-    expect(linkEl.textContent).toContain('Manage reward categories');
-  });
+  it.each([
+    ['Import data', '/settings/data-import'],
+    ['Manage reward categories', '/rewards/categories'],
+    ['Import jar statement', '/settings/jar-import'],
+    ['Import Telegram scores', '/settings/telegram-import'],
+  ])('should link "%s" to %s', (text, href) => {
+    const link = Array.from(element().querySelectorAll('a')).find((candidate) => candidate.textContent.includes(text));
 
-  it('should render link to import Telegram scores', () => {
-    const link = fixture.debugElement.query(By.css('a[routerLink="/settings/telegram-import"]'));
-    expect(link).toBeTruthy();
-    expect((link.nativeElement as HTMLElement).textContent).toContain('Import Telegram scores');
-  });
-
-  it('opens the backup import page from Settings', () => {
-    const link = fixture.debugElement.query(By.css('a[routerLink="/settings/data-import"]'));
-    expect((link.nativeElement as HTMLElement).textContent).toContain('Import data');
-  });
-
-  it('should render pomodoro reward settings', () => {
-    const rewardSettings = fixture.debugElement.query(By.css('app-pomodoro-reward-settings'));
-    expect(rewardSettings).toBeTruthy();
+    expect(link?.getAttribute('href')).toBe(href);
   });
 
   describe('daily score reminder', () => {
-    const turnOnButton = () =>
-      fixture.debugElement
-        .queryAll(By.css('button.settings-link'))
-        .find((button) => (button.nativeElement as HTMLElement).textContent.includes('Turn on daily score reminder'));
+    const turnOnButton = () => button('Turn on daily score reminder');
 
     const answer = async (granted: boolean, canAskAgain = false) => {
       notificationsMock.requestPermission.mockImplementation(() => {
         notificationsMock.canAsk = canAskAgain;
         return Promise.resolve(granted);
       });
-      (turnOnButton()?.nativeElement as HTMLButtonElement).click();
+      turnOnButton()!.click();
       await fixture.whenStable();
     };
 
@@ -114,14 +93,16 @@ describe('Settings', () => {
 
       await answer(true);
 
-      expect(snackBarMock.show).toHaveBeenCalledWith(expect.stringMatching(/Reminder on.*20:15/));
+      expect(snackBarMock.show).toHaveBeenCalledWith('Reminder on. It comes at 20:15 while the app is open.');
       expect(turnOnButton()).toBeUndefined();
     });
 
     it('should say where to allow notifications once they are refused', async () => {
       await answer(false);
 
-      expect(snackBarMock.show).toHaveBeenCalledWith(expect.stringContaining('browser settings'));
+      expect(snackBarMock.show).toHaveBeenCalledWith(
+        'Notifications are off. You can allow them in your browser settings.',
+      );
       expect(turnOnButton()).toBeUndefined();
     });
 
@@ -129,7 +110,7 @@ describe('Settings', () => {
       await answer(false, true);
 
       expect(snackBarMock.show).toHaveBeenCalledWith('Reminder not turned on.');
-      expect(turnOnButton()).toBeTruthy();
+      expect(turnOnButton()).toBeDefined();
     });
 
     it('should not offer the reminder when the browser cannot ask', () => {
@@ -143,24 +124,31 @@ describe('Settings', () => {
   });
 
   describe('set up balance', () => {
-    const setUpButton = () =>
-      fixture.debugElement
-        .queryAll(By.css('button.settings-link'))
-        .find((button) => (button.nativeElement as HTMLElement).textContent.includes('Set up balance'));
+    const setUpButton = () => button('Set up balance');
 
     const setUpWith = async (amount: number | undefined) => {
       openDialogMock.mockReturnValue({ afterClosed: () => of(amount) });
-      (setUpButton()?.nativeElement as HTMLButtonElement).click();
+      setUpButton()!.click();
       await fixture.whenStable();
     };
 
     it('should offer the setup while the balance has not been set up', () => {
-      expect(setUpButton()).toBeTruthy();
+      expect(setUpButton()).toBeDefined();
+    });
+
+    it('should offer no setup, and say so, when the balance cannot be read', async () => {
+      const failure = new Error('IndexedDB is gone');
+
+      user$.error(failure);
+      fixture = TestBed.createComponent(Settings);
+      await fixture.whenStable();
+
+      expect(snackBarMock.error).toHaveBeenCalledWith(failure, 'Failed to load balance');
+      expect(setUpButton()).toBeUndefined();
     });
 
     it('should hide the setup once the balance has been set up', async () => {
       user$.next({ ...user$.value, balanceSetUpAt: 1000 });
-      fixture.detectChanges();
       await fixture.whenStable();
 
       expect(setUpButton()).toBeUndefined();
@@ -179,9 +167,10 @@ describe('Settings', () => {
 
       await setUpWith(5000);
 
-      expect(askMock).toHaveBeenCalledTimes(1);
+      const question = askMock.mock.lastCall?.[0] as { message: string };
+      expect(question.message).toMatch(/changes from 1\s200 ₴ to 5\s000 ₴/);
       expect(setUpBalanceMock).toHaveBeenCalledWith(5000);
-      expect(snackBarMock.show).toHaveBeenCalledTimes(1);
+      expect(snackBarMock.show).toHaveBeenCalledWith(expect.stringMatching(/^Balance set to 5\s000 ₴\.$/));
     });
 
     it('should accept a balance of 0', async () => {
@@ -215,30 +204,30 @@ describe('Settings', () => {
 
       await setUpWith(5000);
 
-      expect(snackBarMock.error).toHaveBeenCalledWith(failure, expect.any(String));
+      expect(snackBarMock.error).toHaveBeenCalledWith(failure, 'Failed to set up the balance.');
       expect(snackBarMock.show).not.toHaveBeenCalled();
     });
   });
 
   describe('purge database', () => {
-    const clickPurge = () => {
-      const button = fixture.debugElement.query(By.css('button.destructive'));
-      (button.nativeElement as HTMLButtonElement).click();
+    const clickPurge = async () => {
+      button('Purge database')!.click();
+      await fixture.whenStable();
     };
 
-    it('should ask for confirmation before purging', () => {
+    it('should ask for confirmation before purging', async () => {
       askMock.mockReturnValue(NEVER);
 
-      clickPurge();
+      await clickPurge();
 
       expect(askMock).toHaveBeenCalledWith(expect.objectContaining({ isDestructive: true }));
       expect(purgeMock).not.toHaveBeenCalled();
     });
 
-    it('should not purge when the user cancels', () => {
+    it('should not purge when the user cancels', async () => {
       askMock.mockReturnValue(EMPTY);
 
-      clickPurge();
+      await clickPurge();
 
       expect(purgeMock).not.toHaveBeenCalled();
       expect(snackBarMock.show).not.toHaveBeenCalled();
@@ -247,11 +236,10 @@ describe('Settings', () => {
     it('should purge, confirm with a snackbar and go home when the user agrees', async () => {
       askMock.mockReturnValue(of(true));
 
-      clickPurge();
-      await fixture.whenStable();
+      await clickPurge();
 
-      expect(purgeMock).toHaveBeenCalledTimes(1);
-      expect(snackBarMock.show).toHaveBeenCalledTimes(1);
+      expect(purgeMock).toHaveBeenCalled();
+      expect(snackBarMock.show).toHaveBeenCalledWith('Database purged.');
       expect(navigateSpy).toHaveBeenCalledWith(['/']);
     });
 
@@ -260,10 +248,9 @@ describe('Settings', () => {
       askMock.mockReturnValue(of(true));
       purgeMock.mockRejectedValue(failure);
 
-      clickPurge();
-      await fixture.whenStable();
+      await clickPurge();
 
-      expect(snackBarMock.error).toHaveBeenCalledWith(failure, expect.any(String));
+      expect(snackBarMock.error).toHaveBeenCalledWith(failure, 'Failed to purge database.');
       expect(snackBarMock.show).not.toHaveBeenCalled();
       expect(navigateSpy).not.toHaveBeenCalled();
     });

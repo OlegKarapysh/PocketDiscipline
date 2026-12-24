@@ -5,69 +5,60 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { BalanceSetupDialog } from './balance-setup-dialog';
 
 describe('BalanceSetupDialog', () => {
-  let component: BalanceSetupDialog;
   let fixture: ComponentFixture<BalanceSetupDialog>;
-  let closeMock: ReturnType<typeof vi.fn>;
+  let close: ReturnType<typeof vi.fn>;
 
-  const createWith = async (balance: number) => {
-    closeMock = vi.fn();
+  const field = () => (fixture.nativeElement as HTMLElement).querySelector('input')!;
+  const button = (label: string) =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+      (candidate) => candidate.textContent.trim() === label,
+    )!;
+  const enter = async (amount: string) => {
+    field().value = amount;
+    field().dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  };
+
+  beforeEach(async () => {
+    close = vi.fn();
     await TestBed.configureTestingModule({
       imports: [BalanceSetupDialog],
       providers: [
-        { provide: MatDialogRef, useValue: { close: closeMock } },
-        { provide: MAT_DIALOG_DATA, useValue: balance },
+        { provide: MatDialogRef, useValue: { close } },
+        { provide: MAT_DIALOG_DATA, useValue: 1200 },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(BalanceSetupDialog);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
     await fixture.whenStable();
-  };
-
-  const enter = (amount: number | null) => {
-    component.model.set({ amount });
-    fixture.detectChanges();
-  };
-
-  beforeEach(async () => {
-    await createWith(1200);
   });
 
   it('should start from the current balance', () => {
-    const input = (fixture.nativeElement as HTMLElement).querySelector('input');
-    expect(input?.valueAsNumber).toBe(1200);
+    button('Continue').click();
+
+    expect(field().value).toBe('1200');
+    expect(close).toHaveBeenCalledWith(1200);
   });
 
-  it('should close with the entered balance', () => {
-    enter(5000);
+  it.each([0, 5000, 10_000_000])('should close with an entered balance of %i', async (amount) => {
+    await enter(String(amount));
 
-    component.submit();
+    button('Continue').click();
 
-    expect(closeMock).toHaveBeenCalledWith(5000);
+    expect(close).toHaveBeenCalledWith(amount);
   });
 
-  it('should close with a balance of 0', () => {
-    enter(0);
+  it.each(['', '-1', '12.5', '10000001'])('should not accept a balance of "%s"', async (amount) => {
+    await enter(amount);
 
-    component.submit();
-
-    expect(closeMock).toHaveBeenCalledWith(0);
+    expect(button('Continue').disabled).toBe(true);
   });
 
-  it('should not close with an invalid balance', () => {
-    for (const amount of [null, -1, 12.5, 10_000_001]) {
-      enter(amount);
+  it('should close without a balance on cancel', async () => {
+    await enter('5000');
 
-      component.submit();
-    }
+    button('Cancel').click();
 
-    expect(closeMock).not.toHaveBeenCalled();
-  });
-
-  it('should close without a balance on cancel', () => {
-    component.cancel();
-
-    expect(closeMock).toHaveBeenCalledWith();
+    expect(close).toHaveBeenCalledWith();
   });
 });

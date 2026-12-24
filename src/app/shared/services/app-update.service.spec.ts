@@ -129,14 +129,22 @@ describe('AppUpdateService', () => {
   });
 
   it('should keep checking after a check fails offline', async () => {
-    updates.checkForUpdate.mockRejectedValueOnce(new Error('offline'));
+    // Not a mock: one handles the rejections it returns, which would hide an unhandled one from Vitest.
+    let checks = 0;
+    Object.assign(updates, {
+      checkForUpdate: () => {
+        checks++;
+        return Promise.reject(new Error('offline'));
+      },
+    });
     watch();
 
     page.become('visible');
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve));
     page.become('visible');
+    await new Promise((resolve) => setTimeout(resolve));
 
-    expect(updates.checkForUpdate).toHaveBeenCalledTimes(2);
+    expect(checks).toBe(2);
   });
 
   it('should do nothing where there is no service worker', () => {

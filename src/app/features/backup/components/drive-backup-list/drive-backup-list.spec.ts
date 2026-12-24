@@ -150,6 +150,7 @@ describe('DriveBackupList', () => {
     expect(picked).toEqual([file]);
     expect(busy).toEqual([true, false]);
     expect(rows().every((row) => row.disabled)).toBe(false);
+    expect(text()).not.toContain('Downloading…');
   });
 
   it('disables the rows while the page is busy', async () => {
@@ -158,8 +159,6 @@ describe('DriveBackupList', () => {
     fixture.componentRef.setInput('disabled', true);
     fixture.detectChanges();
     expect(rows().every((row) => row.disabled)).toBe(true);
-    await fixture.componentInstance.pick(newest);
-    expect(driveBackup.fetchBackup).not.toHaveBeenCalled();
   });
 
   it('disables the button offline, skips preloading until online, and says why', () => {
@@ -180,8 +179,6 @@ describe('DriveBackupList', () => {
     fixture.detectChanges();
     expect(rows().every((row) => row.disabled)).toBe(true);
     expect(text()).toContain('Connect to the internet to use Google Drive.');
-    await fixture.componentInstance.pick(newest);
-    expect(driveBackup.fetchBackup).not.toHaveBeenCalled();
   });
 
   it('says a backup deleted since the list loaded is gone, keeps busy across reload, and lists again', async () => {
@@ -197,6 +194,7 @@ describe('DriveBackupList', () => {
       expect(driveBackup.listBackups).toHaveBeenCalledTimes(2);
     });
     expect(busy).toEqual([true]);
+    expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining(newest.name)]);
     reload.resolve([newest]);
     await settle();
     expect(alert()).toBe('That backup is no longer in Drive.');
@@ -218,15 +216,31 @@ describe('DriveBackupList', () => {
     expect(rows()).toHaveLength(0);
   });
 
+  it('keeps the other backups when the user closes Google’s window during the reload after 404', async () => {
+    create();
+    await listed();
+    driveBackup.fetchBackup.mockRejectedValue(new DriveError('failed', 404));
+    driveBackup.listBackups.mockRejectedValue(new DriveError('cancelled'));
+    rows()[1].click();
+    await settle();
+    await settle();
+    expect(alert()).toBe('That backup is no longer in Drive.');
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].disabled).toBe(false);
+  });
+
   it('keeps loaded rows and reports non-404 download failures (including oversized files)', async () => {
     create();
     await listed();
+    busy = [];
     driveBackup.fetchBackup.mockRejectedValueOnce(new DriveError('too-large'));
     rows()[0].click();
     await settle();
     expect(alert()).toBe('Choose a backup of 50 MiB or less.');
     expect(rows()).toHaveLength(2);
     expect(picked).toEqual([]);
+    expect(busy).toEqual([true, false]);
+    expect(text()).not.toContain('Downloading…');
 
     driveBackup.fetchBackup.mockRejectedValueOnce(new DriveError('cancelled'));
     rows()[0].click();

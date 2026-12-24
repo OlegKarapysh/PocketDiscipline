@@ -1,229 +1,302 @@
 import { signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { By } from '@angular/platform-browser';
-import { Subject, of, throwError } from 'rxjs';
+import { Subject, throwError } from 'rxjs';
 import { DailyScoresPage } from './daily-scores-page';
 import { DailyScoresService } from '../services/daily-scores.service';
+import { ScoresChart } from '../components/scores-chart/scores-chart';
+import { ScoresStats } from '../components/scores-stats/scores-stats';
 import { ClockService } from '../../../core/services/clock.service';
-import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { CURRENT_USER_ID } from '../../../core/models/user.model';
 import type { DailyScore } from '../../../core/models/daily-score.model';
+import type { DbService } from '../../../database/db.service';
+import { SnackBarService } from '../../../shared/services/snack-bar.service';
+import { PeriodFilter } from '../../../shared/components/period-filter/period-filter';
+import { openEmptyDb } from '../../../shared/testing/empty-db';
+
+const scored = (date: string, score: number, streakAtThisDay = 0): DailyScore => ({
+  date,
+  score,
+  rewardEarned: 0,
+  streakAtThisDay,
+  createdAt: 0,
+});
 
 describe('DailyScoresPage', () => {
-  let component: DailyScoresPage;
   let fixture: ComponentFixture<DailyScoresPage>;
-  const today = signal('2026-09-30');
-  let snackBarMock: { show: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
-  let dailyScoresServiceMock: {
-    getTodayScore: ReturnType<typeof vi.fn>;
-    getScoresInRange: ReturnType<typeof vi.fn>;
-    getLast7DaysScores: ReturnType<typeof vi.fn>;
-    saveTodayScore: ReturnType<typeof vi.fn>;
+  let db: DbService;
+  let service: DailyScoresService;
+  let snackBar: { show: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  const today = signal('');
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const scoreButton = (score: number) =>
+    element().querySelector<HTMLButtonElement>(`button[aria-label="Score ${score}"]`)!;
+  const message = () => element().querySelector('.success-message')?.textContent.trim();
+  const readonlyScore = () => element().querySelector('.readonly-score-num')?.textContent;
+  const chart = () => fixture.debugElement.query(By.directive(ScoresChart)).componentInstance as ScoresChart;
+  const stats = () => fixture.debugElement.query(By.directive(ScoresStats)).componentInstance as ScoresStats;
+  const chartedDates = () =>
+    chart()
+      .scores()
+      .map((score) => score.date);
+
+  const spinner = () => element().querySelector('.loading-container');
+  const loaded = () =>
+    vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(spinner()).toBeNull();
+    });
+  const open = async () => {
+    fixture = TestBed.createComponent(DailyScoresPage);
+    fixture.detectChanges();
+    await loaded();
+  };
+  const save = async (score: number) => {
+    scoreButton(score).click();
+    await fixture.whenStable();
+    element().querySelector<HTMLButtonElement>('.submit-button')!.click();
+  };
+  const setToday = (year: number, month: number, day: number) => {
+    vi.setSystemTime(new Date(year, month - 1, day, 12));
+    today.set([year, month, day].map((part) => String(part).padStart(2, '0')).join('-'));
   };
 
   beforeEach(async () => {
-    dailyScoresServiceMock = {
-      getTodayScore: vi.fn().mockReturnValue(of(undefined)),
-      getScoresInRange: vi.fn().mockReturnValue(of([])),
-      getLast7DaysScores: vi.fn().mockReturnValue(of([])),
-      saveTodayScore: vi.fn().mockResolvedValue({ reward: 500, newStreak: 1 }),
-    };
-
-    snackBarMock = { show: vi.fn(), error: vi.fn() };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    setToday(2026, 9, 30);
+    snackBar = { show: vi.fn(), error: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [DailyScoresPage],
       providers: [
-        { provide: DailyScoresService, useValue: dailyScoresServiceMock },
         { provide: ClockService, useValue: { today } },
-        { provide: SnackBarService, useValue: snackBarMock },
+        { provide: SnackBarService, useValue: snackBar },
       ],
     }).compileComponents();
 
-    today.set('2026-09-30');
+    db = await openEmptyDb();
+    await db.users.add({ id: CURRENT_USER_ID, name: 'User', balance: 1000, createdAt: 0, updatedAt: 0 });
+    service = TestBed.inject(DailyScoresService);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('should show a score already set for today, and the last seven days', async () => {
+    await db.dailyScores.bulkAdd([
+      scored('2026-09-23', 3),
+      scored('2026-09-24', 6),
+      scored('2026-09-29', 9, 1),
+      scored('2026-09-30', 10, 2),
+    ]);
+
+    await open();
+
+    expect(readonlyScore()).toBe('10');
+    expect(chartedDates()).toEqual(['2026-09-24', '2026-09-29', '2026-09-30']);
+    expect([chart().startDate(), chart().endDate()]).toEqual(['2026-09-24', '2026-09-30']);
+    expect(stats().periodLabel()).toBe('7 days');
+    expect(stats().latestScore()?.date).toBe('2026-09-30');
+  });
+
+  it('should ask for a score when there is none for today', async () => {
+    await open();
+
+    expect(readonlyScore()).toBeUndefined();
+    expect(scoreButton(10)).not.toBeNull();
+    expect(stats().latestScore()).toBeNull();
+  });
+
+  it('should show another period, keeping a score picked but not saved yet', async () => {
+    await db.dailyScores.bulkAdd([scored('2026-08-10', 8), scored('2026-09-29', 10, 1)]);
+    await open();
+    scoreButton(8).click();
+    await fixture.whenStable();
+
+    fixture.debugElement
+      .query(By.directive(PeriodFilter))
+      .triggerEventHandler('filterChange', { preset: 'custom', startDate: '2026-08-01', endDate: '2026-08-15' });
+    // Rendered before the read ends, so a spinner in place of the page would show.
+    fixture.detectChanges();
+    expect(spinner()).toBeNull();
+
+    await vi.waitFor(() => {
+      expect(chartedDates()).toEqual(['2026-08-10']);
+    });
+    expect(stats().periodLabel()).toBe('08/01 – 08/15');
+    expect(stats().latestScore()?.date).toBe('2026-09-29');
+    expect(scoreButton(8).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('should keep the period chosen last when an earlier one is read more slowly', async () => {
+    await open();
+    const [slow, fast] = [new Subject<DailyScore[]>(), new Subject<DailyScore[]>()];
+    vi.spyOn(service, 'getScoresInRange').mockReturnValueOnce(slow).mockReturnValueOnce(fast);
+    const filter = fixture.debugElement.query(By.directive(PeriodFilter));
+    filter.triggerEventHandler('filterChange', { preset: 'custom', startDate: '2026-07-01', endDate: '2026-07-31' });
+    filter.triggerEventHandler('filterChange', { preset: 'custom', startDate: '2026-08-01', endDate: '2026-08-31' });
+
+    fast.next([scored('2026-08-10', 8)]);
+    slow.next([scored('2026-07-10', 7)]);
+    await fixture.whenStable();
+
+    expect(chartedDates()).toEqual(['2026-08-10']);
+  });
+
+  it('should say nothing about a failed read once the user has left the page', async () => {
+    const todayScore = new Subject<DailyScore | undefined>();
+    vi.spyOn(service, 'getTodayScore').mockReturnValue(todayScore);
     fixture = TestBed.createComponent(DailyScoresPage);
-    component = fixture.componentInstance;
+    await fixture.whenStable();
+
+    fixture.destroy();
+    todayScore.error(new Error('Database error'));
+
+    expect(snackBar.show).not.toHaveBeenCalled();
   });
 
-  it('should load today score, period scores, and recent scores on init', async () => {
-    const mockTodayScore: DailyScore = {
-      date: '2026-09-30',
-      score: 10,
-      rewardEarned: 500,
-      streakAtThisDay: 1,
-      createdAt: Date.now(),
-    };
-
-    dailyScoresServiceMock.getTodayScore.mockReturnValue(of(mockTodayScore));
-    dailyScoresServiceMock.getScoresInRange.mockReturnValue(of([mockTodayScore]));
-    dailyScoresServiceMock.getLast7DaysScores.mockReturnValue(of([mockTodayScore]));
-
+  it('should show a spinner in place of the page until the scores arrive', async () => {
+    const todayScore = new Subject<DailyScore | undefined>();
+    vi.spyOn(service, 'getTodayScore').mockReturnValue(todayScore);
+    fixture = TestBed.createComponent(DailyScoresPage);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(component.loading()).toBe(false);
-    expect(component.hasScoreToday()).toBe(true);
-    expect(component.currentScore()).toBe(10);
-    expect(component.periodScores().length).toBe(1);
-    expect(component.latestScore()).toEqual(mockTodayScore);
-    expect(dailyScoresServiceMock.getScoresInRange).toHaveBeenCalledWith('2026-09-24', '2026-09-30');
+    expect(spinner()).not.toBeNull();
+    expect(element().querySelector('.page-grid')).toBeNull();
+
+    todayScore.next(undefined);
+    todayScore.complete();
+    await loaded();
+
+    expect(element().querySelector('.page-grid')).not.toBeNull();
   });
 
-  it('should update periodFilter, periodLabel, and reload periodScores when onFilterChange is called', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
+  it('should save a high score, say what it earned and show it as set', async () => {
+    await db.dailyScores.add(scored('2026-09-29', 9, 1));
+    await open();
 
-    const customScore: DailyScore = {
-      date: '2026-08-10',
-      score: 8,
-      rewardEarned: 0,
-      streakAtThisDay: 0,
-      createdAt: Date.now(),
-    };
-    dailyScoresServiceMock.getScoresInRange.mockReturnValue(of([customScore]));
+    await save(10);
 
-    component.onFilterChange({
-      preset: 'custom',
-      startDate: '2026-08-01',
-      endDate: '2026-08-15',
+    await vi.waitFor(() => {
+      expect(readonlyScore()).toBe('10');
     });
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.periodLabel()).toBe('08/01 – 08/15');
-    expect(dailyScoresServiceMock.getScoresInRange).toHaveBeenLastCalledWith('2026-08-01', '2026-08-15');
-    expect(component.periodScores()).toEqual([customScore]);
+    const stored = await db.dailyScores.get('2026-09-30');
+    expect(stored).toMatchObject({ score: 10, streakAtThisDay: 2 });
+    expect(message()).toBe(`Score saved. You earned ${stored?.rewardEarned} ₴. High-score streak: 2`);
+    expect((await db.users.get(CURRENT_USER_ID))?.balance).toBe(1000 + stored!.rewardEarned);
   });
 
-  it('should set hasScoreToday to false when no score is recorded for today', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
+  it('should encourage the user when the score earns nothing', async () => {
+    await open();
 
-    expect(component.loading()).toBe(false);
-    expect(component.hasScoreToday()).toBe(false);
-    expect(component.currentScore()).toBeNull();
-  });
+    await save(7);
 
-  it('should render loading container when loading is true and replace with score components when false', async () => {
-    const pendingSubject = new Subject<DailyScore | undefined>();
-    dailyScoresServiceMock.getTodayScore.mockReturnValue(pendingSubject);
-    dailyScoresServiceMock.getScoresInRange.mockReturnValue(of([]));
-    dailyScoresServiceMock.getLast7DaysScores.mockReturnValue(of([]));
-
-    component.loadData();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.loading()).toBe(true);
-    expect(fixture.debugElement.query(By.css('.loading-container'))).toBeTruthy();
-    expect(fixture.debugElement.query(By.css('app-scores-stats'))).toBeNull();
-
-    pendingSubject.next(undefined);
-    pendingSubject.complete();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.loading()).toBe(false);
-    expect(fixture.debugElement.query(By.css('.loading-container'))).toBeNull();
-    expect(fixture.debugElement.query(By.css('app-scores-stats'))).toBeTruthy();
-    expect(fixture.debugElement.query(By.css('app-period-filter'))).toBeTruthy();
-    expect(fixture.debugElement.query(By.css('app-scores-chart'))).toBeTruthy();
-    expect(fixture.debugElement.query(By.css('app-score-input'))).toBeTruthy();
-  });
-
-  it('should submit today score and show reward success message when reward > 0', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    await component.onScoreSubmit(10);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(dailyScoresServiceMock.saveTodayScore).toHaveBeenCalledWith(10);
-    expect(component.successMessage()).toBe('Score saved. You earned 500 ₴. High-score streak: 1');
-  });
-
-  it('should show encouragement message when score submitted earns no reward', async () => {
-    dailyScoresServiceMock.saveTodayScore.mockResolvedValue({
-      reward: 0,
-      newStreak: 0,
+    await vi.waitFor(() => {
+      expect(message()).toBe('Score saved. Aim for a 9 or 10 tomorrow to earn rewards.');
     });
-
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    await component.onScoreSubmit(7);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(dailyScoresServiceMock.saveTodayScore).toHaveBeenCalledWith(7);
-    expect(component.successMessage()).toBe('Score saved. Aim for a 9 or 10 tomorrow to earn rewards.');
+    expect((await db.users.get(CURRENT_USER_ID))?.balance).toBe(1000);
   });
 
-  it('should tell the user when the score cannot be saved', async () => {
-    dailyScoresServiceMock.saveTodayScore.mockRejectedValue(new Error('Database error'));
+  it('should show a spinner while the score is being saved', async () => {
+    vi.spyOn(service, 'saveTodayScore').mockReturnValue(new Promise(() => undefined));
+    await open();
 
-    fixture.detectChanges();
+    await save(10);
     await fixture.whenStable();
 
-    await component.onScoreSubmit(10);
+    expect(spinner()).not.toBeNull();
+  });
 
-    expect(component.loading()).toBe(false);
-    expect(snackBarMock.error).toHaveBeenCalledWith(expect.any(Error), 'Could not save your score.');
+  it('should tell the user when the score cannot be saved, and let them try again', async () => {
+    const error = new Error('Database error');
+    vi.spyOn(service, 'saveTodayScore').mockRejectedValue(error);
+    await open();
+
+    await save(10);
+
+    await vi.waitFor(() => {
+      expect(snackBar.error).toHaveBeenCalledWith(error, 'Could not save your score.');
+    });
+    await loaded();
+    expect(scoreButton(10)).not.toBeNull();
+    expect(message()).toBeUndefined();
   });
 
   it('should tell the user when the scores cannot be loaded', async () => {
-    dailyScoresServiceMock.getTodayScore.mockReturnValue(throwError(() => new Error('Network error')));
+    vi.spyOn(service, 'getTodayScore').mockReturnValue(throwError(() => new Error('Database error')));
 
-    component.loadData();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    await open();
 
-    expect(component.loading()).toBe(false);
-    expect(snackBarMock.show).toHaveBeenCalledWith('Could not load your scores.');
+    expect(snackBar.show).toHaveBeenCalledWith('Could not load your scores.');
   });
 
-  it('should unsubscribe from loadData when component is destroyed', () => {
-    const pendingSubject = new Subject<DailyScore | undefined>();
-    dailyScoresServiceMock.getTodayScore.mockReturnValue(pendingSubject);
-    dailyScoresServiceMock.getScoresInRange.mockReturnValue(of([]));
-    dailyScoresServiceMock.getLast7DaysScores.mockReturnValue(of([]));
+  it('should tell the user when another period cannot be loaded, and keep the page working', async () => {
+    await db.dailyScores.add(scored('2026-08-10', 8));
+    await open();
+    const filter = fixture.debugElement.query(By.directive(PeriodFilter));
+    vi.spyOn(service, 'getScoresInRange').mockReturnValueOnce(throwError(() => new Error('Database error')));
 
-    component.loadData();
-    expect(pendingSubject.observed).toBe(true);
+    filter.triggerEventHandler('filterChange', { preset: 'custom', startDate: '2026-08-01', endDate: '2026-08-15' });
+    expect(snackBar.show).toHaveBeenCalledWith('Could not load your scores.');
 
-    fixture.destroy();
-    expect(pendingSubject.observed).toBe(false);
+    filter.triggerEventHandler('filterChange', { preset: 'custom', startDate: '2026-08-02', endDate: '2026-08-15' });
+    await vi.waitFor(() => {
+      expect(chartedDates()).toEqual(['2026-08-10']);
+    });
   });
 
-  it('should unsubscribe from previous loadData when called again', () => {
-    const pendingSubject1 = new Subject<DailyScore | undefined>();
-    dailyScoresServiceMock.getTodayScore.mockReturnValue(pendingSubject1);
-    dailyScoresServiceMock.getScoresInRange.mockReturnValue(of([]));
-    dailyScoresServiceMock.getLast7DaysScores.mockReturnValue(of([]));
+  it('should drop the message of an earlier score when the next one cannot be saved', async () => {
+    await open();
+    await save(7);
+    await vi.waitFor(() => {
+      expect(message()).toContain('Score saved.');
+    });
+    setToday(2026, 10, 1);
+    await vi.waitFor(() => {
+      expect(readonlyScore()).toBeUndefined();
+    });
+    await loaded();
+    vi.spyOn(service, 'saveTodayScore').mockRejectedValue(new Error('Database error'));
 
-    component.loadData();
-    expect(pendingSubject1.observed).toBe(true);
+    await save(10);
+    await vi.waitFor(() => {
+      expect(snackBar.error).toHaveBeenCalled();
+    });
+    await loaded();
 
-    const pendingSubject2 = new Subject<DailyScore | undefined>();
-    dailyScoresServiceMock.getTodayScore.mockReturnValue(pendingSubject2);
-
-    component.loadData();
-    expect(pendingSubject1.observed).toBe(false);
-    expect(pendingSubject2.observed).toBe(true);
+    expect(message()).toBeUndefined();
   });
 
-  it('should reload the page data when the day changes', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const loads = dailyScoresServiceMock.getTodayScore.mock.calls.length;
+  it('should show no latest score once a week has passed without one', async () => {
+    await db.dailyScores.add(scored('2026-09-30', 10, 1));
+    await open();
+    expect(stats().latestScore()?.date).toBe('2026-09-30');
 
-    today.set('2026-10-01');
-    fixture.detectChanges();
-    await fixture.whenStable();
+    setToday(2026, 10, 10);
 
-    expect(dailyScoresServiceMock.getTodayScore.mock.calls.length).toBe(loads + 1);
-    expect(dailyScoresServiceMock.getScoresInRange).toHaveBeenLastCalledWith('2026-09-25', '2026-10-01');
+    await vi.waitFor(() => {
+      expect(stats().latestScore()).toBeNull();
+    });
+  });
+
+  it('should ask for a new score, over a period that moved, when the day changes', async () => {
+    await db.dailyScores.bulkAdd([scored('2026-09-24', 6), scored('2026-09-30', 10, 1)]);
+    await open();
+    expect(readonlyScore()).toBe('10');
+
+    setToday(2026, 10, 1);
+
+    await vi.waitFor(() => {
+      expect(chart().endDate()).toBe('2026-10-01');
+      expect(chartedDates()).toEqual(['2026-09-30']);
+    });
+    expect(readonlyScore()).toBeUndefined();
+    expect(scoreButton(10).getAttribute('aria-pressed')).toBe('false');
   });
 });

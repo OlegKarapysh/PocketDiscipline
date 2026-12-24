@@ -8,8 +8,31 @@ import type { DailyTask } from '../../../../core/models/daily-task.model';
 import { DIFFICULTY_NAME_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../../../shared/constants/text-length.const';
 
 describe('DailyTaskForm', () => {
-  let component: DailyTaskForm;
   let fixture: ComponentFixture<DailyTaskForm>;
+  let saved: DailyTaskDraft[];
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const button = (label: string) =>
+    Array.from(element().querySelectorAll<HTMLButtonElement>('button')).find((candidate) =>
+      candidate.textContent.includes(label),
+    )!;
+  const removeButtons = () =>
+    Array.from(element().querySelectorAll<HTMLButtonElement>('button[aria-label="Remove difficulty"]'));
+  const names = () =>
+    Array.from(element().querySelectorAll<HTMLInputElement>('.diff-name input'), (input) => input.value);
+  const errors = () => Array.from(element().querySelectorAll('mat-error'), (error) => error.textContent.trim());
+  // Enter in the title submits too, and unlike the button it is not disabled while the form is invalid.
+  const pressEnter = () => {
+    inputs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  };
+  const open = async (task?: DailyTask) => {
+    fixture = TestBed.createComponent(DailyTaskForm);
+    saved = [];
+    fixture.componentInstance.save.subscribe((draft) => saved.push(draft));
+    if (task) fixture.componentRef.setInput('task', task);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
 
   const inputs = (): HTMLInputElement[] =>
     fixture.debugElement.queryAll(By.css('input')).map((el) => el.nativeElement as HTMLInputElement);
@@ -26,212 +49,149 @@ describe('DailyTaskForm', () => {
       imports: [DailyTaskForm],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(DailyTaskForm);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+    await open();
   });
 
-  it('should initialize with default 3 difficulties', () => {
-    expect(component.draft().difficulties.map((d) => d.name)).toEqual(['Easy', 'Medium', 'Hard']);
+  it('should start a new task with three difficulties', () => {
+    expect(element().querySelector('mat-card-title')?.textContent.trim()).toBe('New daily task');
+    expect(inputs().map((input) => input.value)).toEqual(['', 'Easy', '100', 'Medium', '200', 'Hard', '300']);
   });
 
-  it('should add a new difficulty when addDifficulty is called', () => {
-    component.addDifficulty();
-    expect(component.draft().difficulties.length).toBe(4);
+  it('should add a difficulty', async () => {
+    button('Add difficulty').click();
+    await fixture.whenStable();
+
+    expect(names()).toEqual(['Easy', 'Medium', 'Hard', 'New difficulty']);
   });
 
-  it('should remove a difficulty at specified index', () => {
-    component.removeDifficulty(1);
-    expect(component.draft().difficulties.length).toBe(2);
-    expect(component.draft().difficulties.some((d) => d.name === 'Medium')).toBe(false);
+  it('should remove the chosen difficulty, but never the last one', async () => {
+    removeButtons()[1].click();
+    await fixture.whenStable();
+    expect(names()).toEqual(['Easy', 'Hard']);
+
+    removeButtons()[0].click();
+    await fixture.whenStable();
+    expect(names()).toEqual(['Hard']);
+    expect(removeButtons()[0].disabled).toBe(true);
   });
 
-  it('should not remove difficulty when only 1 difficulty remains', () => {
-    component.draft.update((draft) => ({ ...draft, difficulties: [{ id: '1', name: 'Only', baseReward: 100 }] }));
-    component.removeDifficulty(0);
-    expect(component.draft().difficulties.length).toBe(1);
-  });
-
-  it('should write typed values into the draft', async () => {
+  it('should save what was typed, trimmed, and keep the fields until the parent closes the form', async () => {
     const [title, firstName, firstReward] = inputs();
-    await type(title, 'Stretch');
-    await type(firstName, 'Light');
-    await type(firstReward, '150');
+    await type(title, '  Read 30 mins  ');
+    await type(firstName, ' Light ');
+    await type(firstReward, '125');
 
-    expect(component.draft().title).toBe('Stretch');
-    expect(component.draft().difficulties[0]).toEqual(expect.objectContaining({ name: 'Light', baseReward: 150 }));
+    button('Save task').click();
+
+    expect(saved).toEqual([
+      {
+        title: 'Read 30 mins',
+        difficulties: [
+          { id: 'easy', name: 'Light', baseReward: 125 },
+          { id: 'medium', name: 'Medium', baseReward: 200 },
+          { id: 'hard', name: 'Hard', baseReward: 300 },
+        ],
+      },
+    ]);
+    expect(title.value).toBe('  Read 30 mins  ');
   });
 
-  it('should emit save with a trimmed title and keep the draft until the parent closes the form', async () => {
-    const emitted: DailyTaskDraft[] = [];
-    component.save.subscribe((data) => emitted.push(data));
+  it('should save on Enter in the title', async () => {
+    await type(inputs()[0], 'Evening Reading');
 
-    await type(inputs()[0], '  Read 30 mins  ');
-    component.submit();
+    pressEnter();
 
-    expect(emitted.length).toBe(1);
-    expect(emitted[0].title).toBe('Read 30 mins');
-    expect(emitted[0].difficulties.length).toBe(3);
-    expect(component.draft().title).toBe('  Read 30 mins  ');
+    expect(saved.map((draft) => draft.title)).toEqual(['Evening Reading']);
   });
 
   it('should fall back to the default name for a blank difficulty name', async () => {
-    const emitted: DailyTaskDraft[] = [];
-    component.save.subscribe((data) => emitted.push(data));
-
     const [title, firstName] = inputs();
     await type(title, 'Read');
     await type(firstName, '   ');
-    component.submit();
 
-    expect(emitted[0].difficulties[0]).toEqual(expect.objectContaining({ name: 'New difficulty', baseReward: 100 }));
+    button('Save task').click();
+
+    expect(saved[0].difficulties[0].name).toBe('New difficulty');
   });
 
-  it('should emit the rewards as typed, in whole hryvnias', async () => {
-    const emitted: DailyTaskDraft[] = [];
-    component.save.subscribe((data) => emitted.push(data));
-
+  it.each([
+    ['', 'Reward is required'],
+    ['0', 'Reward must be at least 1 ₴'],
+    ['-50', 'Reward must be at least 1 ₴'],
+    ['12.5', 'Reward must be a whole number'],
+  ])('should not save a difficulty reward of "%s", and say why', async (reward, message) => {
     const [title, , firstReward] = inputs();
     await type(title, 'Read');
-    await type(firstReward, '125');
-    component.submit();
+    await type(firstReward, reward);
+    firstReward.dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
 
-    expect(emitted[0].difficulties.map((d) => d.baseReward)).toEqual([125, 200, 300]);
+    pressEnter();
+
+    expect(saved).toEqual([]);
+    expect(button('Save task').disabled).toBe(true);
+    expect(errors()).toEqual([expect.stringContaining(message)]);
   });
 
-  it('should not emit save while a difficulty reward is blank', async () => {
-    let emitted = false;
-    component.save.subscribe(() => (emitted = true));
+  it.each([
+    ['a blank title', '   ', 'Easy'],
+    ['a title over the limit', 'a'.repeat(TITLE_MAX_LENGTH + 1), 'Easy'],
+    ['a difficulty name over the limit', 'Read', 'a'.repeat(DIFFICULTY_NAME_MAX_LENGTH + 1)],
+  ])('should not save %s', async (_case, titleText, nameText) => {
+    const [title, firstName] = inputs();
+    await type(title, titleText);
+    await type(firstName, nameText);
 
-    const [title, , firstReward] = inputs();
-    await type(title, 'Read');
-    await type(firstReward, '');
-    component.submit();
+    pressEnter();
 
-    expect(emitted).toBe(false);
-    expect(
-      component.taskForm.difficulties[0]
-        .baseReward()
-        .errors()
-        .map((e) => e.message),
-    ).toEqual(['Reward is required']);
-  });
-
-  it('should not emit save when a difficulty reward is not a whole number of hryvnias, at least 1', async () => {
-    let emitted = false;
-    component.save.subscribe(() => (emitted = true));
-
-    const [title, , firstReward] = inputs();
-    await type(title, 'Read');
-    for (const reward of ['0', '-50', '12.5']) {
-      await type(firstReward, reward);
-      component.submit();
-    }
-
-    expect(emitted).toBe(false);
-  });
-
-  it('should not emit save when title is empty or blank', async () => {
-    let emitted = false;
-    component.save.subscribe(() => (emitted = true));
-
-    await type(inputs()[0], '   ');
-    component.submit();
-
-    expect(emitted).toBe(false);
-    const saveBtn = fixture.debugElement.query(By.css('.actions .save')).nativeElement as HTMLButtonElement;
-    expect(saveBtn.disabled).toBe(true);
+    expect(saved).toEqual([]);
+    expect(button('Save task').disabled).toBe(true);
   });
 
   it('should cap the title and every difficulty name so a long paste is cut off', async () => {
-    component.addDifficulty();
-    fixture.detectChanges();
+    button('Add difficulty').click();
     await fixture.whenStable();
 
     const textInputs = inputs().filter((input) => input.type === 'text');
-    const [title, ...names] = textInputs;
+    const [title, ...difficultyNames] = textInputs;
 
     expect(title.maxLength).toBe(TITLE_MAX_LENGTH);
-    expect(names).toHaveLength(4);
-    for (const name of names) {
+    expect(difficultyNames).toHaveLength(4);
+    for (const name of difficultyNames) {
       expect(name.maxLength).toBe(DIFFICULTY_NAME_MAX_LENGTH);
     }
   });
 
-  it('should not emit save when the title is longer than the limit', async () => {
-    let emitted = false;
-    component.save.subscribe(() => (emitted = true));
-
-    await type(inputs()[0], 'a'.repeat(TITLE_MAX_LENGTH + 1));
-    component.submit();
-
-    expect(emitted).toBe(false);
-  });
-
-  it('should not emit save when a difficulty name is longer than the limit', async () => {
-    let emitted = false;
-    component.save.subscribe(() => (emitted = true));
-
-    const [title, firstName] = inputs();
-    await type(title, 'Read');
-    await type(firstName, 'a'.repeat(DIFFICULTY_NAME_MAX_LENGTH + 1));
-    component.submit();
-
-    expect(emitted).toBe(false);
-  });
-
   it('should accept a title and a difficulty name exactly at the limit', async () => {
-    const emitted: DailyTaskDraft[] = [];
-    component.save.subscribe((data) => emitted.push(data));
-
     const [title, firstName] = inputs();
     await type(title, 'a'.repeat(TITLE_MAX_LENGTH));
     await type(firstName, 'b'.repeat(DIFFICULTY_NAME_MAX_LENGTH));
-    component.submit();
 
-    expect(emitted).toHaveLength(1);
-    expect(emitted[0].title).toHaveLength(TITLE_MAX_LENGTH);
-    expect(emitted[0].difficulties[0].name).toHaveLength(DIFFICULTY_NAME_MAX_LENGTH);
+    button('Save task').click();
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0].title).toHaveLength(TITLE_MAX_LENGTH);
+    expect(saved[0].difficulties[0].name).toHaveLength(DIFFICULTY_NAME_MAX_LENGTH);
   });
 
-  it('should emit cancelForm when Cancel button is clicked in template', () => {
-    let cancelled = false;
-    component.cancelForm.subscribe(() => (cancelled = true));
+  it('should tell the parent when the user cancels', () => {
+    let cancelled = 0;
+    fixture.componentInstance.cancelForm.subscribe(() => cancelled++);
 
-    const cancelBtn = fixture.debugElement.query(By.css('button[mat-button]')).nativeElement as HTMLElement;
-    expect(cancelBtn.textContent.trim()).toBe('Cancel');
+    button('Cancel').click();
 
-    cancelBtn.click();
-
-    expect(cancelled).toBe(true);
+    expect(cancelled).toBe(1);
   });
 
-  it('should submit form when Save task button is clicked with valid title', async () => {
-    const emitted: DailyTaskDraft[] = [];
-    component.save.subscribe((data) => emitted.push(data));
-
-    await type(inputs()[0], 'Evening Reading');
-
-    const saveBtn = fixture.debugElement.query(By.css('.actions .save')).nativeElement as HTMLButtonElement;
-    expect(saveBtn.disabled).toBe(false);
-
-    saveBtn.click();
-
-    expect(emitted.map((d) => d.title)).toEqual(['Evening Reading']);
-  });
-
-  it('should not emit save while the parent is saving', async () => {
-    let emitted = false;
-    component.save.subscribe(() => (emitted = true));
+  it('should not save again while the parent is saving', async () => {
     await type(inputs()[0], 'Read');
-
     fixture.componentRef.setInput('saving', true);
-    fixture.detectChanges();
-    component.submit();
+    await fixture.whenStable();
 
-    expect(emitted).toBe(false);
-    const saveBtn = fixture.debugElement.query(By.css('.actions .save')).nativeElement as HTMLButtonElement;
-    expect(saveBtn.disabled).toBe(true);
+    pressEnter();
+
+    expect(saved).toEqual([]);
+    expect(button('Save task').disabled).toBe(true);
   });
 
   describe('editing a task', () => {
@@ -248,16 +208,8 @@ describe('DailyTaskForm', () => {
       lastCompletedAt: 0,
     };
 
-    const openFor = async (edited: DailyTask): Promise<void> => {
-      fixture = TestBed.createComponent(DailyTaskForm);
-      component = fixture.componentInstance;
-      fixture.componentRef.setInput('task', edited);
-      fixture.detectChanges();
-      await fixture.whenStable();
-    };
-
     it('should pre-fill the title, the names and the rewards', async () => {
-      await openFor(task);
+      await open(task);
 
       const [title, firstName, firstReward, secondName, secondReward] = inputs();
       expect(title.value).toBe('Morning run');
@@ -272,37 +224,39 @@ describe('DailyTaskForm', () => {
     });
 
     it('should emit the edited task with its difficulty ids kept', async () => {
-      await openFor(task);
-      const emitted: DailyTaskDraft[] = [];
-      component.save.subscribe((data) => emitted.push(data));
-
+      await open(task);
       const [title, , firstReward] = inputs();
       await type(title, '  Evening run ');
       await type(firstReward, '15');
-      component.addDifficulty();
-      component.submit();
+      button('Add difficulty').click();
+      await fixture.whenStable();
 
-      expect(emitted).toHaveLength(1);
-      expect(emitted[0].title).toBe('Evening run');
-      expect(emitted[0].difficulties.slice(0, 2)).toEqual([
-        { id: 'short', name: 'Short', baseReward: 15 },
-        { id: 'long', name: 'Long', baseReward: 300 },
+      button('Save task').click();
+
+      expect(saved).toEqual([
+        {
+          title: 'Evening run',
+          difficulties: [
+            { id: 'short', name: 'Short', baseReward: 15 },
+            { id: 'long', name: 'Long', baseReward: 300 },
+            { id: expect.any(String) as string, name: 'New difficulty', baseReward: 100 },
+          ],
+        },
       ]);
-      expect(emitted[0].difficulties).toHaveLength(3);
     });
 
     it('should keep what the user typed when the list re-emits the task', async () => {
-      await openFor(task);
+      await open(task);
       await type(inputs()[0], 'Evening run');
 
       fixture.componentRef.setInput('task', { ...task, streak: 5 });
       fixture.detectChanges();
 
-      expect(component.draft().title).toBe('Evening run');
+      expect(inputs()[0].value).toBe('Evening run');
     });
 
     it('should show a reward that was saved invalid and block saving until it is fixed', async () => {
-      await openFor({
+      await open({
         ...task,
         difficulties: [
           { id: 'short', name: 'Short', baseReward: -500 },
@@ -310,30 +264,27 @@ describe('DailyTaskForm', () => {
         ],
       });
 
-      const errors = fixture.debugElement
-        .queryAll(By.css('mat-error'))
-        .map((el) => (el.nativeElement as HTMLElement).textContent.trim());
-      expect(errors).toEqual(['Reward must be at least 1 ₴', 'Reward is required']);
-      expect(component.canSubmit()).toBe(false);
+      expect(errors()).toEqual(['Reward must be at least 1 ₴', 'Reward is required']);
+      expect(button('Save task').disabled).toBe(true);
 
       const [, , firstReward, , secondReward] = inputs();
       await type(firstReward, '10');
       await type(secondReward, '20');
-      expect(component.canSubmit()).toBe(true);
+      expect(button('Save task').disabled).toBe(false);
     });
 
     it('should offer to delete the task, and leave the asking to the parent', async () => {
-      await openFor(task);
+      await open(task);
       let deleted = 0;
-      component.delete.subscribe(() => deleted++);
+      fixture.componentInstance.delete.subscribe(() => deleted++);
 
-      (fixture.debugElement.query(By.css('.actions .delete')).nativeElement as HTMLButtonElement).click();
+      button('Delete task').click();
 
       expect(deleted).toBe(1);
     });
   });
 
   it('should not offer to delete a task that is still being created', () => {
-    expect(fixture.debugElement.query(By.css('.actions .delete'))).toBeNull();
+    expect(button('Delete task')).toBeUndefined();
   });
 });

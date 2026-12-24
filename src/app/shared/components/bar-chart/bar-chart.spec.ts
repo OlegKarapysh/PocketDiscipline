@@ -1,7 +1,10 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { By } from '@angular/platform-browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toDateKey } from '../../../core/dates/date-key';
+import { FloatAt } from '../../directives/float-at';
+import { ObserveWidth } from '../../directives/observe-width';
 import { BarChart } from './bar-chart';
 import type { BarChartBar } from './bar-chart-bar.model';
 import type { BarChartScale } from './bar-chart-scale.model';
@@ -9,7 +12,6 @@ import type { BarChartSegment } from './bar-chart-segment.model';
 import type { BarChartTooltip } from './bar-chart-tooltip.model';
 
 describe('BarChart', () => {
-  let component: BarChart;
   let fixture: ComponentFixture<BarChart>;
 
   const SCALE: BarChartScale = { max: 100, tickLabels: ['0', '25', '50', '75', '100'] };
@@ -33,7 +35,7 @@ describe('BarChart', () => {
 
   const render = (bars: BarChartBar[], scale = SCALE, width?: number) => {
     if (width !== undefined) {
-      component.width.set(width);
+      fixture.debugElement.query(By.directive(ObserveWidth)).triggerEventHandler('appObserveWidth', width);
     }
     fixture.componentRef.setInput('bars', bars);
     fixture.componentRef.setInput('scale', scale);
@@ -50,14 +52,7 @@ describe('BarChart', () => {
       .map((t) => attr(t, 'x'));
   const tooltip = () => host().querySelector('.chart-tooltip');
 
-  const pointer = (pointerType: string, clientX = 100, clientY = 200) =>
-    ({ pointerType, clientX, clientY }) as PointerEvent;
-  // A bar the browser reports as focused from the keyboard, or by a tap or a click.
-  const focusOn = (keyboard: boolean) => {
-    const element = document.createElement('div');
-    vi.spyOn(element, 'matches').mockReturnValue(keyboard);
-    return { currentTarget: element } as unknown as FocusEvent;
-  };
+  const tooltipAnchor = () => fixture.debugElement.query(By.directive(FloatAt)).injector.get(FloatAt).appFloatAt();
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -65,8 +60,14 @@ describe('BarChart', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(BarChart);
-    component = fixture.componentInstance;
     fixture.componentRef.setInput('ariaLabel', 'Daily test chart');
+    fixture.componentRef.setInput('bars', []);
+    fixture.componentRef.setInput('scale', SCALE);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('should label the chart and every bar for screen readers', () => {
@@ -189,73 +190,81 @@ describe('BarChart', () => {
   });
 
   describe('tooltip', () => {
-    const KEYS = [day(0), day(1)];
-
     beforeEach(() => {
       render(days(2));
     });
 
     const tooltipTitle = () => tooltip()?.querySelector('.tooltip-title')?.textContent.trim();
-    const show = () => {
+    const point = (index: number, type: string, pointerType: string, clientX = 100, clientY = 200) => {
+      groups()[index].dispatchEvent(new PointerEvent(type, { pointerType, clientX, clientY }));
       fixture.detectChanges();
+    };
+    // The browser matches :focus-visible on a bar focused from the keyboard, but not by a tap or a click.
+    const focus = (index: number, keyboard: boolean) => {
+      const group = groups()[index];
+      vi.spyOn(group, 'matches').mockImplementation((selector) => keyboard && selector === ':focus-visible');
+      group.dispatchEvent(new FocusEvent('focus'));
+      fixture.detectChanges();
+    };
+    const blur = (index: number) => {
+      groups()[index].dispatchEvent(new FocusEvent('blur'));
+      fixture.detectChanges();
+    };
+    // A tap enters, leaves and focuses the bar before it clicks it.
+    const tap = (index: number, clientX = 100, clientY = 200) => {
+      point(index, 'pointerenter', 'touch', clientX, clientY);
+      point(index, 'pointerleave', 'touch', clientX, clientY);
+      focus(index, false);
+      point(index, 'click', 'touch', clientX, clientY);
     };
 
     it('should open on mouse hover, follow the pointer and close when the pointer leaves', () => {
-      component.onBarPointerEnter(KEYS[0], pointer('mouse'));
-      show();
-      expect(tooltipTitle()).toBe(KEYS[0]);
-      expect(component.tooltipAnchor()).toEqual({ x: 100, y: 200 });
+      point(0, 'pointerenter', 'mouse');
+      expect(tooltipTitle()).toBe(day(0));
+      expect(tooltipAnchor()).toEqual({ x: 100, y: 200 });
 
-      component.onBarPointerMove(pointer('mouse', 150, 250));
-      expect(component.tooltipAnchor()).toEqual({ x: 150, y: 250 });
+      point(0, 'pointermove', 'mouse', 150, 250);
+      expect(tooltipAnchor()).toEqual({ x: 150, y: 250 });
 
-      component.onBarPointerLeave(pointer('mouse'));
-      show();
+      point(0, 'pointerleave', 'mouse');
       expect(tooltip()).toBeNull();
     });
 
     it('should open with one tap and close with the next', () => {
-      // A tap enters, leaves and focuses the bar before it clicks it.
-      component.onBarPointerEnter(KEYS[1], pointer('touch'));
-      component.onBarPointerLeave(pointer('touch'));
-      component.onBarFocus(KEYS[1], focusOn(false));
-      component.onBarClick(KEYS[1], pointer('touch'));
-      show();
-      expect(tooltipTitle()).toBe(KEYS[1]);
+      tap(1);
+      expect(tooltipTitle()).toBe(day(1));
 
-      component.onBarClick(KEYS[1], pointer('touch'));
-      show();
+      tap(1);
+      expect(tooltip()).toBeNull();
+    });
+
+    it('should stay closed while a finger only passes over a bar', () => {
+      point(1, 'pointerenter', 'touch');
+      point(1, 'pointermove', 'touch');
+
       expect(tooltip()).toBeNull();
     });
 
     it('should move to another bar when that one is tapped', () => {
-      component.onBarClick(KEYS[1], pointer('touch'));
-      component.onBarClick(KEYS[0], pointer('touch', 40, 60));
-      show();
+      tap(1);
+      tap(0, 40, 60);
 
-      expect(tooltipTitle()).toBe(KEYS[0]);
-      expect(component.tooltipAnchor()).toEqual({ x: 40, y: 60 });
+      expect(tooltipTitle()).toBe(day(0));
+      expect(tooltipAnchor()).toEqual({ x: 40, y: 60 });
     });
 
-    it('should open on keyboard focus and close when that bar loses focus', () => {
-      component.onBarFocus(KEYS[0], focusOn(true));
-      show();
-      expect(tooltipTitle()).toBe(KEYS[0]);
+    it('should open on keyboard focus, above the middle of the bar, and close when that bar loses focus', () => {
+      vi.spyOn(groups()[0], 'getBoundingClientRect').mockReturnValue(new DOMRect(30, 70, 20, 100));
 
-      component.onBarBlur(KEYS[1]);
-      show();
-      expect(tooltipTitle()).toBe(KEYS[0]);
+      focus(0, true);
+      expect(tooltipTitle()).toBe(day(0));
+      expect(tooltipAnchor()).toEqual({ x: 40, y: 70 });
 
-      component.onBarBlur(KEYS[0]);
-      show();
+      blur(1);
+      expect(tooltipTitle()).toBe(day(0));
+
+      blur(0);
       expect(tooltip()).toBeNull();
-    });
-
-    it('should open when a bar is clicked in the page', () => {
-      groups()[1].dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 30, clientY: 40 }));
-      show();
-
-      expect(tooltipTitle()).toBe(KEYS[1]);
     });
   });
 
@@ -271,7 +280,7 @@ describe('BarChart', () => {
         note: 'Nothing else',
       }),
     ]);
-    component.onBarClick(day(0), pointer('mouse'));
+    groups()[0].dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
 
     const rows = Array.from(tooltip()?.querySelectorAll('.tooltip-row') ?? []);

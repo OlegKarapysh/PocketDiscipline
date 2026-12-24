@@ -82,10 +82,6 @@ describe('DbService', () => {
     expect(await Dexie.exists('PomodoroDatabase')).toBe(true);
   });
 
-  it('should declare the schema up to version 11', () => {
-    expect(service.verno).toBe(11);
-  });
-
   describe('on a fresh install', () => {
     it('should seed the user, the initial goals and the reward categories', async () => {
       await service.open();

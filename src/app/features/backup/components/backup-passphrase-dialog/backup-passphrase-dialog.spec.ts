@@ -1,4 +1,5 @@
 import { ESCAPE } from '@angular/cdk/keycodes';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -15,8 +16,7 @@ describe('BackupPassphraseDialog', () => {
 
   const settle = async () => {
     TestBed.tick();
-    await new Promise((resolve) => setTimeout(resolve));
-    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
   };
   const fields = () => [...overlay.querySelectorAll<HTMLInputElement>('input')];
   const button = (name: string) =>

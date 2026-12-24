@@ -12,6 +12,10 @@ describe('SpeedDial', () => {
   const fab = () => host().querySelector<HTMLButtonElement>('button[mat-fab]')!;
   const actionLabels = () => Array.from(host().querySelectorAll('.action span')).map((label) => label.textContent);
 
+  const expectClosed = () => {
+    expect(actionLabels()).toEqual([]);
+    expect(fab().getAttribute('aria-expanded')).toBe('false');
+  };
   const open = async () => {
     fab().click();
     fixture.detectChanges();
@@ -32,8 +36,7 @@ describe('SpeedDial', () => {
   });
 
   it('should hide the actions until opened', () => {
-    expect(actionLabels()).toEqual([]);
-    expect(fab().getAttribute('aria-expanded')).toBe('false');
+    expectClosed();
   });
 
   it('should show the actions when the button is clicked', async () => {
@@ -49,7 +52,7 @@ describe('SpeedDial', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.isOpen()).toBe(false);
+    expectClosed();
   });
 
   it('should close when the scrim is clicked', async () => {
@@ -58,14 +61,15 @@ describe('SpeedDial', () => {
     host().querySelector<HTMLElement>('.scrim')!.click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.isOpen()).toBe(false);
+    expectClosed();
   });
 
   it('should close when the app navigates away', async () => {
     await open();
 
     await TestBed.inject(Router).navigateByUrl('/pomodoro');
+    fixture.detectChanges();
 
-    expect(fixture.componentInstance.isOpen()).toBe(false);
+    expectClosed();
   });
 });
