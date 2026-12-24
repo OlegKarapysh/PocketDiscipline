@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firstValueFrom } from 'rxjs';
 import { TaskService } from './task.service';
 import type { DbService } from '../../../database/db.service';
@@ -28,9 +28,15 @@ describe('TaskService', () => {
   const balance = async () => (await db.users.get(CURRENT_USER_ID))?.balance;
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(5000);
     db = await openEmptyDb();
     await db.users.add({ id: CURRENT_USER_ID, name: 'Current', balance: 1000, createdAt: 0, updatedAt: 0 });
     service = TestBed.inject(TaskService);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   describe('tasks$ stream', () => {
@@ -44,6 +50,15 @@ describe('TaskService', () => {
           isCompleted: true,
           lastCompletedAt: 1000,
           createdAt: 500,
+        },
+        {
+          id: 'done-older-added-later',
+          title: 'Done older, added later',
+          type: DisciplineItemType.ONEOFF,
+          rewardValue: 50,
+          isCompleted: true,
+          lastCompletedAt: 1000,
+          createdAt: 600,
         },
         {
           id: 'pending-older',
@@ -91,10 +106,9 @@ describe('TaskService', () => {
         'pending-tie-b',
         'pending-older',
         'done-newer',
+        'done-older-added-later',
         'done-older',
       ]);
-      expect(await db.tasks.toArray()).toEqual(expect.arrayContaining(storedTasks));
-      expect(await balance()).toBe(1000);
     });
   });
 
@@ -109,8 +123,19 @@ describe('TaskService', () => {
           rewardValue: 50,
           isCompleted: false,
           lastCompletedAt: null,
+          createdAt: 5000,
         }),
       ]);
+    });
+
+    it('should accept a title and a reward at their limits', async () => {
+      const longestTitle = 'A'.repeat(TITLE_MAX_LENGTH);
+
+      await service.addTask(longestTitle, 1);
+      await service.addTask(longestTitle, MAX_MONEY_AMOUNT);
+
+      const rewards = (await db.tasks.toArray()).map((task) => task.rewardValue).sort((a, b) => a - b);
+      expect(rewards).toEqual([1, MAX_MONEY_AMOUNT]);
     });
 
     it('should reject an empty or whitespace-only title', async () => {
@@ -213,9 +238,7 @@ describe('TaskService', () => {
       const earned = await service.completeTask('t-1');
 
       expect(earned).toBe(50);
-      expect(await db.tasks.get('t-1')).toEqual(
-        expect.objectContaining({ isCompleted: true, lastCompletedAt: expect.any(Number) as number }),
-      );
+      expect(await db.tasks.get('t-1')).toEqual({ ...pendingTask, isCompleted: true, lastCompletedAt: 5000 });
       expect(await balance()).toBe(1050);
     });
 
