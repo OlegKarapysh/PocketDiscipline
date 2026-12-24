@@ -10,6 +10,7 @@ import { getPresetDateRange } from '../../../shared/components/period-filter/pre
 import type { Goal } from '../../../core/models/goal.model';
 import { GOAL_STATUS } from '../../../core/models/goal.model';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
+import { creditedAt } from '../../../core/models/pomodoro-session.model';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
 import { parseDateKey, toDateKey } from '../../../core/dates/date-key';
 import { datesInRange } from '../../../shared/charts/chart-periods';
@@ -76,7 +77,7 @@ export class DashboardEarningsService {
     }
 
     for (const session of completedSessionsInRange) {
-      const dateStr = toDateKey(new Date(this.creditedAt(session)));
+      const dateStr = toDateKey(new Date(creditedAt(session)));
       const record = dateMap.get(dateStr);
       if (record && session.rewardEarned) {
         record.pomodoroEarned += session.rewardEarned;
@@ -156,8 +157,8 @@ export class DashboardEarningsService {
     const sessions = await this.db.pomodoroSessions.where('status').equals(PomodoroSessionStatus.COMPLETED).toArray();
 
     return sessions.filter((session) => {
-      const creditedAt = this.creditedAt(session);
-      return creditedAt >= startTimestamp && creditedAt <= endTimestamp;
+      const timestamp = creditedAt(session);
+      return timestamp >= startTimestamp && timestamp <= endTimestamp;
     });
   }
 
@@ -177,12 +178,6 @@ export class DashboardEarningsService {
       averageEarnedPerDay: 0,
       isCurrentMonth: false,
     };
-  }
-
-  // A session's reward is credited when it completes. `endTime` is optional on the row, so a session
-  // without one falls back to when it started.
-  private creditedAt(session: PomodoroSession): number {
-    return session.endTime ?? session.startTime;
   }
 
   // Local-time bounds of a YYYY-MM-DD range: the start of its first day to the end of its last.

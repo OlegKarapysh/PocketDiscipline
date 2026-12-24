@@ -6,6 +6,7 @@ import { DbService } from '../../../database/db.service';
 import { toDateKey } from '../../../core/dates/date-key';
 import { EngagementType } from '../../../core/models/engagement-type.enum';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
+import { creditedAt } from '../../../core/models/pomodoro-session.model';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
 import { datesInRange } from '../../../shared/charts/chart-periods';
 import type { PomodoroPeriodSummary } from '../models/pomodoro-period-summary.model';
@@ -25,12 +26,11 @@ export class PomodoroStatsService {
     return this.db.pomodoroSessions.where('status').equals(PomodoroSessionStatus.COMPLETED).toArray();
   }
 
-  // A completed session counts on the local day of its endTime, or of its startTime when it has none,
-  // the day DashboardEarningsService credits its reward on. Sessions on other days are left out.
+  // A completed session counts on the local day it is credited at. Sessions on other days are left out.
   private summarise(startDate: string, endDate: string, sessions: readonly PomodoroSession[]): PomodoroPeriodSummary {
     const sessionsByDate = new Map<string, PomodoroSession[]>();
     for (const session of sessions) {
-      const date = toDateKey(new Date(session.endTime ?? session.startTime));
+      const date = toDateKey(new Date(creditedAt(session)));
       const onDate = sessionsByDate.get(date);
       if (onDate) {
         onDate.push(session);
