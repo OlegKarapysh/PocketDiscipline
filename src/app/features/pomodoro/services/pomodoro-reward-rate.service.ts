@@ -16,7 +16,6 @@ export class PomodoroRewardRateService {
 
   readonly rates$ = liveQuery(() => this.getRates());
 
-  // An engagement type without a valid stored rate pays its default.
   async getRates(): Promise<PomodoroRewardRates> {
     const stored = await this.db.pomodoroRewardRates.toArray();
     const valid = stored.filter(

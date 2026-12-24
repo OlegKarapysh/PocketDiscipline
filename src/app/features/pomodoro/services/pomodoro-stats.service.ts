@@ -26,7 +26,6 @@ export class PomodoroStatsService {
     return this.db.pomodoroSessions.where('status').equals(PomodoroSessionStatus.COMPLETED).toArray();
   }
 
-  // A completed session counts on the local day it is credited at. Sessions on other days are left out.
   private summarise(startDate: string, endDate: string, sessions: readonly PomodoroSession[]): PomodoroPeriodSummary {
     const sessionsByDate = new Map<string, PomodoroSession[]>();
     for (const session of sessions) {

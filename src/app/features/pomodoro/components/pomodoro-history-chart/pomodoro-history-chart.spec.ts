@@ -15,7 +15,6 @@ describe('PomodoroHistoryChart', () => {
     focusMinutes: (work + study) * 25,
     rewardEarned: (work + study) * 25,
   });
-  // Consecutive days from a date, each with the given work pomodoros.
   const daysFrom = (year: number, monthIndex: number, dayOfMonth: number, works: number[]) =>
     works.map((work, i) => day(toDateKey(new Date(year, monthIndex, dayOfMonth + i)), work));
 

@@ -6,6 +6,5 @@ export interface PomodoroPeriodSummary {
   readonly endDate: string;
   // One per date of the range, oldest first, zero-filled. Empty for an invalid range.
   readonly days: readonly DailyPomodoroTally[];
-  // The sum of `days`.
   readonly total: PomodoroTally;
 }

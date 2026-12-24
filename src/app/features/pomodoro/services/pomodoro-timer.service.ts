@@ -60,7 +60,6 @@ export class PomodoroTimerService {
     ),
   );
 
-  // What the configured (or running) session pays at the current rates; undefined until the rates load.
   readonly reward = computed(() => {
     const rates = this.rates();
     return rates === undefined
@@ -187,7 +186,6 @@ export class PomodoroTimerService {
     }
   }
 
-  // Zero or less once the time has run out.
   private secondsLeft(): number {
     return Math.round((this.expectedEndTime - Date.now()) / 1000);
   }

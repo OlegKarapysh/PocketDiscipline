@@ -15,7 +15,6 @@ const REWARD_TIERS: readonly { minMinutes: number; multiplier: number }[] = [
 export class PomodoroRewardService {
   private readonly rewardRates = inject(PomodoroRewardRateService);
 
-  /** What a session of this length and type pays at the given rates, in whole hryvnias. */
   rewardAt(rates: Partial<PomodoroRewardRates>, durationMinutes: number, type: EngagementType): number {
     const multiplier = REWARD_TIERS.find((tier) => durationMinutes >= tier.minMinutes)?.multiplier ?? 0;
     const base = rates[type] ?? DEFAULT_RATES[type];
@@ -23,7 +22,7 @@ export class PomodoroRewardService {
     return Number.isFinite(reward) && reward >= 0 ? reward : 0;
   }
 
-  /** The same at the rates stored now. Rejects when they cannot be read, rather than paying a default. */
+  /** Rejects when the stored rates cannot be read, rather than paying a default. */
   async currentReward(durationMinutes: number, type: EngagementType): Promise<number> {
     return this.rewardAt(await this.rewardRates.getRates(), durationMinutes, type);
   }

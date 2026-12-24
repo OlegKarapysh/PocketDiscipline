@@ -7,7 +7,6 @@ import { CelebrationService } from '../../../shared/services/celebration.service
 const COMPLETION_TITLE = 'Pomodoro complete';
 const NOTIFICATION_TAG = 'pomodoro';
 
-/** Tells the user that a session was completed and paid. */
 @Service()
 export class PomodoroAnnouncementService {
   private readonly notifications = inject(BrowserNotificationService);
@@ -37,7 +36,6 @@ export class PomodoroAnnouncementService {
       .subscribe();
   }
 
-  /** Closes the notification once the user is back in the app. Never rejects. */
   async closeNotification(): Promise<void> {
     try {
       await this.notifications.close(NOTIFICATION_TAG);
