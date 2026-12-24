@@ -124,9 +124,10 @@ describe('App', () => {
     await start().whenStable();
     // The import the app would load the timer with, already resolved.
     await import('./features/pomodoro/services/pomodoro-timer.service');
+    expect(pomodoroStorage.getActiveSessions).toHaveBeenCalled();
+    // A macrotask runs only after every promise callback the app queued above.
     await new Promise((resolve) => setTimeout(resolve));
 
-    expect(pomodoroStorage.getActiveSessions).toHaveBeenCalled();
     expect(createTimer).not.toHaveBeenCalled();
   });
 
