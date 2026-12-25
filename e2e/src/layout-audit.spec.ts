@@ -172,6 +172,16 @@ const SCREENS: Screen[] = [
   })),
   { name: 'dashboard', path: 'dashboard', ready: 'app-stat-card' },
   {
+    name: 'dashboard: quick actions',
+    path: 'dashboard',
+    ready: 'app-stat-card',
+    root: OVERLAY,
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Quick actions' }).click();
+      await expect(page.getByRole('menuitem', { name: 'New daily task' })).toBeVisible();
+    },
+  },
+  {
     // Two years: one bar per month, with the chart's widest axis labels ("Jan '24").
     name: 'dashboard: earnings over a long range',
     path: 'dashboard',
@@ -1262,6 +1272,22 @@ function findOverflow(rootSelector: string): string[] {
     const rect = text.getBoundingClientRect();
     if (rect.left < box.left - TOLERANCE || rect.right > box.right + TOLERANCE) {
       findings.add(`"${(text.textContent ?? '').trim().slice(0, 20)}" is drawn outside its chart: ${trail(text)}`);
+    }
+  }
+
+  // A fixed shell control can intercept a tap even when all the text fits. Ignore intentional
+  // overlays (dialogs, menus and toasts) and controls outside the visible part of the page.
+  const scroller = document.querySelector('.scroller')?.getBoundingClientRect();
+  if (scroller) {
+    for (const control of root.querySelectorAll('main button:enabled, main a[href]')) {
+      if (isHidden(control)) continue;
+      const rect = control.getBoundingClientRect();
+      const y = rect.top + rect.height / 2;
+      if (!rect.width || y < scroller.top || y >= scroller.bottom) continue;
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, y);
+      if (hit?.closest('app-layout') && !hit.closest('main')) {
+        findings.add(`${trail(hit)} covers ${trail(control)}`);
+      }
     }
   }
 

@@ -1,5 +1,14 @@
 import { test, expect } from '@playwright/test';
 
+test('keeps the custom period tappable after selecting a score on a short phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('daily-scores');
+  await page.getByRole('button', { name: 'Score 9' }).click();
+  await expect(page.getByRole('button', { name: 'Save score' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Custom' }).click({ timeout: 5000 });
+  await expect(page.getByPlaceholder('Start date')).toBeVisible();
+});
+
 test.describe('Daily Scores Flow', () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-09-10T12:00:00'));
