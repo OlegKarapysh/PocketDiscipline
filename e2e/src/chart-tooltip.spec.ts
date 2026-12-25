@@ -32,6 +32,15 @@ const ROWS: Rows = {
     status: 'completed',
     rewardEarned: 25,
   })),
+  tasks: DAYS.map((date) => ({
+    id: `task-${date}`,
+    title: 'One-off',
+    type: 'ONEOFF',
+    rewardValue: 10,
+    isCompleted: true,
+    lastCompletedAt: at(date),
+    createdAt: at(date),
+  })),
   dailyTaskCompletions: DAYS.map((date) => ({
     id: `completion-${date}`,
     taskId: 'daily-gone',

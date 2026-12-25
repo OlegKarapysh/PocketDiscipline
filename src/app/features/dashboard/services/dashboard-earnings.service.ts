@@ -37,12 +37,15 @@ export class DashboardEarningsService {
       return [];
     }
 
-    const [completedGoalsInRange, scoresInRange, completedSessionsInRange, taskCompletionsInRange] = await Promise.all([
-      this.getCompletedGoalsInRange(startDate, endDate),
-      this.db.dailyScores.where('date').between(startDate, endDate, true, true).toArray(),
-      this.getCompletedPomodoroSessionsInRange(startDate, endDate),
-      this.db.dailyTaskCompletions.where('date').between(startDate, endDate, true, true).toArray(),
-    ]);
+    const [completedGoalsInRange, scoresInRange, completedSessionsInRange, taskCompletionsInRange, tasks] =
+      await Promise.all([
+        this.getCompletedGoalsInRange(startDate, endDate),
+        this.db.dailyScores.where('date').between(startDate, endDate, true, true).toArray(),
+        this.getCompletedPomodoroSessionsInRange(startDate, endDate),
+        this.db.dailyTaskCompletions.where('date').between(startDate, endDate, true, true).toArray(),
+        // lastCompletedAt has no index. All rows on the One-off tab, including legacy tasks, use this completion rule.
+        this.db.tasks.toArray(),
+      ]);
 
     const dateMap = new Map<string, DailyEarningsRecord>();
 
@@ -52,6 +55,7 @@ export class DashboardEarningsService {
         totalEarned: 0,
         goalsEarned: 0,
         dailyTasksEarned: 0,
+        oneOffTasksEarned: 0,
         pomodoroEarned: 0,
         dailyScoresEarned: 0,
       });
@@ -90,6 +94,15 @@ export class DashboardEarningsService {
       if (record) {
         record.dailyTasksEarned += taskComp.rewardEarned;
         record.totalEarned += taskComp.rewardEarned;
+      }
+    }
+
+    for (const task of tasks) {
+      if (!task.isCompleted || task.lastCompletedAt === null) continue;
+      const record = dateMap.get(toDateKey(new Date(task.lastCompletedAt)));
+      if (record) {
+        record.oneOffTasksEarned += task.rewardValue;
+        record.totalEarned += task.rewardValue;
       }
     }
 

@@ -3,6 +3,7 @@ export interface DailyEarningsRecord {
   totalEarned: number;
   goalsEarned: number;
   dailyTasksEarned: number;
+  oneOffTasksEarned: number;
   pomodoroEarned: number;
   dailyScoresEarned: number;
 }

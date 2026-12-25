@@ -24,6 +24,7 @@ const GRID_DIVISION_COUNT = 4;
 const SOURCE_LABELS: Record<EarningsSource, string> = {
   [EarningsSource.GOALS]: 'Goals',
   [EarningsSource.DAILY_TASKS]: 'Daily tasks',
+  [EarningsSource.ONE_OFF_TASKS]: 'One-off tasks',
   [EarningsSource.POMODORO]: 'Pomodoro',
   [EarningsSource.DAILY_SCORES]: 'Daily scores',
 };
@@ -31,14 +32,15 @@ const SOURCE_LABELS: Record<EarningsSource, string> = {
 const SOURCE_AMOUNT: Record<EarningsSource, (bucket: EarningsBucket) => number> = {
   [EarningsSource.GOALS]: (bucket) => bucket.goalsEarned,
   [EarningsSource.DAILY_TASKS]: (bucket) => bucket.dailyTasksEarned,
+  [EarningsSource.ONE_OFF_TASKS]: (bucket) => bucket.oneOffTasksEarned,
   [EarningsSource.POMODORO]: (bucket) => bucket.pomodoroEarned,
   [EarningsSource.DAILY_SCORES]: (bucket) => bucket.dailyScoresEarned,
 };
 
-// Goals are earned rewards (amber); tasks and focus share the primary family.
 const SOURCE_TONES: Record<EarningsSource, ChartTone> = {
   [EarningsSource.GOALS]: 'reward',
   [EarningsSource.DAILY_TASKS]: 'primary',
+  [EarningsSource.ONE_OFF_TASKS]: 'success',
   [EarningsSource.POMODORO]: 'inverse-primary',
   [EarningsSource.DAILY_SCORES]: 'secondary',
 };
@@ -115,6 +117,7 @@ export class EarningsChart {
       totalEarned: sum((record) => record.totalEarned),
       goalsEarned: sum((record) => record.goalsEarned),
       dailyTasksEarned: sum((record) => record.dailyTasksEarned),
+      oneOffTasksEarned: sum((record) => record.oneOffTasksEarned),
       pomodoroEarned: sum((record) => record.pomodoroEarned),
       dailyScoresEarned: sum((record) => record.dailyScoresEarned),
     };

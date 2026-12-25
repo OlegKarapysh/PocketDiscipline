@@ -37,6 +37,7 @@ describe('Dashboard', () => {
     totalEarned,
     goalsEarned: 0,
     dailyTasksEarned: totalEarned,
+    oneOffTasksEarned: 0,
     pomodoroEarned: 0,
     dailyScoresEarned: 0,
   });

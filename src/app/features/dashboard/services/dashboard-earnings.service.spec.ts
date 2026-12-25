@@ -10,6 +10,7 @@ import { EngagementType } from '../../../core/models/engagement-type.enum';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
 import type { DailyScore } from '../../../core/models/daily-score.model';
+import { TaskService } from '../../tasks/services/task.service';
 import type { DailyTaskCompletion } from '../../../core/models/daily-task-completion.model';
 
 describe('DashboardEarningsService', () => {
@@ -93,7 +94,7 @@ describe('DashboardEarningsService', () => {
   });
 
   describe('getDailyEarnings', () => {
-    it('should aggregate earnings across all 4 sources for each day in range', async () => {
+    it('should aggregate earnings across sources for each day in range', async () => {
       const records = await firstValueFrom(service.getDailyEarnings('2026-09-01', '2026-09-02'));
 
       expect(records).toEqual([
@@ -102,6 +103,7 @@ describe('DashboardEarningsService', () => {
           totalEarned: 250,
           goalsEarned: 0,
           dailyTasksEarned: 0,
+          oneOffTasksEarned: 0,
           pomodoroEarned: 250,
           dailyScoresEarned: 0,
         },
@@ -110,10 +112,31 @@ describe('DashboardEarningsService', () => {
           totalEarned: 2600,
           goalsEarned: 2000,
           dailyTasksEarned: 100,
+          oneOffTasksEarned: 0,
           pomodoroEarned: 0,
           dailyScoresEarned: 500,
         },
       ]);
+    });
+
+    it('credits a one-off on its local completion day and removes the credit on undo', async () => {
+      const tasks = TestBed.inject(TaskService);
+      vi.setSystemTime(new Date(2026, 6, 31, 23, 59));
+      await tasks.addTask('Renew passport', 310);
+      const [task] = await firstValueFrom(tasks.tasks$);
+      const daily = () => firstValueFrom(service.getDailyEarnings('2026-07-31', '2026-08-01'));
+      const monthly = () => firstValueFrom(service.getMonthlyEarningsSummary(2026, 8));
+      expect((await daily()).map((day) => day.totalEarned)).toEqual([0, 0]);
+
+      vi.setSystemTime(new Date(2026, 7, 1));
+      await tasks.completeTask(task.id);
+      vi.setSystemTime(new Date(2026, 8, 2));
+      expect((await daily()).map((day) => day.totalEarned)).toEqual([0, 310]);
+      expect(await monthly()).toMatchObject({ totalEarned: 310, averageEarnedPerDay: 10 });
+
+      await tasks.undoCompleteTask(task.id);
+      expect((await daily()).map((day) => day.totalEarned)).toEqual([0, 0]);
+      expect((await monthly()).totalEarned).toBe(0);
     });
 
     it('should leave out activity on days outside the range', async () => {
@@ -125,6 +148,7 @@ describe('DashboardEarningsService', () => {
           totalEarned: 2600,
           goalsEarned: 2000,
           dailyTasksEarned: 100,
+          oneOffTasksEarned: 0,
           pomodoroEarned: 0,
           dailyScoresEarned: 500,
         },
