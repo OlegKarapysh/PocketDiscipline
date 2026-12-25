@@ -7,10 +7,25 @@
       [(value)]="statusFilter"
     />
 
+    @if (user(); as profile) {
+      <span class="balance">Available <app-amount [value]="profile.balance" /></span>
+    }
+    @if (rewardsForStatus()?.length !== 0) {
+      <button mat-flat-button type="button" (click)="openAddReward()"><mat-icon>add</mat-icon> Add reward</button>
+    }
+  </div>
+
+  @if (rewardsForStatus()?.length) {
     <div class="filter-controls">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
         <mat-icon matPrefix>search</mat-icon>
-        <input matInput type="text" placeholder="Search rewards" [formField]="filterForm.query" />
+        <input
+          matInput
+          type="text"
+          aria-label="Search rewards"
+          placeholder="Search rewards"
+          [formField]="filterForm.query"
+        />
       </mat-form-field>
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="category-field">
@@ -26,12 +41,16 @@
         </mat-select>
       </mat-form-field>
 
-      <button mat-flat-button class="add-reward-btn" type="button" (click)="openAddReward()">
-        <mat-icon>add</mat-icon>
-        Add reward
-      </button>
+      @if (statusFilter() === 'active') {
+        <mat-slide-toggle [formField]="filterForm.affordable">Affordable now</mat-slide-toggle>
+      }
+      @if (hasFilters()) {
+        <button mat-button type="button" (click)="clearFilters()">
+          <mat-icon>filter_alt_off</mat-icon> Clear filters
+        </button>
+      }
     </div>
-  </div>
+  }
 
   @if (rewardRows(); as rows) {
     @if (rows.length > 0) {
@@ -40,7 +59,7 @@
           <app-reward-card
             [reward]="row.reward"
             [category]="row.category"
-            [currentBalance]="balance()"
+            [currentBalance]="row.balance"
             [claiming]="row.isClaiming"
             (claim)="onClaimReward($event)"
             (edit)="onEditReward($event)"
@@ -48,19 +67,25 @@
           />
         }
       </div>
+    } @else if (rewardsForStatus()?.length) {
+      <app-empty-state
+        class="empty-state"
+        heading="No matching rewards"
+        message="Try another search or clear your filters."
+      />
     } @else if (statusFilter() === 'active') {
       <app-empty-state
         class="empty-state"
-        heading="No rewards found"
+        heading="Your wishlist is empty"
         message="Create a custom reward to start saving toward milestones and treats."
-        actionLabel="Create first reward"
+        [actionLabel]="rewards()?.length ? 'Add reward' : 'Create first reward'"
         (action)="openAddReward()"
       />
     } @else {
       <app-empty-state
         class="empty-state"
-        heading="No rewards found"
-        message="You haven't claimed any milestone rewards yet. Keep building discipline."
+        heading="No claimed milestones"
+        message="One-time rewards appear here after you claim them."
       />
     }
   }

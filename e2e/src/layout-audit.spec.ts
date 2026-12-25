@@ -368,6 +368,24 @@ const SCREENS: Screen[] = [
   },
   { name: 'rewards: store', path: 'rewards', ready: 'app-reward-card' },
   {
+    name: 'rewards: affordable',
+    path: 'rewards',
+    ready: 'app-reward-card',
+    open: async (page) => {
+      await page.getByRole('switch', { name: 'Affordable now' }).click();
+      await expect(page.getByRole('button', { name: 'Clear filters' })).toBeVisible();
+    },
+  },
+  {
+    name: 'rewards: no matches',
+    path: 'rewards',
+    ready: 'app-reward-card',
+    open: async (page) => {
+      await page.getByPlaceholder('Search rewards').fill('unmatched reward');
+      await expect(page.getByText('No matching rewards')).toBeVisible();
+    },
+  },
+  {
     name: 'rewards: category filter open',
     path: 'rewards',
     ready: 'app-reward-card',
@@ -880,6 +898,15 @@ const EMPTY_SCREENS: Screen[] = [
   { name: 'goals: nothing yet', path: 'goals', ready: 'app-empty-state' },
   { name: 'pomodoro: nothing yet', path: 'pomodoro', ready: 'app-pomodoro-history .empty' },
   { name: 'rewards: empty store', path: 'rewards', ready: 'app-reward-store app-empty-state' },
+  {
+    name: 'rewards: no milestones',
+    path: 'rewards',
+    ready: 'app-reward-store app-empty-state',
+    open: async (page) => {
+      await page.getByRole('radio', { name: /Claimed/ }).click();
+      await expect(page.getByText('No claimed milestones')).toBeVisible();
+    },
+  },
   {
     name: 'rewards: empty history',
     path: 'rewards',

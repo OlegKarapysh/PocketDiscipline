@@ -179,13 +179,45 @@ describe('RewardStore', () => {
     expect(mockDialog.open).toHaveBeenCalledWith(RewardFormDialog, { width: '460px' });
   });
 
-  it('should offer to create a reward when there are none to show', async () => {
-    await search('nothing like this');
-    expect(emptyState()?.textContent).toContain('No rewards found');
-
+  it('offers the first reward without search controls on an empty wishlist', async () => {
+    mockRewardsService.getRewards.mockReturnValue(of([]));
+    await open();
+    expect(element().querySelector('.search-field')).toBeNull();
     await click('Create first reward');
-
     expect(mockDialog.open).toHaveBeenCalledWith(RewardFormDialog, { width: '460px' });
+    await click('Claimed (0)');
+    expect(emptyState()?.textContent).toContain('No claimed milestones');
+  });
+
+  it('clears a failed search and category filter without changing the selected list', async () => {
+    await click('Claimed (1)');
+    await chooseCategory(/General/);
+    await search('pizza');
+    expect(emptyState()?.textContent).toContain('No matching rewards');
+    await click('Clear filters');
+    expect(titles()).toEqual(['Wireless Mouse']);
+  });
+
+  it('keeps affordability specific to the wishlist and follows the available balance', async () => {
+    const user = new Subject<User>();
+    mockUserService.user$ = user;
+    await open();
+    const setBalance = async (balance: number) => {
+      user.next({ id: 1, name: 'Current', balance, createdAt: 0, updatedAt: 0 });
+      await fixture.whenStable();
+    };
+    await setBalance(2500);
+    element().querySelector<HTMLButtonElement>('button[role="switch"]')!.click();
+    await fixture.whenStable();
+    expect(titles()).toEqual(['Mechanical Keyboard']);
+    await setBalance(799);
+    expect(titles()).toEqual([]);
+    expect(emptyState()?.textContent).toContain('No matching rewards');
+    await click('Claimed (1)');
+    expect(titles()).toEqual(['Wireless Mouse']);
+    await click('Active wishlist');
+    await click('Clear filters');
+    expect(titles()).toEqual(['Mechanical Keyboard']);
   });
 
   it('should open the form on the reward being edited', () => {

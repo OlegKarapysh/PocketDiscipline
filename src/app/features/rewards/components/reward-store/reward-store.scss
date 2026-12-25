@@ -3,25 +3,37 @@
 .store-container {
   display: flex;
   flex-direction: column;
-  gap: t.space(5);
+  gap: t.space(4);
 }
 
 .store-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: t.space(4);
+  gap: t.space(3);
 }
 
-// The filters share the toolbar's row with the status filter only where the search, the category
-// and the button fit on one line; anywhere narrower they take a row of their own.
+.balance {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: t.space(2);
+  margin-inline-end: auto;
+  font: var(--mat-sys-label-large);
+}
+
 .filter-controls {
   display: flex;
-  flex: 1 1 520px;
   flex-wrap: wrap;
   align-items: center;
   gap: t.space(3);
   min-width: 0;
+
+  mat-slide-toggle {
+    display: flex;
+    align-items: center;
+    min-height: t.$touch-target;
+  }
 
   .search-field {
     flex: 2 1 200px;
