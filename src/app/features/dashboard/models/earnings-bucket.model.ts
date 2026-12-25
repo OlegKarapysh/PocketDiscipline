@@ -4,6 +4,7 @@ export interface EarningsBucket {
   totalEarned: number;
   goalsEarned: number;
   dailyTasksEarned: number;
+  oneOffTasksEarned: number;
   pomodoroEarned: number;
   dailyScoresEarned: number;
 }

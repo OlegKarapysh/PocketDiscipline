@@ -87,6 +87,7 @@ describe('RewardCard', () => {
     await show({}, balance);
 
     expect(text('.percentage')).toBe('100%');
+    expect(text('.progress-amounts')).toMatch(new RegExp('After claim\\s*' + String(balance - 1200) + '\\s*₴'));
     expect(action().textContent).toContain('Claim reward');
     action().click();
 

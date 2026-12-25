@@ -85,7 +85,7 @@ export class DailyTaskList {
       });
     });
 
-    // The shell's "New task" quick action links here with ?new. Dropping the param afterwards keeps a
+    // The "New daily task" quick action links here with ?new. Dropping the param afterwards keeps a
     // reload from reopening the form and makes the next tap a real navigation again.
     this.route.queryParamMap
       .pipe(

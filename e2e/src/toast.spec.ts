@@ -1,7 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { openDialog } from './dialog';
+import { putRows, userRow } from './indexed-db';
 
-// A phone: the bottom nav and the speed dial are on screen, and input is touch.
+// A phone: the bottom nav is on screen, and input is touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 const toast = (page: Page) => page.locator('.mat-mdc-snackbar-surface');
@@ -23,10 +25,10 @@ async function showToast(page: Page): Promise<void> {
   await form.getByLabel('Reward').fill('150');
   await form.getByRole('button', { name: 'Save task' }).click();
   await expect(page.locator('simple-snack-bar', { hasText: 'One-off task added' })).toBeVisible();
-  // The toast takes gestures once it has finished opening, which is also when the speed dial moves up.
-  await expect
-    .poll(async () => (await rect(page.locator('app-speed-dial'))).bottom)
-    .toBeLessThanOrEqual((await rect(toast(page))).top);
+  await toast(page).evaluate(async (surface) => {
+    const container = surface.closest('mat-snack-bar-container');
+    await Promise.all(container?.getAnimations({ subtree: true }).map((animation) => animation.finished) ?? []);
+  });
 }
 
 // Playwright can tap but not drag a finger, so the swipe goes through CDP as raw touch events.
@@ -45,34 +47,33 @@ async function swipe(page: Page, from: { x: number; y: number }, dx: number): Pr
 }
 
 test.describe('Toast on a phone', () => {
-  test('should sit above the bottom nav and lift the speed dial above itself', async ({ page }) => {
+  test('should sit above the bottom nav', async ({ page }) => {
     await showToast(page);
 
     const nav = await rect(page.locator('app-bottom-nav'));
     const surface = await rect(toast(page));
     expect(surface.bottom).toBeLessThanOrEqual(nav.top);
-    await expect.poll(async () => (await rect(page.locator('app-speed-dial'))).bottom).toBeLessThanOrEqual(surface.top);
   });
 
-  test('should keep the Quick actions backdrop fullscreen and close on an outside tap while a toast shows', async ({
-    page,
-  }) => {
-    await showToast(page);
-    const quickActions = page.getByRole('button', { name: 'Quick actions', exact: true });
+  test('should open Today shortcuts above a toast and dismiss them on an outside tap', async ({ page }) => {
+    // Trigger the toast on Today so loading the dashboard cannot use up its lifetime.
+    await page.goto('dashboard');
+    await expect(page.locator('app-stat-card').first()).toBeVisible();
+    await putRows(page, { users: [userRow(100)] });
+    await page.reload();
+    const dialog = page.locator('app-quick-spend-dialog');
+    const amount = dialog.getByLabel('Amount', { exact: true });
+    await openDialog(page.getByRole('button', { name: 'Quick spend' }), amount);
+    await amount.fill('25');
+    await dialog.getByLabel('Title', { exact: true }).fill('Coffee');
+    await dialog.getByRole('button', { name: 'Withdraw' }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(toast(page)).toContainText('Coffee');
+    const quickActions = page.getByRole('button', { name: 'Quick actions' });
     await quickActions.tap();
-
-    const viewport = page.viewportSize()!;
-    expect(await rect(page.locator('app-speed-dial .scrim'))).toEqual({
-      top: 0,
-      bottom: viewport.height,
-      left: 0,
-      right: viewport.width,
-    });
-
-    await page.touchscreen.tap(20, 100);
-
-    await expect(quickActions).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('app-speed-dial .scrim')).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'Start focus' })).toBeVisible();
+    await page.touchscreen.tap(20, 240);
+    await expect(page.getByRole('menu')).toBeHidden();
     await expect(toast(page)).toBeVisible();
   });
 

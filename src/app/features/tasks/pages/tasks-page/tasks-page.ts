@@ -22,7 +22,7 @@ export class TasksPage {
   readonly selectedTab = signal(DAILY_TAB);
 
   constructor() {
-    // "New task" opens the daily task form, which lives on the Daily tab. The list reads and drops
+    // "New daily task" opens the daily task form, which lives on the Daily tab. The list reads and drops
     // the param itself once the tab shows it.
     inject(ActivatedRoute)
       .queryParamMap.pipe(

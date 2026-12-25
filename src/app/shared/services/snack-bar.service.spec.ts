@@ -10,10 +10,8 @@ const TOAST_HEIGHT = 48;
 
 class FakeSnackBarRef {
   readonly opened = new Subject<void>();
-  readonly dismissed = new Subject<void>();
   readonly dismiss = vi.fn();
   afterOpened = () => this.opened.asObservable();
-  afterDismissed = () => this.dismissed.asObservable();
   readonly acted = new Subject<void>();
   onAction = () => this.acted.asObservable();
 }
@@ -25,14 +23,13 @@ describe('SnackBarService', () => {
   let overlay: HTMLElement;
 
   // Stands in for the container Material renders into the overlay when a toast opens.
-  const renderToast = (height = TOAST_HEIGHT) => {
+  const renderToast = () => {
     const container = document.createElement('div');
     container.className = 'mat-mdc-snack-bar-container';
     container.setPointerCapture = vi.fn();
-    container.getBoundingClientRect = () => new DOMRect(0, 0, TOAST_WIDTH, height);
     const surface = document.createElement('div');
     surface.className = 'mat-mdc-snackbar-surface';
-    surface.getBoundingClientRect = () => new DOMRect(0, 0, TOAST_WIDTH, height);
+    surface.getBoundingClientRect = () => new DOMRect(0, 0, TOAST_WIDTH, TOAST_HEIGHT);
     container.append(surface);
     overlay.append(container);
     return { container, surface };
@@ -78,7 +75,6 @@ describe('SnackBarService', () => {
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
     overlay.replaceChildren();
   });
 
@@ -131,62 +127,12 @@ describe('SnackBarService', () => {
       expect(tapped).toHaveBeenCalledTimes(1);
     });
 
-    it('should report its height like any other toast', () => {
+    it('should let a swipe dismiss an offer', () => {
       service.offer('A new version is ready.', 'Reload').subscribe();
-      renderToast();
+      const { surface } = renderToast();
       refs[0].opened.next();
-
-      expect(service.height()).toBe(TOAST_HEIGHT);
-    });
-  });
-
-  describe('height', () => {
-    it('should be 0 while no toast is open', () => {
-      expect(service.height()).toBe(0);
-    });
-
-    it('should report the open toast and drop to 0 once it is dismissed', () => {
-      const { ref, container } = openToast();
-
-      expect(service.height()).toBe(TOAST_HEIGHT);
-
-      container.remove();
-      ref.dismissed.next();
-
-      expect(service.height()).toBe(0);
-    });
-
-    it('should follow a toast that changes its height while it is open', () => {
-      let resized!: () => void;
-      const observe = vi.fn();
-      const disconnect = vi.fn();
-      vi.stubGlobal(
-        'ResizeObserver',
-        vi.fn(function (callback: () => void) {
-          resized = callback;
-          return { observe, disconnect };
-        }),
-      );
-      const { ref, container } = openToast();
-      expect(observe).toHaveBeenCalledWith(container);
-
-      container.getBoundingClientRect = () => new DOMRect(0, 0, TOAST_WIDTH, 72);
-      resized();
-      expect(service.height()).toBe(72);
-
-      ref.dismissed.next();
-      expect(disconnect).toHaveBeenCalled();
-    });
-
-    it('should keep the next toast when the one it replaced finishes leaving', () => {
-      const first = openToast('First');
-      service.show('Second');
-      first.container.remove();
-      first.ref.dismissed.next();
-      renderToast(72);
-      refs[1].opened.next();
-
-      expect(service.height()).toBe(72);
+      swipe(surface, TOAST_WIDTH / 2);
+      expect(refs[0].dismiss).toHaveBeenCalled();
     });
   });
 

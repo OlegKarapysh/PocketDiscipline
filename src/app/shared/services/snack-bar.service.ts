@@ -1,4 +1,4 @@
-import { Service, inject, signal } from '@angular/core';
+import { Service, inject } from '@angular/core';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
@@ -17,10 +17,6 @@ const SWIPE_SETTLE_TRANSITION = 'transform 150ms ease-out, opacity 150ms ease-ou
 export class SnackBarService {
   private readonly snackBar = inject(MatSnackBar);
   private readonly overlayContainer = inject(OverlayContainer);
-
-  private current: MatSnackBarRef<TextOnlySnackBar> | null = null;
-  private readonly heightState = signal(0);
-  readonly height = this.heightState.asReadonly();
 
   show(message: string): void {
     this.track(this.snackBar.open(message, 'Close', { duration: SNACKBAR_DURATION_MS }));
@@ -41,7 +37,6 @@ export class SnackBarService {
   }
 
   private track(ref: MatSnackBarRef<TextOnlySnackBar>): void {
-    this.current = ref;
     ref.afterOpened().subscribe(() => {
       this.attach(ref);
     });
@@ -57,22 +52,7 @@ export class SnackBarService {
       return;
     }
 
-    const observer = new ResizeObserver(() => {
-      if (this.current === ref) {
-        this.heightState.set(container.getBoundingClientRect().height);
-      }
-    });
-    observer.observe(container);
-    this.heightState.set(container.getBoundingClientRect().height);
     this.enableSwipe(container, ref);
-
-    ref.afterDismissed().subscribe(() => {
-      observer.disconnect();
-      if (this.current === ref) {
-        this.current = null;
-        this.heightState.set(0);
-      }
-    });
   }
 
   private enableSwipe(container: HTMLElement, ref: MatSnackBarRef<TextOnlySnackBar>): void {

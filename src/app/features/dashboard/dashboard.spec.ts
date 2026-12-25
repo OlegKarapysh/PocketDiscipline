@@ -2,6 +2,7 @@ import type { Type } from '@angular/core';
 import { signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Observable } from 'rxjs';
@@ -37,6 +38,7 @@ describe('Dashboard', () => {
     totalEarned,
     goalsEarned: 0,
     dailyTasksEarned: totalEarned,
+    oneOffTasksEarned: 0,
     pomodoroEarned: 0,
     dailyScoresEarned: 0,
   });
@@ -81,6 +83,7 @@ describe('Dashboard', () => {
     await TestBed.configureTestingModule({
       imports: [Dashboard],
       providers: [
+        provideRouter([]),
         { provide: DashboardEarningsService, useValue: earningsServiceMock },
         { provide: UserService, useValue: userServiceMock },
         { provide: ClockService, useValue: { today } },

@@ -127,12 +127,8 @@ test.describe('Pomodoro on a phone', () => {
   // The Today card of spec 013 and the gap above it: about 120px of figures on one wrapping row.
   const TODAY_CARD_ROOM = 136;
 
-  // Every control and figure on the page, the statistics of spec 013 included. Content may pass beneath
-  // the quick actions button while the page scrolls, but none of it may be under the button on the first
-  // screen or once the page is scrolled to the bottom (FR-014).
-  async function expectQuickActionsClear(page: Page): Promise<void> {
-    const fab = await page.getByRole('button', { name: 'Quick actions' }).boundingBox();
-    if (!fab) throw new Error('The quick actions button is not shown');
+  // Check the visible part of each control at both ends of the scroll range.
+  async function expectControlsClear(page: Page): Promise<void> {
     const scroller = page.locator('.scroller');
     const maxScroll = await scroller.evaluate((el) => el.scrollHeight - el.clientHeight);
     const targets = page
@@ -144,14 +140,20 @@ test.describe('Pomodoro on a phone', () => {
 
     for (const scrollTop of [0, maxScroll]) {
       await scroller.evaluate((el, top) => el.scrollTo(0, top), scrollTop);
-      const boxes = await targets.evaluateAll((els) =>
-        els.map((el) => ({ text: el.textContent.trim(), rect: el.getBoundingClientRect().toJSON() as DOMRect })),
+      const blocked = await targets.evaluateAll((elements) =>
+        elements
+          .filter((element) => {
+            if (element.matches(':disabled')) return false;
+            const rect = element.getBoundingClientRect();
+            const x = rect.left + rect.width / 2;
+            const y = rect.top + rect.height / 2;
+            const scroller = element.closest('.scroller')!.getBoundingClientRect();
+            if (y < scroller.top || y >= scroller.bottom) return false;
+            return !element.contains(document.elementFromPoint(x, y));
+          })
+          .map((element) => element.textContent),
       );
-      for (const { text, rect } of boxes) {
-        const covered =
-          rect.left < fab.x + fab.width && rect.right > fab.x && rect.top < fab.y + fab.height && rect.bottom > fab.y;
-        expect(covered, `"${text}" is under the quick actions button at scroll ${String(scrollTop)}`).toBe(false);
-      }
+      expect(blocked).toEqual([]);
     }
   }
 
@@ -213,7 +215,7 @@ test.describe('Pomodoro on a phone', () => {
     // SC-005: nothing on the page takes typing.
     await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
     await expect(page.locator('main').getByRole('spinbutton')).toHaveCount(0);
-    await expectQuickActionsClear(page);
+    await expectControlsClear(page);
 
     // Scenarios 6 and 7: one line names the session, Stop takes Start's place, and a note says the alert
     // needs the app open.
@@ -224,7 +226,7 @@ test.describe('Pomodoro on a phone', () => {
     await expect(card.getByText('Leave the app open to get an alert at the end.')).toBeVisible();
     await expect(card.getByRole('radio')).toHaveCount(0);
     await expect(start).toHaveCount(0);
-    await expectQuickActionsClear(page);
+    await expectControlsClear(page);
 
     await stop.click();
     await page.locator('app-confirm-dialog').getByRole('button', { name: 'Stop session' }).click();

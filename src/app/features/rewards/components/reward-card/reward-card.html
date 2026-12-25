@@ -52,11 +52,17 @@
       <div class="progress-section">
         <mat-progress-bar mode="determinate" [value]="progressPercentage()" [class.is-affordable]="isAffordable()" />
         <div class="progress-text">
-          <span class="progress-amounts">
-            <app-amount [value]="currentBalance()" size="sm" tone="inherit" unit="" />
-            /
-            <app-amount [value]="reward().cost" size="sm" tone="inherit" />
-          </span>
+          @if (isAffordable()) {
+            <span class="progress-amounts">
+              After claim <app-amount [value]="currentBalance() - reward().cost" size="sm" tone="inherit" />
+            </span>
+          } @else {
+            <span class="progress-amounts">
+              <app-amount [value]="currentBalance()" size="sm" tone="inherit" unit="" />
+              /
+              <app-amount [value]="reward().cost" size="sm" tone="inherit" />
+            </span>
+          }
           <span class="percentage pd-num">{{ progressPercentage() }}%</span>
         </div>
       </div>

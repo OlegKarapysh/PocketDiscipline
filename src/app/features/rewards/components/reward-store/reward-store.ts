@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSelectModule } from '@angular/material/select';
 import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -21,10 +22,13 @@ import { RewardCard } from '../reward-card/reward-card';
 import { RewardFormDialog } from '../reward-form-dialog/reward-form-dialog';
 import { SegmentedControl } from '../../../../shared/components/segmented-control/segmented-control';
 import type { SegmentOption } from '../../../../shared/components/segmented-control/segment-option.model';
+import { Amount } from '../../../../shared/components/amount/amount';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 import { ConfirmService } from '../../../../shared/services/confirm.service';
 import { MONEY_FORMAT } from '../../../../shared/constants/money-format.const';
+
+const EMPTY_FILTERS = { query: '', categoryId: 'all', affordable: false };
 
 @Component({
   selector: 'app-reward-store',
@@ -35,6 +39,8 @@ import { MONEY_FORMAT } from '../../../../shared/constants/money-format.const';
     MatInputModule,
     MatFormFieldModule,
     MatSelectModule,
+    MatSlideToggleModule,
+    Amount,
     SegmentedControl,
     EmptyState,
     RewardCard,
@@ -79,12 +85,20 @@ export class RewardStore {
 
   readonly claimingRewardId = signal<string | null>(null);
   readonly statusFilter = signal<RewardStatus>('active');
-  readonly filters = signal({ query: '', categoryId: 'all' });
+  private readonly filters = signal(EMPTY_FILTERS);
   readonly filterForm = form(this.filters);
 
-  readonly balance = computed(() => this.user()?.balance ?? 0);
+  readonly rewardsForStatus = computed(() => {
+    const status = this.statusFilter();
+    return this.rewards()?.filter((reward) => reward.status === status);
+  });
 
-  readonly categoriesMap = computed(() => {
+  readonly hasFilters = computed(() => {
+    const { query, categoryId, affordable } = this.filters();
+    return !!query.trim() || categoryId !== 'all' || (this.statusFilter() === 'active' && affordable);
+  });
+
+  private readonly categoriesMap = computed(() => {
     const categories = this.categories();
     if (!categories) return undefined;
 
@@ -105,38 +119,32 @@ export class RewardStore {
     ];
   });
 
-  readonly filteredRewards = computed(() => {
-    const status = this.statusFilter();
-    const { categoryId, query } = this.filters();
-    const needle = query.toLowerCase().trim();
-
-    return this.rewards()?.filter((reward) => {
-      if (reward.status !== status) {
-        return false;
-      }
-      if (categoryId !== 'all' && reward.categoryId !== categoryId) {
-        return false;
-      }
-      if (needle && !reward.title.toLowerCase().includes(needle)) {
-        return false;
-      }
-      return true;
-    });
-  });
-
-  // A card names its category and measures the balance against the cost, so it waits for both.
   readonly rewardRows = computed(() => {
-    const rewards = this.filteredRewards();
+    const rewards = this.rewardsForStatus();
     const categories = this.categoriesMap();
-    if (!rewards || !categories || !this.user()) return undefined;
+    const user = this.user();
+    if (!rewards || !categories || !user) return undefined;
 
+    const { categoryId, query, affordable } = this.filters();
+    const needle = query.toLowerCase().trim();
     const claimingId = this.claimingRewardId();
-    return rewards.map((reward) => ({
-      reward,
-      category: categories.get(reward.categoryId),
-      isClaiming: reward.id === claimingId,
-    }));
+    return rewards
+      .filter((reward) => {
+        if (reward.status === 'active' && affordable && reward.cost > user.balance) return false;
+        if (categoryId !== 'all' && reward.categoryId !== categoryId) return false;
+        return reward.title.toLowerCase().includes(needle);
+      })
+      .map((reward) => ({
+        reward,
+        balance: user.balance,
+        category: categories.get(reward.categoryId),
+        isClaiming: reward.id === claimingId,
+      }));
   });
+
+  clearFilters(): void {
+    this.filters.set(EMPTY_FILTERS);
+  }
 
   openAddReward(): void {
     this.dialog.open(RewardFormDialog, {

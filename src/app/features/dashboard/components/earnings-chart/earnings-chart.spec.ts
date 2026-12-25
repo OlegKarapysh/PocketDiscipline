@@ -14,6 +14,7 @@ describe('EarningsChart', () => {
       totalEarned: 1000,
       goalsEarned: 500,
       dailyTasksEarned: 200,
+      oneOffTasksEarned: 0,
       pomodoroEarned: 300,
       dailyScoresEarned: 0,
     },
@@ -22,6 +23,7 @@ describe('EarningsChart', () => {
       totalEarned: 0,
       goalsEarned: 0,
       dailyTasksEarned: 0,
+      oneOffTasksEarned: 0,
       pomodoroEarned: 0,
       dailyScoresEarned: 0,
     },
@@ -30,6 +32,7 @@ describe('EarningsChart', () => {
       totalEarned: 1500,
       goalsEarned: 1500,
       dailyTasksEarned: 0,
+      oneOffTasksEarned: 0,
       pomodoroEarned: 0,
       dailyScoresEarned: 0,
     },
@@ -76,7 +79,7 @@ describe('EarningsChart', () => {
     const tones = groups().map((group) =>
       Array.from(group.querySelectorAll('.bar-segment'), (segment) => segment.getAttribute('data-tone')),
     );
-    // Goals, daily tasks, pomodoro, daily scores, bottom to top; a source that earned nothing is left out.
+    // Sources that earned nothing are left out.
     expect(tones).toEqual([['reward', 'primary', 'inverse-primary'], [], ['reward']]);
     expect(groups().map((group) => group.querySelector('.zero-bar') !== null)).toEqual([false, true, false]);
   });
@@ -96,14 +99,21 @@ describe('EarningsChart', () => {
     expect(host().querySelector('svg')?.getAttribute('aria-label')).toBe('Daily earnings chart');
   });
 
-  it('should list all four sources in the legend', () => {
+  it('should list all five sources in the legend', () => {
     render(mockRecords);
 
     const items = Array.from(host().querySelectorAll('.legend-item'));
-    expect(items.map((item) => item.textContent.trim())).toEqual(['Goals', 'Daily tasks', 'Pomodoro', 'Daily scores']);
+    expect(items.map((item) => item.textContent.trim())).toEqual([
+      'Goals',
+      'Daily tasks',
+      'One-off tasks',
+      'Pomodoro',
+      'Daily scores',
+    ]);
     expect(items.map((item) => item.querySelector('.swatch')?.getAttribute('data-tone'))).toEqual([
       'reward',
       'primary',
+      'success',
       'inverse-primary',
       'secondary',
     ]);
@@ -160,6 +170,7 @@ describe('EarningsChart', () => {
         totalEarned: 10,
         goalsEarned: 10,
         dailyTasksEarned: 0,
+        oneOffTasksEarned: 0,
         pomodoroEarned: 0,
         dailyScoresEarned: 0,
       }));

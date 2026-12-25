@@ -64,12 +64,13 @@ To refresh or add a font, request its css2 URL from Google Fonts with a current 
 - `@include t.icon-size(xs|sm|md|lg)`: 16, 18, 20, 24px; sets a `mat-icon`'s font-size, width and height together
 - `@include t.card-title`: the card title role
 - Breakpoints: `medium` 600, `expanded` 840, `large` 1200. Use `@include t.up(expanded)` / `t.down(expanded)`.
-- Elevation: `var(--pd-sys-elevation-1)` (raised), `var(--pd-sys-elevation-2)` (FAB, toasts, speed-dial actions).
+- Elevation: `var(--pd-sys-elevation-1)` (raised), `var(--pd-sys-elevation-2)` (toasts).
 
 ## Navigation
 
-- **Below 840px:** `app-bottom-nav` shows Today, Tasks, Pomodoro, Scores and More (a menu with Goals, Rewards and Settings). `app-speed-dial` sits above it with Start focus and New task.
-- **Toasts below 840px** sit above the bottom nav, never on it, so the tabs stay usable while one shows. The speed dial moves up above the open toast (`Layout` reads `SnackBarService.height`).
+- **Below 840px:** `app-bottom-nav` shows Today, Tasks, Pomodoro, Scores and More (a menu with Goals, Rewards and Settings).
+- **Toasts below 840px** sit above the bottom nav, never on it, so the tabs stay usable while one shows.
+- The **Quick actions** menu in the Today header offers Start focus and New daily task at every width. It scrolls with the page so controls stay reachable.
 - **840px and up:** a persistent `mat-sidenav` rail with every section.
 
 ## Component mapping
@@ -91,7 +92,7 @@ To refresh or add a font, request its css2 URL from Google Fonts with a current 
 | Toast              | `MatSnackBar` via `SnackBarService`; elevation 2, swipe sideways to dismiss; `offer` for one with an action          |
 | Switch             | `mat-slide-toggle`                                                                                                   |
 | Icons              | `mat-icon` with Material Symbols Rounded (registered in `app.config.ts`); add `.pd-icon-filled` for active/filled    |
-| Charts             | `app-bar-chart`; tones `primary`, `secondary`, `inverse-primary` and `reward` (earned only), axes `.pd-num`          |
+| Charts             | `app-bar-chart`; `primary`, `secondary`, `inverse-primary`, `success` and `reward` tones, axes `.pd-num`             |
 
 An SVG chart draws at its container's measured width, one user unit per pixel, via `(appObserveWidth)` (`shared/directives/observe-width.ts`). A fixed `viewBox` shrinks axis text to about 5px on a phone.
 
@@ -117,22 +118,22 @@ If Sass reports an unknown token name, check the component's Styling tab on mate
 
 Use these before reaching for raw Material in a feature. A live gallery is at `/design-system`, registered in dev builds only (`app.routes.ts`).
 
-| Component             | Selector                            | Inputs / outputs                                                        | Use                                               |
-| --------------------- | ----------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------- |
-| PageHeader            | `app-page-header`                   | `title`, `eyebrow?`; project `[pageActions]`                            | Top of every page. Replaces the old toolbar title |
-| SectionCard           | `app-section-card`                  | `heading?`, `actionLabel?`, `(action)`; project `[sectionTools]` + body | Any titled card block (Earnings, Up next…)        |
-| StatCard              | `app-stat-card`                     | `label`, `hint?`, `hintTone`; project the value                         | Small KPI tiles                                   |
-| Amount                | `app-amount`                        | `value`, `size` sm/md/lg/xl, `tone`, `showSign`, `unit` = ₴             | Every money value. Formats with uk-UA grouping    |
-| Badge                 | `app-badge`                         | `tone` neutral/primary/reward/success/danger, `icon?`, `filledIcon`     | Status and reward pills                           |
-| StreakBadge           | `app-streak-badge`                  | `days`, `compact`                                                       | Streaks; shows "Start a streak today" at 0        |
-| SegmentedControl      | `app-segmented-control`             | `options`, `[(value)]`, `ariaLabel`, `fullWidth`                        | Period and view filters (2–4 options)             |
-| PeriodFilter          | `app-period-filter`                 | `filter`, `ariaLabel?`, `(filterChange)`                                | 7/14/30-day presets with custom date range picker |
-| BarChart              | `app-bar-chart`                     | `bars`, `scale`, `ariaLabel`, `legend?`                                 | Bar charts; the consumer aggregates and frames it |
-| ProgressRing          | `app-progress-ring`                 | `value` 0–100, `diameter`, `strokeWidth`; project the label             | Daily habit completion, focus progress            |
-| EmptyState            | `app-empty-state`                   | `heading`, `message?`, `actionLabel?`, `actionIcon`, `(action)`         | Empty lists, with the mascot                      |
-| CelebrationDialog     | via `CelebrationService.show(data)` | `title`, `subtitle?`, `amount?`, `canUndo?` → `'dismissed' \| 'undo'`   | Goal completed, streak milestones                 |
-| ConfirmDialog         | via `ConfirmService.ask(data)`      | unchanged API; `isDestructive` now paints the error colour              | Destructive confirmation                          |
-| BottomNav / SpeedDial | used by `Layout`                    | see Navigation                                                          | App shell only                                    |
+| Component         | Selector                            | Inputs / outputs                                                        | Use                                               |
+| ----------------- | ----------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------- |
+| PageHeader        | `app-page-header`                   | `title`, `eyebrow?`; project `[pageActions]`                            | Top of every page. Replaces the old toolbar title |
+| SectionCard       | `app-section-card`                  | `heading?`, `actionLabel?`, `(action)`; project `[sectionTools]` + body | Any titled card block (Earnings, Up next…)        |
+| StatCard          | `app-stat-card`                     | `label`, `hint?`, `hintTone`; project the value                         | Small KPI tiles                                   |
+| Amount            | `app-amount`                        | `value`, `size` sm/md/lg/xl, `tone`, `showSign`, `unit` = ₴             | Every money value. Formats with uk-UA grouping    |
+| Badge             | `app-badge`                         | `tone` neutral/primary/reward/success/danger, `icon?`, `filledIcon`     | Status and reward pills                           |
+| StreakBadge       | `app-streak-badge`                  | `days`, `compact`                                                       | Streaks; shows "Start a streak today" at 0        |
+| SegmentedControl  | `app-segmented-control`             | `options`, `[(value)]`, `ariaLabel`, `fullWidth`                        | Period and view filters (2–4 options)             |
+| PeriodFilter      | `app-period-filter`                 | `filter`, `ariaLabel?`, `(filterChange)`                                | 7/14/30-day presets with custom date range picker |
+| BarChart          | `app-bar-chart`                     | `bars`, `scale`, `ariaLabel`, `legend?`                                 | Bar charts; the consumer aggregates and frames it |
+| ProgressRing      | `app-progress-ring`                 | `value` 0–100, `diameter`, `strokeWidth`; project the label             | Daily habit completion, focus progress            |
+| EmptyState        | `app-empty-state`                   | `heading`, `message?`, `actionLabel?`, `actionIcon`, `(action)`         | Empty lists, with the mascot                      |
+| CelebrationDialog | via `CelebrationService.show(data)` | `title`, `subtitle?`, `amount?`, `canUndo?` → `'dismissed' \| 'undo'`   | Goal completed, streak milestones                 |
+| ConfirmDialog     | via `ConfirmService.ask(data)`      | unchanged API; `isDestructive` now paints the error colour              | Destructive confirmation                          |
+| BottomNav         | used by `Layout`                    | see Navigation                                                          | App shell only                                    |
 
 Rules:
 
@@ -194,7 +195,7 @@ Titles, names and notes are data. A layout has to survive the longest value a fo
 - **Touch targets are 44px at every width.** A tablet shows the desktop layout and is still touched with a finger.
 - **Nothing depends on hover.** Whatever a hover reveals (a chart value, a tooltip) is also reachable by tap and by keyboard focus, and the copy does not say "hover". The spending trend chart's "Hover over a bar" hint is the anti-example: there is no hover on a phone.
 - **Text sets the height.** Anything that holds text takes `min-height`, never `height`: a label can wrap to two lines on a phone, and the user can raise the font size.
-- **Fixed elements belong to the shell.** The bottom nav and the speed dial reserve their space with the shell's padding and `env(safe-area-inset-*)`. A page never adds its own fixed or sticky bar.
+- **Fixed elements belong to the shell.** The bottom nav sits outside the scrolling area and accounts for `env(safe-area-inset-*)`. A page never adds its own fixed or sticky bar.
 
 ### Verifying
 

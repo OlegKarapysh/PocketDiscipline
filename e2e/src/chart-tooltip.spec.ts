@@ -32,6 +32,15 @@ const ROWS: Rows = {
     status: 'completed',
     rewardEarned: 25,
   })),
+  tasks: DAYS.map((date) => ({
+    id: `task-${date}`,
+    title: 'One-off',
+    type: 'ONEOFF',
+    rewardValue: 10,
+    isCompleted: true,
+    lastCompletedAt: at(date),
+    createdAt: at(date),
+  })),
   dailyTaskCompletions: DAYS.map((date) => ({
     id: `completion-${date}`,
     taskId: 'daily-gone',
@@ -42,20 +51,14 @@ const ROWS: Rows = {
   })),
 };
 
-// Scrolls the bar's foot down to whatever is fixed below it, the bottom navigation or the speed dial,
-// as far as the page scrolls: the lowest point the bar can be pointed at.
+// Put the bar's foot at the bottom edge of the scrollable area.
 async function scrollBarToFloor(bar: Locator): Promise<void> {
   await bar.evaluate((group) => {
     const hitbox = group.querySelector('.bar-hitbox')?.getBoundingClientRect();
     if (!hitbox) throw new Error('the bar is not rendered');
-    const centre = hitbox.left + hitbox.width / 2;
-    const floor = Math.min(
-      ...['app-bottom-nav', 'app-speed-dial'].flatMap((selector) => {
-        const fixed = document.querySelector(selector)?.getBoundingClientRect();
-        return fixed && fixed.left <= centre && centre <= fixed.right ? [fixed.top] : [];
-      }),
-    );
-    group.closest('.scroller')?.scrollBy(0, hitbox.bottom - floor);
+    const scroller = group.closest('.scroller');
+    if (!scroller) throw new Error('the scroller is not rendered');
+    scroller.scrollBy(0, hitbox.bottom - scroller.getBoundingClientRect().bottom);
   });
 }
 

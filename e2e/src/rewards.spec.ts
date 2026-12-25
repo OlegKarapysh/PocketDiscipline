@@ -56,6 +56,20 @@ test.describe('Rewards: money out and back', () => {
     ).toHaveText(/^-300\s*₴$/);
   });
 
+  test('should clear an unmatched wishlist search and update affordability after a claim', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.getByPlaceholder('Search rewards').fill('pizza');
+    await expect(page.getByText('No matching rewards')).toBeVisible();
+    const clear = page.getByRole('button', { name: 'Clear filters' });
+    await expect(clear).toBeInViewport({ ratio: 1 });
+    await clear.click();
+    await page.getByRole('switch', { name: 'Affordable now' }).click();
+    await expect(rewardCard(page)).toContainText(/After claim\s*700\s*₴/);
+    await rewardCard(page).getByRole('button', { name: 'Claim reward' }).click();
+    await expect(page.locator('app-reward-store .balance')).toContainText(/700\s*₴/);
+    await expect(rewardCard(page)).toContainText(/After claim\s*400\s*₴/);
+  });
+
   test('should record a quick spend and take it off the balance', async ({ page }) => {
     const dialog = page.locator('app-quick-spend-dialog');
     await openDialog(

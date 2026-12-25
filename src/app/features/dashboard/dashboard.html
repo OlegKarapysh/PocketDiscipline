@@ -1,4 +1,12 @@
-<app-page-header title="Today" />
+<app-page-header title="Today">
+  <button pageActions matButton="tonal" type="button" [matMenuTriggerFor]="quickActions">
+    <mat-icon>add</mat-icon> Quick actions
+  </button>
+</app-page-header>
+<mat-menu #quickActions="matMenu">
+  <a mat-menu-item routerLink="/pomodoro"><mat-icon>timer</mat-icon>Start focus</a>
+  <a mat-menu-item routerLink="/tasks" [queryParams]="newTaskParams"><mat-icon>add_task</mat-icon>New daily task</a>
+</mat-menu>
 
 <div class="dashboard">
   <app-balance-widget class="balance" />
