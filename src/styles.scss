@@ -291,9 +291,7 @@ body {
   box-shadow: var(--pd-sys-elevation-2);
 }
 
-// Below 840px the toast sits above the bottom nav, as far up as the speed dial normally sits, so the
-// tabs stay usable while it shows; the shell lifts the speed dial above it. The overlay pane in the
-// selector outranks Material's own margin, whose styles load after these.
+// Keep the tabs usable while a toast shows. The overlay pane outranks Material's own margin.
 .cdk-overlay-pane .mat-mdc-snack-bar-container {
   touch-action: pan-y;
 
