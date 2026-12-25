@@ -65,6 +65,19 @@ const EARNINGS = {
 
 const stat = (page: Page, label: string) => page.locator('app-stat-card', { hasText: label }).locator('app-amount');
 
+test('opens the daily task form and focus timer from Today', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('dashboard');
+  const quickActions = page.getByRole('button', { name: 'Quick actions' });
+  await quickActions.click();
+  await page.getByRole('menuitem', { name: 'New daily task' }).click();
+  await expect(page.locator('app-daily-task-form')).toBeVisible();
+  await page.locator('app-bottom-nav').getByText('Today').click();
+  await quickActions.click();
+  await page.getByRole('menuitem', { name: 'Start focus' }).click();
+  await expect(page.locator('app-timer-display')).toBeVisible();
+});
+
 test.describe('Dashboard totals', () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(NOW);

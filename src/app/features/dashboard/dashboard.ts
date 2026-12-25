@@ -1,4 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatIconModule } from '@angular/material/icon';
+import { NEW_ITEM_QUERY_PARAM } from '../../shared/constants/new-item-query-param.const';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { defer, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
@@ -15,7 +20,17 @@ import type { MonthChangeEvent } from './models/month-change-event.model';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [BalanceWidget, EarningsChart, EarningsStats, PageHeader, PeriodFilter],
+  imports: [
+    BalanceWidget,
+    EarningsChart,
+    EarningsStats,
+    PageHeader,
+    PeriodFilter,
+    RouterLink,
+    MatButtonModule,
+    MatMenuModule,
+    MatIconModule,
+  ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -23,6 +38,8 @@ export class Dashboard {
   private readonly earningsService = inject(DashboardEarningsService);
   private readonly clock = inject(ClockService);
   private readonly snackBar = inject(SnackBarService);
+
+  readonly newTaskParams = { [NEW_ITEM_QUERY_PARAM]: 1 };
 
   private readonly selectedFilter = signal<EarningsPeriodFilter>({ preset: 'last7', startDate: '', endDate: '' });
 
