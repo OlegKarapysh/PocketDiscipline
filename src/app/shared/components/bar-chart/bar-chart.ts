@@ -22,6 +22,7 @@ const X_LABEL_GAP = 9;
 // Fewer bars than this are drawn as wide as this many would be: a lone bar would otherwise be a block
 // that fills most of the chart.
 const WIDEST_BAR_COUNT = 7;
+const NARROWEST_BAR_WIDTH = 4;
 // The frame that marks a bar on hover and focus stands this far outside it, or it would vanish against a
 // bar that fills the scale.
 const BAR_FRAME_GAP = 3;
@@ -84,9 +85,11 @@ export class BarChart {
     const chartLeftX = this.chartLeftX();
     const plotWidth = this.chartRightX() - chartLeftX;
     const slotWidth = plotWidth / totalBars;
-    const barWidth = Math.max((plotWidth / Math.max(totalBars, WIDEST_BAR_COUNT)) * 0.65, 4);
+    const share = (plotWidth / Math.max(totalBars, WIDEST_BAR_COUNT)) * 0.65;
+    // Years of months on a phone leave a slot narrower than the narrowest bar; the bar then fills its slot.
+    const barWidth = Math.min(Math.max(share, NARROWEST_BAR_WIDTH), slotWidth);
     const gap = (slotWidth - barWidth) / 2;
-    const frameGap = Math.max(0, Math.min(BAR_FRAME_GAP, gap));
+    const frameGap = Math.min(BAR_FRAME_GAP, gap);
 
     let labelInterval = 1;
     if (totalBars > 31) {

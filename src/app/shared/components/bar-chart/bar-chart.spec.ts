@@ -141,6 +141,7 @@ describe('BarChart', () => {
     [1, 600],
     [7, 280],
     [30, 280],
+    [90, 280],
     [30, 1200],
   ])('should fit %i bars into a chart %i px wide, without overlaps', (count, width) => {
     render(days(count), SCALE, width);
@@ -151,9 +152,13 @@ describe('BarChart', () => {
     ]);
 
     expect(edges).toHaveLength(count * 2);
-    expect([...edges].sort((a, b) => a - b)).toEqual(edges);
-    expect(edges[0]).toBeGreaterThanOrEqual(attr(plot, 'x1'));
-    expect(edges.at(-1)).toBeLessThanOrEqual(attr(plot, 'x2'));
+    // Bars that fill their slots meet at an edge, where rounding may put one a hair past the other.
+    const hair = 1e-6;
+    edges.slice(1).forEach((edge, i) => {
+      expect(edge).toBeGreaterThanOrEqual(edges[i] - hair);
+    });
+    expect(edges[0]).toBeGreaterThanOrEqual(attr(plot, 'x1') - hair);
+    expect(edges.at(-1)).toBeLessThanOrEqual(attr(plot, 'x2') + hair);
   });
 
   it.each([2, 30])('should let a tap anywhere in a plot of %i bars open the nearest one', (count) => {
