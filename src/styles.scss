@@ -374,13 +374,16 @@ body {
   );
 }
 
-// Material marks the active option of a select however the select was opened. Its ring is for the keyboard.
-body:not(:has(.mat-mdc-select:focus-visible)) .mat-mdc-option {
-  @include mat.strong-focus-indicators(
-    (
-      display: none,
-    )
-  );
+// Material marks the active option of a select however the select was opened. Its ring is for the keyboard,
+// and for forced colours, which drop the tint that marks the option otherwise.
+@media (forced-colors: none) {
+  body:not(:has(.mat-mdc-select:focus-visible)) .mat-mdc-select-panel .mat-mdc-option {
+    @include mat.strong-focus-indicators(
+      (
+        display: none,
+      )
+    );
+  }
 }
 
 // A tab panel clips what falls outside it. This gives the focus ring room at its edges, and the negative
