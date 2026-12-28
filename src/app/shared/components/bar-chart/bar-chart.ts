@@ -166,7 +166,7 @@ export class BarChart {
     }
   }
 
-  onBarBlur(key: string): void {
+  closeTooltip(key: string): void {
     if (this.openKey() === key) {
       this.openKey.set(null);
     }

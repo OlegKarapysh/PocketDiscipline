@@ -313,6 +313,15 @@ describe('BarChart', () => {
       expect(tooltipAnchor()).toEqual({ x: 40, y: 60 });
     });
 
+    it('should close on Escape while the bar keeps the focus', () => {
+      focus(0, true);
+      expect(tooltipTitle()).toBe(day(0));
+
+      groups()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(tooltip()).toBeNull();
+    });
+
     it('should open on keyboard focus, above the middle of the bar, and close when that bar loses focus', () => {
       vi.spyOn(groups()[0], 'getBoundingClientRect').mockReturnValue(new DOMRect(30, 70, 20, 100));
 
