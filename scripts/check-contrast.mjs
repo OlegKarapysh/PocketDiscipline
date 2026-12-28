@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Contrast guard for the theme in src/styles.scss: checks each colour pair the app draws, in light and
-// dark, against WCAG 2.1 AA. Runs in `npm run lint:ui`. See docs/design_system.md#contrast.
+// Contrast guard for the theme in src/styles.scss: checks the colour pairs listed here, in light and dark,
+// against WCAG 2.1 AA. Runs in `npm run lint:ui`. See docs/design_system.md#contrast.
 //
 //   node scripts/check-contrast.mjs            fail on a pair below its minimum
 //   node scripts/check-contrast.mjs --verbose  also print every ratio
@@ -10,9 +10,11 @@ const TEXT = 4.5;
 const GRAPHIC = 3;
 const PAGE = 'surface';
 const CARD = 'surface-container-lowest';
+// Material tints a hovered text button or menu item with this share of its own text colour.
+const HOVER_TINT = 0.08;
 
-// [foreground, backgrounds it is drawn on, minimum]. --pd-sys-reward and the outlines are left out on
-// purpose: see "Contrast" in docs/design_system.md.
+// [foreground, backgrounds it is drawn on, minimum]. The colours that fall short on purpose are left out:
+// see "Contrast" in docs/design_system.md.
 const PAIRS = [
   ['on-surface', [PAGE, CARD, 'surface-container', 'surface-container-high', 'surface-container-highest'], TEXT],
   ['on-surface-variant', [PAGE, CARD, 'surface-container-low', 'surface-container'], TEXT],
@@ -21,6 +23,7 @@ const PAIRS = [
   ['on-primary', ['primary'], TEXT],
   ['on-primary-container', ['primary-container'], TEXT],
   ['on-secondary-container', ['secondary-container'], TEXT],
+  ['secondary', [CARD], GRAPHIC],
   ['tertiary', [PAGE, CARD], TEXT],
   ['on-tertiary-container', ['tertiary-container'], TEXT],
   ['error', [PAGE, CARD], TEXT],
@@ -29,6 +32,12 @@ const PAIRS = [
   ['pd-success', [PAGE, CARD, 'surface-container-low', 'pd-success-container'], TEXT],
   ['inverse-on-surface', ['inverse-surface'], TEXT],
   ['inverse-primary', ['inverse-surface'], TEXT],
+];
+
+// Text colours of buttons and menu items, checked on each background with the hover tint on it.
+const HOVERED = [
+  ['primary', [PAGE, CARD], TEXT],
+  ['error', [PAGE, CARD], TEXT],
 ];
 
 const styles = readFileSync('src/styles.scss', 'utf8');
@@ -40,25 +49,27 @@ for (const [, extension, name, light, dark] of styles.matchAll(
   colors[extension ? `pd-${name}` : name] = { light, dark };
 }
 
-function luminance(hex) {
-  const [r, g, b] = [1, 3, 5].map((at) => {
-    const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
+const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+
+function luminance(color) {
+  const [r, g, b] = color.map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function ratio(a, b) {
-  const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+function ratio(foreground, background, tint) {
+  const front = channels(foreground);
+  const back = channels(background).map((channel, i) => channel * (1 - tint) + front[i] * tint);
+  const [lighter, darker] = [luminance(front), luminance(back)].sort((x, y) => y - x);
   return (lighter + 0.05) / (darker + 0.05);
 }
 
 const failures = [];
 let checked = 0;
-for (const [foreground, backgrounds, minimum] of PAIRS) {
+const checks = [...PAIRS.map((pair) => [...pair, 0]), ...HOVERED.map((pair) => [...pair, HOVER_TINT])];
+for (const [foreground, backgrounds, minimum, tint] of checks) {
   for (const background of backgrounds) {
     for (const scheme of ['light', 'dark']) {
-      const pair = `${foreground} on ${background}, ${scheme}`;
+      const pair = `${foreground} on ${tint ? 'hovered ' : ''}${background}, ${scheme}`;
       const [front, back] = [colors[foreground]?.[scheme], colors[background]?.[scheme]];
       // A renamed or reformatted token must not drop out of the check unnoticed.
       if (!front || !back) {
@@ -66,7 +77,7 @@ for (const [foreground, backgrounds, minimum] of PAIRS) {
         continue;
       }
       checked++;
-      const value = ratio(front, back);
+      const value = ratio(front, back, tint);
       const line = `${pair}: ${value.toFixed(2)}:1, needs ${minimum}:1 (${front} on ${back})`;
       if (value < minimum) failures.push(line);
       else if (process.argv.includes('--verbose')) console.log(line);

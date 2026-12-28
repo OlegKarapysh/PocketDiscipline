@@ -34,10 +34,14 @@ Everything is built on Angular Material 22 (M3). The theme lives in `src/styles.
 
 ### Contrast
 
-Text needs 4.5:1 against what it sits on, and a meaningful graphic 3:1, in both schemes. `scripts/check-contrast.mjs` checks the pairs the app draws and runs in `npm run lint`; `--verbose` prints every ratio. A new colour role, or an existing one on a new background, gets its pair in that file.
+Text needs 4.5:1 against what it sits on, and a meaningful graphic 3:1, in both schemes. `scripts/check-contrast.mjs` checks the pairs listed in it, and the text of buttons and menu items under the hover tint too. It runs in `npm run lint`; `--verbose` prints every ratio. A new colour role, or an existing one on a new background, gets its pair in that file.
 
 - **Never fade text with `opacity`.** It lowers the contrast where the check cannot see it. Use `on-surface-variant` for quieter text, on a completed item too.
-- **Not in the check, because they fall short of 3:1:** the reward fill (`--pd-sys-reward`, 2.4:1 on a light card), so text or a label always says the same beside it; and `outline-variant` (about 1.3:1 in both schemes), which draws dividers, card borders and field borders.
+- **Not in the check, because they fall short of 3:1.** Text or a label always says the same beside the first three:
+  - the reward fill (`--pd-sys-reward`), 2.4:1 on a light card
+  - `inverse-primary` as a chart series (Pomodoro in the earnings chart), 1.9:1 on a light card
+  - the white icon on the lighter category colours, from 2.2:1
+  - `outline-variant`, about 1.3:1 in both schemes, which draws dividers, card borders and field borders
 
 ## Dark mode
 
