@@ -15,6 +15,9 @@ const INITIAL_WIDTH = 600;
 const VIEWBOX_HEIGHT = 260;
 const Y_AXIS_LABEL_GAP = 5;
 const X_LABEL_GAP = 9;
+// Fewer bars than this are drawn as wide as this many would be: a lone bar would otherwise be a block
+// that fills most of the chart.
+const WIDEST_BAR_COUNT = 7;
 
 // Draws bars that its consumer has already aggregated: the consumer chooses the scale and writes
 // every label and tooltip, and frames the chart in its own card.
@@ -68,8 +71,9 @@ export class BarChart {
     const longestLabel = Math.max(...bars.map((bar) => bar.axisLabel.length));
     const max = this.scale().max;
     const chartLeftX = this.chartLeftX();
-    const slotWidth = (this.chartRightX() - chartLeftX) / totalBars;
-    const barWidth = Math.max(slotWidth * 0.65, 4);
+    const plotWidth = this.chartRightX() - chartLeftX;
+    const slotWidth = plotWidth / totalBars;
+    const barWidth = Math.max((plotWidth / Math.max(totalBars, WIDEST_BAR_COUNT)) * 0.65, 4);
     const gap = (slotWidth - barWidth) / 2;
 
     let labelInterval = 1;

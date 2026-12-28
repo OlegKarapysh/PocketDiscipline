@@ -124,6 +124,21 @@ describe('BarChart', () => {
     expect(host().querySelectorAll('.bar-segment')).toHaveLength(1);
   });
 
+  it('should draw a few bars no wider than the bars of a week, each in the middle of its slot', () => {
+    const widthOf = (count: number) => {
+      render(days(count));
+      return attr(host().querySelector('.bar-hitbox'), 'width');
+    };
+    const week = widthOf(7);
+
+    expect(widthOf(8)).toBeLessThan(week);
+    expect(widthOf(2)).toBeCloseTo(week);
+    expect(widthOf(1)).toBeCloseTo(week);
+
+    const [plot, only] = ['.grid-line', '.bar-hitbox'].map((selector) => host().querySelector(selector));
+    expect(attr(only, 'x') + week / 2).toBeCloseTo((attr(plot, 'x1') + attr(plot, 'x2')) / 2);
+  });
+
   describe('x-axis labels', () => {
     it('should label every bar up to 10 bars', () => {
       render(days(10), SCALE, 1200);
