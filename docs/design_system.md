@@ -81,7 +81,7 @@ To refresh or add a font, request its css2 URL from Google Fonts with a current 
 
 ## Motion
 
-Motion confirms what the user did; it never decorates. There are two speeds and one easing:
+Motion confirms what the user did; it never decorates. There are two speeds and one easing (tabs take `slow` as `animationDuration="250ms"`):
 
 | Speed  | Time  | Use                                                                    |
 | ------ | ----- | ---------------------------------------------------------------------- |
