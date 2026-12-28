@@ -59,7 +59,7 @@ describe('RewardCard', () => {
     expect(text('.card-title')).toBe('Noise-Cancelling Headphones');
     expect(text('.card-subtitle')).toBe('Gear & Tech');
     expect(text('.type-tag')).toBe('Milestone');
-    expect(element().querySelector<HTMLElement>('.category-avatar')?.style.backgroundColor).toBe('rgb(59, 130, 246)');
+    expect(element().querySelector<HTMLElement>('app-icon-tile')?.style.backgroundColor).toBe('rgb(59, 130, 246)');
   });
 
   it.each([
@@ -125,7 +125,7 @@ describe('RewardCard', () => {
     await fixture.whenStable();
 
     expect(text('.card-subtitle')).toBe('Uncategorized');
-    expect(element().querySelector<HTMLElement>('.category-avatar')?.style.backgroundColor).toBe('');
+    expect(element().querySelector<HTMLElement>('app-icon-tile')?.style.backgroundColor).toBe('');
   });
 
   it.each(['edit', 'delete'] as const)('should offer to %s it from its menu', async (output) => {

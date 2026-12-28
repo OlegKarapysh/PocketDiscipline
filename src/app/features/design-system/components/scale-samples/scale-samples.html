@@ -1,7 +1,7 @@
 <app-section-card heading="Type">
   <div class="stack">
     @for (role of typeRoles; track role) {
-      <span class="type" [class]="'type-' + role">{{ role }}</span>
+      <span [class]="'type-' + role">{{ role }}</span>
     }
     <span class="card-title">t.card-title</span>
   </div>
@@ -10,7 +10,7 @@
 <app-section-card heading="Numbers">
   <div class="stack">
     @for (size of numericSizes; track size) {
-      <div class="sample">
+      <div class="row">
         <span class="name">{{ size }}</span>
         <span class="pd-num number" [class]="'number-' + size">25:00</span>
       </div>
@@ -21,7 +21,7 @@
 <app-section-card heading="Spacing">
   <div class="stack">
     @for (step of spaceSteps; track step) {
-      <div class="sample">
+      <div class="row">
         <span class="name">space({{ step }})</span>
         <span class="bar" [class]="'space-' + step"></span>
       </div>

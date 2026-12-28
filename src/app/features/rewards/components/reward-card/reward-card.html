@@ -1,11 +1,6 @@
 <mat-card appearance="outlined" class="reward-card" [class.is-claimed]="reward().status === 'claimed'">
   <mat-card-header class="card-header">
-    <app-icon-tile
-      mat-card-avatar
-      class="category-avatar"
-      [icon]="category()?.icon || 'card_giftcard'"
-      [fill]="category()?.color"
-    />
+    <app-icon-tile mat-card-avatar [icon]="category()?.icon || 'card_giftcard'" [fill]="category()?.color" />
 
     <mat-card-title class="card-title">{{ reward().title }}</mat-card-title>
     <mat-card-subtitle class="card-subtitle">
