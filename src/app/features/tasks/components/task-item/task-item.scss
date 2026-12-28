@@ -23,17 +23,6 @@
   min-width: 0;
 }
 
-.done-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: t.radius(md);
-  background: var(--pd-sys-success-container);
-  color: var(--pd-sys-success);
-}
-
 .titles {
   display: flex;
   flex: 1;

@@ -68,17 +68,6 @@
   transform: rotate(180deg);
 }
 
-.done-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: t.radius(md);
-  background: var(--pd-sys-success-container);
-  color: var(--pd-sys-success);
-}
-
 .completed .title {
   color: var(--mat-sys-on-surface-variant);
 }

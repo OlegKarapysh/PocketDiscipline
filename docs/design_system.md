@@ -92,6 +92,7 @@ To refresh or add a font, request its css2 URL from Google Fonts with a current 
 | Difficulty buttons | `mat-stroked-button.pd-difficulty` with an `app-amount size="sm" tone="reward" [showSign]="true"` as the second line |
 | Period filter      | `app-period-filter`; for other 2–4 option views `app-segmented-control`, which hides the checkmark itself            |
 | Badges             | `app-badge`                                                                                                          |
+| Icon tile          | `app-icon-tile`                                                                                                      |
 | Progress bar       | `mat-progress-bar`                                                                                                   |
 | Progress ring      | `app-progress-ring` (wraps `mat-progress-spinner` and adds a track)                                                  |
 | Fields             | `mat-form-field appearance="outline"`                                                                                |
@@ -132,6 +133,7 @@ Use these before reaching for raw Material in a feature. A live gallery is at `/
 | StatCard          | `app-stat-card`                     | `label`, `hint?`, `hintTone`; project the value                         | Small KPI tiles                                   |
 | Amount            | `app-amount`                        | `value`, `size` sm/md/lg/xl, `tone`, `showSign`, `unit` = ₴             | Every money value. Formats with uk-UA grouping    |
 | Badge             | `app-badge`                         | `tone` neutral/primary/reward/success/danger, `icon?`, `filledIcon`     | Status and reward pills                           |
+| IconTile          | `app-icon-tile`                     | `icon`, `tone` neutral/success, `fill?` (a category's colour), `label?` | The 40px icon square on a card or list row        |
 | StreakBadge       | `app-streak-badge`                  | `days`, `compact`                                                       | Streaks; shows "Start a streak today" at 0        |
 | SegmentedControl  | `app-segmented-control`             | `options`, `[(value)]`, `ariaLabel`, `fullWidth`                        | Period and view filters (2–4 options)             |
 | PeriodFilter      | `app-period-filter`                 | `filter`, `ariaLabel?`, `(filterChange)`                                | 7/14/30-day presets with custom date range picker |
