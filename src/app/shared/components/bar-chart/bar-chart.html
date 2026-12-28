@@ -47,7 +47,8 @@
         (click)="onBarClick(bar.key, $event)"
         (focus)="onBarFocus(bar.key, $event)"
         (blur)="closeTooltip(bar.key)"
-        (keydown.escape)="closeTooltip(bar.key)"
+        (keydown.enter)="onBarActivate(bar.key, $event)"
+        (keydown.space)="onBarActivate(bar.key, $event)"
         tabindex="0"
         [attr.aria-label]="bar.ariaLabel"
       >

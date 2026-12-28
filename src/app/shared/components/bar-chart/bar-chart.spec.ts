@@ -271,6 +271,12 @@ describe('BarChart', () => {
       group.dispatchEvent(new FocusEvent('focus'));
       fixture.detectChanges();
     };
+    const press = (target: EventTarget, key: string) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
     const blur = (index: number) => {
       groups()[index].dispatchEvent(new FocusEvent('blur'));
       fixture.detectChanges();
@@ -318,13 +324,32 @@ describe('BarChart', () => {
       expect(tooltipAnchor()).toEqual({ x: 40, y: 60 });
     });
 
-    it('should close on Escape while the bar keeps the focus', () => {
+    it('should close on Escape while the mouse points at a bar that does not have the focus', () => {
+      point(0, 'pointerenter', 'mouse');
+      expect(tooltipTitle()).toBe(day(0));
+
+      press(document.body, 'Escape');
+      expect(tooltip()).toBeNull();
+
+      point(0, 'pointermove', 'mouse', 150, 250);
+      expect(tooltip()).toBeNull();
+    });
+
+    it.each([
+      ['Enter', 'Enter'],
+      ['Space', ' '],
+    ])('should close on Escape while the bar keeps the focus, and open again on %s', (_name, key) => {
+      vi.spyOn(groups()[0], 'getBoundingClientRect').mockReturnValue(new DOMRect(30, 70, 20, 100));
       focus(0, true);
       expect(tooltipTitle()).toBe(day(0));
 
-      groups()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      fixture.detectChanges();
+      press(groups()[0], 'Escape');
       expect(tooltip()).toBeNull();
+
+      const event = press(groups()[0], key);
+      expect(tooltipTitle()).toBe(day(0));
+      expect(tooltipAnchor()).toEqual({ x: 40, y: 70 });
+      expect(event.defaultPrevented).toBe(true);
     });
 
     it('should open on keyboard focus, above the middle of the bar, and close when that bar loses focus', () => {

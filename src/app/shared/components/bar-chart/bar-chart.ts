@@ -34,6 +34,8 @@ const BAR_FRAME_GAP = 3;
   imports: [Amount, FloatAt, ObserveWidth],
   templateUrl: './bar-chart.html',
   styleUrl: './bar-chart.scss',
+  // On the document, because a bar that the mouse points at does not have the focus.
+  host: { '(document:keydown.escape)': 'closeOpenTooltip()' },
 })
 export class BarChart {
   readonly bars = input.required<readonly BarChartBar[]>();
@@ -167,9 +169,16 @@ export class BarChart {
   onBarFocus(key: string, event: FocusEvent): void {
     const target = event.currentTarget;
     if (target instanceof Element && target.matches(':focus-visible')) {
-      const rect = target.getBoundingClientRect();
-      this.openKey.set(key);
-      this.tooltipAnchor.set({ x: rect.left + rect.width / 2, y: rect.top });
+      this.showTooltipAbove(key, target);
+    }
+  }
+
+  // Escape leaves the focus on the bar, so Enter and Space open its tooltip again.
+  onBarActivate(key: string, event: Event): void {
+    // Space would scroll the page too.
+    event.preventDefault();
+    if (event.currentTarget instanceof Element) {
+      this.showTooltipAbove(key, event.currentTarget);
     }
   }
 
@@ -177,6 +186,16 @@ export class BarChart {
     if (this.openKey() === key) {
       this.openKey.set(null);
     }
+  }
+
+  closeOpenTooltip(): void {
+    this.openKey.set(null);
+  }
+
+  private showTooltipAbove(key: string, bar: Element): void {
+    const rect = bar.getBoundingClientRect();
+    this.openKey.set(key);
+    this.tooltipAnchor.set({ x: rect.left + rect.width / 2, y: rect.top });
   }
 
   private showTooltip(key: string, event: MouseEvent): void {
