@@ -1,7 +1,7 @@
 import { Component, computed, input, signal } from '@angular/core';
 
-import { MatIconModule } from '@angular/material/icon';
 import { Amount } from '../../../../shared/components/amount/amount';
+import { IconTile } from '../../../../shared/components/icon-tile/icon-tile';
 import type { CategorySpendingBreakdown } from '../../models/category-spending-breakdown.model';
 import type { DonutSlice } from './donut-slice.model';
 
@@ -11,7 +11,7 @@ const CIRCUMFERENCE = 2 * Math.PI * 70;
   selector: 'app-spending-donut-chart',
   templateUrl: './spending-donut-chart.html',
   styleUrl: './spending-donut-chart.scss',
-  imports: [MatIconModule, Amount],
+  imports: [Amount, IconTile],
 })
 export class SpendingDonutChart {
   readonly data = input<CategorySpendingBreakdown[]>([]);

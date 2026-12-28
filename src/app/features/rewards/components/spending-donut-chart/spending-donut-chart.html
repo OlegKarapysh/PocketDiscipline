@@ -42,9 +42,7 @@
         (mouseenter)="setHovered(item.categoryId)"
         (mouseleave)="setHovered(null)"
       >
-        <div class="legend-swatch" [style.backgroundColor]="item.color">
-          <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
-        </div>
+        <app-icon-tile size="sm" [icon]="item.icon" [fill]="item.color" />
         <div class="legend-info">
           <span class="legend-name">{{ item.categoryName }}</span>
           <span class="legend-percent pd-num">{{ item.percentage }}%</span>

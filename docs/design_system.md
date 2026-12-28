@@ -151,22 +151,22 @@ If Sass reports an unknown token name, check the component's Styling tab on mate
 
 Use these before reaching for raw Material in a feature. A live gallery is at `/design-system`, registered in dev builds only (`app.routes.ts`). It also shows the colour roles in both schemes side by side, and the type, spacing, radius, icon, elevation and motion scales.
 
-| Component         | Selector                            | Inputs / outputs                                                        | Use                                               |
-| ----------------- | ----------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------- |
-| PageHeader        | `app-page-header`                   | `title`, `eyebrow?`; project `[pageActions]`                            | Top of every page. Replaces the old toolbar title |
-| SectionCard       | `app-section-card`                  | `heading?`, `actionLabel?`, `(action)`; project `[sectionTools]` + body | Any titled card block (Earnings, Up next…)        |
-| StatCard          | `app-stat-card`                     | `label`, `hint?`, `hintTone`; project the value                         | Small KPI tiles                                   |
-| Amount            | `app-amount`                        | `value`, `size` sm/md/lg/xl, `tone`, `showSign`, `unit` = ₴             | Every money value. Formats with uk-UA grouping    |
-| Badge             | `app-badge`                         | `tone` neutral/primary/reward/success/danger, `icon?`, `filledIcon`     | Status and reward pills                           |
-| IconTile          | `app-icon-tile`                     | `icon`, `tone` neutral/success, `fill?` (a category's colour), `label?` | The 40px icon square on a card or list row        |
-| StreakBadge       | `app-streak-badge`                  | `days`, `compact`                                                       | Streaks; shows "Start a streak today" at 0        |
-| SegmentedControl  | `app-segmented-control`             | `options`, `[(value)]`, `ariaLabel`, `fullWidth`                        | Period and view filters (2–4 options)             |
-| PeriodFilter      | `app-period-filter`                 | `filter`, `ariaLabel?`, `(filterChange)`                                | 7/14/30-day presets with custom date range picker |
-| BarChart          | `app-bar-chart`                     | `bars`, `scale`, `ariaLabel`, `legend?`                                 | Bar charts; the consumer aggregates and frames it |
-| EmptyState        | `app-empty-state`                   | `heading`, `message?`, `actionLabel?`, `actionIcon`, `(action)`         | Empty lists, with the mascot                      |
-| CelebrationDialog | via `CelebrationService.show(data)` | `title`, `subtitle?`, `amount?`, `canUndo?` → `'dismissed' \| 'undo'`   | Goal completed, streak milestones                 |
-| ConfirmDialog     | via `ConfirmService.ask(data)`      | unchanged API; `isDestructive` now paints the error colour              | Destructive confirmation                          |
-| BottomNav         | used by `Layout`                    | see Navigation                                                          | App shell only                                    |
+| Component         | Selector                            | Inputs / outputs                                                                      | Use                                                                        |
+| ----------------- | ----------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| PageHeader        | `app-page-header`                   | `title`, `eyebrow?`; project `[pageActions]`                                          | Top of every page. Replaces the old toolbar title                          |
+| SectionCard       | `app-section-card`                  | `heading?`, `actionLabel?`, `(action)`; project `[sectionTools]` + body               | Any titled card block (Earnings, Up next…)                                 |
+| StatCard          | `app-stat-card`                     | `label`, `hint?`, `hintTone`; project the value                                       | Small KPI tiles                                                            |
+| Amount            | `app-amount`                        | `value`, `size` sm/md/lg/xl, `tone`, `showSign`, `unit` = ₴                           | Every money value. Formats with uk-UA grouping                             |
+| Badge             | `app-badge`                         | `tone` neutral/primary/reward/success/danger, `icon?`, `filledIcon`                   | Status and reward pills                                                    |
+| IconTile          | `app-icon-tile`                     | `icon`, `tone` neutral/success, `size` sm/md, `fill?` (a category's colour), `label?` | The icon square on a card or list row, 40px; `sm` (28px) in a chart legend |
+| StreakBadge       | `app-streak-badge`                  | `days`, `compact`                                                                     | Streaks; shows "Start a streak today" at 0                                 |
+| SegmentedControl  | `app-segmented-control`             | `options`, `[(value)]`, `ariaLabel`, `fullWidth`                                      | Period and view filters (2–4 options)                                      |
+| PeriodFilter      | `app-period-filter`                 | `filter`, `ariaLabel?`, `(filterChange)`                                              | 7/14/30-day presets with custom date range picker                          |
+| BarChart          | `app-bar-chart`                     | `bars`, `scale`, `ariaLabel`, `legend?`                                               | Bar charts; the consumer aggregates and frames it                          |
+| EmptyState        | `app-empty-state`                   | `heading`, `message?`, `actionLabel?`, `actionIcon`, `(action)`                       | Empty lists, with the mascot                                               |
+| CelebrationDialog | via `CelebrationService.show(data)` | `title`, `subtitle?`, `amount?`, `canUndo?` → `'dismissed' \| 'undo'`                 | Goal completed, streak milestones                                          |
+| ConfirmDialog     | via `ConfirmService.ask(data)`      | unchanged API; `isDestructive` now paints the error colour                            | Destructive confirmation                                                   |
+| BottomNav         | used by `Layout`                    | see Navigation                                                                        | App shell only                                                             |
 
 Rules:
 

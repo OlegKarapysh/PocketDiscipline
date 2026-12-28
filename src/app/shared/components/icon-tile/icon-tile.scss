@@ -14,6 +14,16 @@
   @include t.icon-size(lg);
 }
 
+:host(.tile.size-sm) {
+  width: 28px;
+  height: 28px;
+  border-radius: t.radius(xs);
+
+  .mat-icon {
+    @include t.icon-size(xs);
+  }
+}
+
 :host(.tone-neutral) {
   background-color: var(--mat-sys-outline);
   color: var(--pd-sys-on-category);

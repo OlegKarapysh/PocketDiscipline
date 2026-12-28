@@ -86,21 +86,6 @@
       background-color: var(--mat-sys-surface-container);
     }
 
-    .legend-swatch {
-      width: 28px;
-      height: 28px;
-      border-radius: t.radius(xs);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--pd-sys-on-category);
-      flex-shrink: 0;
-
-      mat-icon {
-        @include t.icon-size(xs);
-      }
-    }
-
     .legend-info {
       display: flex;
       flex-direction: column;
