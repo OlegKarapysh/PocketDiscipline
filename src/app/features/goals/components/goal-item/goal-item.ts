@@ -6,9 +6,10 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Goal } from '../../../../core/models/goal.model';
 import { GOAL_STATUS } from '../../../../core/models/goal.model';
 import { Amount } from '../../../../shared/components/amount/amount';
+import { IconTile } from '../../../../shared/components/icon-tile/icon-tile';
 
 @Component({
-  imports: [MatCardModule, MatButtonModule, MatIconModule, Amount],
+  imports: [MatCardModule, MatButtonModule, MatIconModule, Amount, IconTile],
   selector: 'app-goal-item',
   styleUrl: './goal-item.scss',
   templateUrl: './goal-item.html',

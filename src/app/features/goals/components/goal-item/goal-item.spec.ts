@@ -65,6 +65,7 @@ describe('GoalItem', () => {
 
     expect(buttons()).toHaveLength(1);
     expect(element().querySelector('mat-card')?.classList.contains('completed')).toBe(true);
+    expect(element().querySelector('[aria-label="Completed"]')).not.toBeNull();
     button('Undo').click();
 
     expect(undone).toEqual(['g-1']);
@@ -74,5 +75,6 @@ describe('GoalItem', () => {
     await show(activeGoal);
 
     expect(element().querySelector('mat-card')?.classList.contains('completed')).toBe(false);
+    expect(element().querySelector('[aria-label="Completed"]')).toBeNull();
   });
 });

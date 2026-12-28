@@ -1,16 +1,12 @@
 @use '@angular/material' as mat;
 @use '../../../../../styles/tokens' as t;
 
-.goal-card {
-  transition: opacity 0.3s ease;
-
-  &.completed {
-    opacity: 0.65;
-  }
-}
-
 .title {
   @include t.card-title;
+}
+
+.completed .title {
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .reward {

@@ -74,7 +74,7 @@ The app is used on phones and on wide desktop windows alike, and every screen ha
 - **Cards:** 20px corners and outlined style come from the theme. Pad them with `t.card-padding` or `app-section-card`. Don't put a card inside a card.
 - **Hierarchy on a card:** title (`title-medium`, weight 600), then meta (`label-large`, `on-surface-variant`), then actions last and full width on mobile.
 - **Hero:** only the balance card uses the primary-filled treatment. Don't add a second hero on the same screen.
-- **Lists of completed items:** compact rows with a success icon tile (`--pd-sys-success-container`), placed after the pending items.
+- **Lists of completed items:** compact rows with `<app-icon-tile icon="check_circle" tone="success" label="Completed" />` and the title in `on-surface-variant`, placed after the pending items.
 - **Charts:** draw them with `app-bar-chart`, which owns the axes, labels and tooltip. Bars use `--mat-sys-primary` (tasks and focus) and `--pd-sys-reward` (goals). Axes and labels use `.pd-num` in `on-surface-variant`. No gridline colours outside the tokens.
 - **Mascot** (`icons/icon-192x192.png`): only in `app-empty-state` and the celebration dialog.
 
