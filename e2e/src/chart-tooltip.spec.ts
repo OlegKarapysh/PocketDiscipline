@@ -62,7 +62,7 @@ async function scrollBarToFloor(bar: Locator): Promise<void> {
   });
 }
 
-// The foot of the bar, relative to its group: the stacked segments cover the hit box above it.
+// The foot of the bar, relative to its group: the lowest point a tooltip can open from.
 async function barFoot(bar: Locator): Promise<{ x: number; y: number }> {
   const group = await bar.boundingBox();
   const hitbox = await bar.locator('.bar-hitbox').boundingBox();
