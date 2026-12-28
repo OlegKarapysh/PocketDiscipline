@@ -29,6 +29,11 @@
 - Q: Alert while the app is closed (the Background Behavior answer of 2026-08-26 promised one) → A: Not possible without a push server, which this app does not have. The alert comes only while the app is open, in front or in the background; a session that ends while the app is closed is completed and paid on the next open. See `research.md`
 - Q: How does the user learn that? → A: A short note in the timer card while a session runs, the moment they would leave the app
 
+### Session 2026-12-28
+
+- Q: How does the user see at a glance how much of a session is left? → A: A ring around the time shows the share that is left and empties as the session runs
+- Q: Should the ring also show before a session starts? → A: No. It would always be full, and with the settings below it the card would no longer leave room for the Today card on the first screen of the smallest phone (SC-004)
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Start and Complete a Pomodoro (Priority: P1)
@@ -78,6 +83,7 @@ As a user on a phone, I want the timer, its settings and the start button groupe
 5. **Given** a work session of 50 minutes is configured, **When** the user looks at the start button, **Then** it shows the reward that session will pay at the current rates, and the reward changes as soon as the duration or engagement type changes.
 6. **Given** a session is running, **When** the user looks at the card, **Then** the settings are replaced by a single line naming the running session's engagement type and duration, and the stop button is in the start button's place, styled as a destructive action.
 7. **Given** a session is running, **When** the user looks at the card, **Then** a one-line note says to leave the app open to get the alert at the end. No note shows when no session is running.
+8. **Given** a session is running, **When** the user looks at the timer, **Then** the time is inside a ring that shows how much of the session is left. No ring shows when no session is running.
 
 ---
 
@@ -122,6 +128,7 @@ As a user on a phone, I want the timer, its settings and the start button groupe
 - **FR-014**: The floating quick actions button MUST NOT cover any control or figure on the Pomodoro page's first screen, before it is scrolled. Content may scroll beneath the button, as on every other page, but scrolled to the bottom nothing is left under it, so every control and figure can be brought clear of it.
 - **FR-015**: On a phone, the start button MUST span the card's full width. At desktop widths (1280px and wider), the card MUST leave room beside it for the statistics of spec 013-pomodoro-stats.
 - **FR-016**: While a session is running, the card MUST tell the user, in a note above the stop button that takes one line on a phone, to leave the app open to get the alert at the end.
+- **FR-017**: While a session is running, the remaining time MUST be shown inside a ring whose filled part is the share of the session that is left. The longest time (120:00) MUST fit inside the ring. When no session is running, no ring shows.
 
 ### Key Entities
 
@@ -134,7 +141,7 @@ As a user on a phone, I want the timer, its settings and the start button groupe
 - **SC-001**: Users can successfully start, run, and complete a Pomodoro timer without errors.
 - **SC-002**: Reward balance correctly increases by the exact calculated amount upon timer completion.
 - **SC-003**: The timer runs accurately in relation to real-world time.
-- **SC-004**: On a 360 × 640 px phone screen, the timer card fits on the first screen of the Pomodoro page with room left below it for the Today card of spec 013-pomodoro-stats.
+- **SC-004**: On a 360 × 640 px phone screen, the timer card fits on the first screen of the Pomodoro page, before and during a session, with room left below it for the Today card of spec 013-pomodoro-stats.
 - **SC-005**: Any duration in the range can be configured with taps only, and the keyboard never opens on the Pomodoro page.
 - **SC-006**: The Pomodoro page passes the responsive layout audit at every reference width from 360px to 1920px, in light and dark themes.
 

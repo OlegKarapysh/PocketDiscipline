@@ -157,6 +157,44 @@ test.describe('Pomodoro on a phone', () => {
     }
   }
 
+  // SC-004: room under the timer card for the Today card, on the first screen.
+  async function expectRoomForToday(page: Page): Promise<void> {
+    const card = await page
+      .locator('app-section-card')
+      .filter({ has: page.locator('app-timer-display') })
+      .boundingBox();
+    const nav = await page.locator('app-bottom-nav').boundingBox();
+    if (!card || !nav) throw new Error('The page did not render');
+    expect(card.y + card.height + TODAY_CARD_ROOM).toBeLessThanOrEqual(nav.y);
+  }
+
+  test('should count down inside a ring that fits the longest time and the first screen', async ({ page }) => {
+    await page.clock.install({ time: new Date(2026, 9, 30, 10) });
+    await page.goto('pomodoro');
+    const start = page.getByRole('button', { name: /^Start/ });
+    await expect(start).toBeEnabled();
+    const ring = page.locator('app-timer-display app-progress-ring');
+    await expect(ring).toHaveCount(0);
+
+    const increase = page.getByRole('button', { name: 'Increase duration' });
+    for (let minutes = 25; minutes < 120; minutes += 5) {
+      await increase.click();
+    }
+    await start.click();
+    await expect(ring).toHaveText('120:00');
+    await expectRoomForToday(page);
+
+    // Each corner of the time stays clear of the 8px stroke.
+    const [circle, time] = await Promise.all([ring.boundingBox(), ring.locator('.time').boundingBox()]);
+    if (!circle || !time) throw new Error('The ring did not render');
+    const corner = Math.hypot(time.width / 2, time.height / 2);
+    expect(corner).toBeLessThan(circle.width / 2 - 8);
+
+    await page.clock.fastForward('30:00');
+    await expect(ring).toHaveText('90:00');
+    await expect(ring.locator('mat-progress-spinner')).toHaveAttribute('aria-valuenow', '75');
+  });
+
   test('should set up, start and stop a session with taps only', async ({ page }) => {
     await page.goto('pomodoro');
     const start = page.getByRole('button', { name: /^Start/ });
@@ -169,10 +207,9 @@ test.describe('Pomodoro on a phone', () => {
     }
     const header = await page.locator('app-page-header').boundingBox();
     const cardBox = await card.boundingBox();
-    const nav = await page.locator('app-bottom-nav').boundingBox();
-    if (!header || !cardBox || !nav) throw new Error('The page did not render');
+    if (!header || !cardBox) throw new Error('The page did not render');
     expect(cardBox.y - (header.y + header.height)).toBeLessThanOrEqual(24);
-    expect(cardBox.y + cardBox.height + TODAY_CARD_ROOM).toBeLessThanOrEqual(nav.y);
+    await expectRoomForToday(page);
 
     // Scenario 2: both types side by side, one tap, no list.
     const work = page.getByRole('radio', { name: 'Work' });
