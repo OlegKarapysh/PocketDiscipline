@@ -12,9 +12,7 @@
     @for (category of categories(); track category.id) {
       <div class="category-row">
         <div class="category-main">
-          <div class="category-icon-box" [style.backgroundColor]="category.color">
-            <mat-icon>{{ category.icon }}</mat-icon>
-          </div>
+          <app-icon-tile [icon]="category.icon" [fill]="category.color" />
           <span class="category-name">{{ category.name }}</span>
           @if (category.isProtected) {
             <app-badge tone="primary" icon="lock">Protected</app-badge>

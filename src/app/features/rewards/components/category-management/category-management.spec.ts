@@ -120,7 +120,7 @@ describe('CategoryManagement', () => {
     expect(
       Array.from(element().querySelectorAll<HTMLElement>('.category-row'), (listed) => [
         listed.querySelector('.category-name')?.textContent,
-        listed.querySelector<HTMLElement>('.category-icon-box')?.style.backgroundColor,
+        listed.querySelector<HTMLElement>('app-icon-tile')?.style.backgroundColor,
         listed.querySelector('app-badge')?.textContent.replace('lock', '').trim(),
       ]),
     ).toEqual([

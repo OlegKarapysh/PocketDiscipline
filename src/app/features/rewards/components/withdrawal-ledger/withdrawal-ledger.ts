@@ -18,6 +18,7 @@ import { ConfirmService } from '../../../../shared/services/confirm.service';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 import { Amount } from '../../../../shared/components/amount/amount';
 import { Badge } from '../../../../shared/components/badge/badge';
+import { IconTile } from '../../../../shared/components/icon-tile/icon-tile';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 import { MONEY_FORMAT } from '../../../../shared/constants/money-format.const';
 import { UNCATEGORIZED_LABEL } from '../../constants/uncategorized-label.const';
@@ -38,6 +39,7 @@ const EMPTY_FILTER_FORM = { searchQuery: '', categoryId: '', startDate: '', endD
     MatTooltipModule,
     Amount,
     Badge,
+    IconTile,
     EmptyState,
   ],
 })

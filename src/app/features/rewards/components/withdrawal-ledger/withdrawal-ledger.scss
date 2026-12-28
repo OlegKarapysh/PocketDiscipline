@@ -78,22 +78,6 @@
     gap: t.space(4);
     min-width: 0;
 
-    .category-indicator {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 44px;
-      height: 44px;
-      border-radius: t.radius(sm);
-      background: var(--mat-sys-outline);
-      color: var(--pd-sys-on-category);
-      flex-shrink: 0;
-
-      mat-icon {
-        @include t.icon-size(lg);
-      }
-    }
-
     .item-details {
       display: flex;
       flex-direction: column;

@@ -9,6 +9,7 @@ import type { RewardItem } from '../../../../core/models/reward.model';
 import type { RewardCategory } from '../../../../core/models/reward-category.model';
 import { Amount } from '../../../../shared/components/amount/amount';
 import { Badge } from '../../../../shared/components/badge/badge';
+import { IconTile } from '../../../../shared/components/icon-tile/icon-tile';
 import { UNCATEGORIZED_LABEL } from '../../constants/uncategorized-label.const';
 
 @Component({
@@ -22,6 +23,7 @@ import { UNCATEGORIZED_LABEL } from '../../constants/uncategorized-label.const';
     MatMenuModule,
     Amount,
     Badge,
+    IconTile,
   ],
   templateUrl: './reward-card.html',
   styleUrl: './reward-card.scss',

@@ -48,9 +48,7 @@
         @for (row of rows; track row.withdrawal.id) {
           <div class="ledger-item">
             <div class="item-left">
-              <div class="category-indicator" [style.backgroundColor]="row.color">
-                <mat-icon aria-hidden="true">{{ row.icon }}</mat-icon>
-              </div>
+              <app-icon-tile class="category-indicator" [icon]="row.icon" [fill]="row.color" />
               <div class="item-details">
                 <span class="item-title">{{ row.withdrawal.title }}</span>
                 <div class="item-meta">

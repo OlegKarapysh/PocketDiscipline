@@ -46,22 +46,6 @@
   min-width: 0;
 }
 
-// The fill is the category's own colour (user data, bound in the template).
-.category-icon-box {
-  width: 36px;
-  height: 36px;
-  border-radius: t.radius(sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--pd-sys-on-category);
-  flex-shrink: 0;
-
-  mat-icon {
-    @include t.icon-size(md);
-  }
-}
-
 .category-name {
   font: var(--mat-sys-body-large);
   font-weight: 600;

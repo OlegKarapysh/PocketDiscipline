@@ -29,22 +29,6 @@
   }
 }
 
-// The fill is the category's own colour (user data, bound in the template); outline shows when there is none.
-.category-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: t.radius(md);
-  background-color: var(--mat-sys-outline);
-  color: var(--pd-sys-on-category);
-
-  mat-icon {
-    @include t.icon-size(lg);
-  }
-}
-
 .card-title {
   @include t.card-title;
 }
