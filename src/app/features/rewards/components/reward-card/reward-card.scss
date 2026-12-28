@@ -12,7 +12,6 @@
   }
 
   &.is-claimed {
-    opacity: 0.85;
     @include mat.card-overrides(
       (
         outlined-container-color: var(--mat-sys-surface-container-low),
@@ -48,6 +47,10 @@
 
 .card-title {
   @include t.card-title;
+}
+
+.is-claimed .card-title {
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .card-subtitle {

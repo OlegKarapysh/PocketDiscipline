@@ -41,7 +41,7 @@ html {
       on-tertiary: light-dark(#ffffff, #2b1d05),
       tertiary-container: light-dark(#fcefd9, #3a2d18),
       on-tertiary-container: light-dark(#9a5a06, #f4bf6f),
-      error: light-dark(#c94a40, #ee8378),
+      error: light-dark(#c2443a, #ee8378),
       on-error: light-dark(#ffffff, #3d0f0b),
       error-container: light-dark(#fbe5e2, #3d1f1c),
       on-error-container: light-dark(#8f2a22, #f7b2aa),
@@ -73,7 +73,7 @@ html {
 
   // App extension tokens: roles Material 3 has no slot for.
   --pd-sys-reward: light-dark(#e39526, #f0ad4e);
-  --pd-sys-success: light-dark(#2e8f64, #5ec797);
+  --pd-sys-success: light-dark(#267a55, #5ec797);
   --pd-sys-success-container: light-dark(#dff3e9, #1b3629);
   // Icons and marks drawn on a user-chosen category colour. Category colours are mid-tone in both modes.
   --pd-sys-on-category: #fff;

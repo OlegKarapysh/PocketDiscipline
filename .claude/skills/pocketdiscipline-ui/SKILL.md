@@ -30,6 +30,7 @@ If this skill and `docs/design_system.md` disagree, the doc wins. Fix the skill 
 - **Icons** are `<mat-icon>` with Material Symbols Rounded ligature names. Add `.pd-icon-filled` for active or selected states. No emoji, no inline SVG icons.
 - **No `color="primary|warn|accent"`.** Material 3 ignores it. Primary is already the default. For destructive actions, use a local `mat.button-overrides` with `--mat-sys-error` (see `confirm-dialog.scss`).
 - **No `::ng-deep`, no inline `style=""`.** To restyle one Material instance, `@include mat.<component>-overrides((...))` inside the host selector.
+- **Do not fade text with `opacity`.** Quieter text is `on-surface-variant`. A colour on a new background gets its pair in `scripts/check-contrast.mjs`.
 - **Touch targets are at least 44px.** Material buttons already meet this through the theme. Check anything custom.
 - **No new colours, fonts or radii.** If a design needs one, stop and ask the user. If it's approved, add it to `src/styles.scss`, `_tokens.scss` or (for a font) `_fonts.scss`, and to `docs/design_system.md`, in the same change.
 
@@ -86,7 +87,7 @@ Everything must work in both schemes without extra code. If you think you need a
 
 ## Before you finish
 
-- [ ] `npm run lint` passes. It includes `scripts/check-ui.mjs`; the Enforcement section of `docs/design_system.md` lists what it checks. To check only the files you touched, run `node scripts/check-ui.mjs <file...>`.
+- [ ] `npm run lint` passes. It includes `scripts/check-ui.mjs` and `scripts/check-contrast.mjs`; the Enforcement section of `docs/design_system.md` lists what it checks. To check only the files you touched, run `node scripts/check-ui.mjs <file...>`.
 - [ ] Never "fix" the UI check by editing `scripts/ui-baseline.json` by hand. The baseline may only shrink. Run `node scripts/check-ui.mjs --update-baseline` only after _removing_ violations.
 - [ ] `npm run e2e` passes. It includes the layout audit (`e2e/src/layout-audit.spec.ts`). Whatever you added that has its own layout or shows user data is registered in it, and its `KNOWN_GAPS` did not grow: "Verifying" in `docs/design_system.md` says what goes where.
 - [ ] You looked at the screen at 360px and at 1280px, in light and dark: `LAYOUT_AUDIT_SCREENSHOTS=1 npx playwright test layout-audit` writes the screenshots to `test-results/layout-audit/`. The audit cannot judge touch targets, hover-only behaviour or how well a wide screen is used.

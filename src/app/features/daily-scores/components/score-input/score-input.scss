@@ -183,7 +183,6 @@
 .readonly-score-max {
   font: var(--mat-sys-body-small);
   @include t.numeric;
-  opacity: 0.7;
 }
 
 .readonly-details {
