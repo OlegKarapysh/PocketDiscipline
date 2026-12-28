@@ -1,6 +1,9 @@
 import type { BarChartScale } from '../components/bar-chart/bar-chart-scale.model';
 
-/** A scale that tops out at the next multiple of `step` above `most`, with a label at each of its `divisions`. */
+/**
+ * A scale that tops out at the first multiple of `step` that `most` fits under, with a label at each of its
+ * `divisions`. `step` has to be a multiple of `divisions`, or the labels come out as fractions.
+ */
 export function roundedScale(
   most: number,
   step: number,
