@@ -222,7 +222,7 @@ Titles, names and notes are data. A layout has to survive the longest value a fo
 ### Touch and pointer
 
 - **Touch targets are 44px at every width.** A tablet shows the desktop layout and is still touched with a finger.
-- **Nothing depends on hover.** Whatever a hover reveals (a chart value, a tooltip) is also reachable by tap and by keyboard focus, and the copy does not say "hover". The spending trend chart's "Hover over a bar" hint is the anti-example: there is no hover on a phone.
+- **Nothing depends on hover.** Whatever a hover reveals (a chart value, a tooltip) is also reachable by tap and by keyboard focus, and the copy does not say "hover".
 - **Text sets the height.** Anything that holds text takes `min-height`, never `height`: a label can wrap to two lines on a phone, and the user can raise the font size.
 - **Fixed elements belong to the shell.** The bottom nav sits outside the scrolling area and accounts for `env(safe-area-inset-*)`. A page never adds its own fixed or sticky bar.
 

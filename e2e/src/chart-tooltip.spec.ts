@@ -49,6 +49,15 @@ const ROWS: Rows = {
     rewardEarned: 13,
     completedAt: at(date),
   })),
+  // The first and last of the last 30 days. Seven digits make the spending tooltip at its widest.
+  withdrawals: ['2026-09-30', '2026-10-29'].map((date) => ({
+    id: `withdrawal-${date}`,
+    title: 'New laptop',
+    amount: 9_999_999,
+    categoryId: 'gone',
+    date,
+    timestamp: at(date),
+  })),
 };
 
 // Put the bar's foot at the bottom edge of the scrollable area.
@@ -80,10 +89,31 @@ async function expectOnScreen(page: Page, element: Locator): Promise<void> {
   expect(box.y + box.height, 'bottom edge').toBeLessThanOrEqual(viewport.height);
 }
 
-const CHARTS = [
-  { name: 'earnings', path: 'dashboard', selector: 'app-earnings-chart' },
-  { name: 'scores', path: 'daily-scores', selector: 'app-scores-chart' },
-  { name: 'pomodoro', path: 'pomodoro', selector: 'app-pomodoro-history-chart' },
+interface ChartCase {
+  name: string;
+  path: string;
+  selector: string;
+  barCount: number;
+  // What the tooltips of the first and the last bar name.
+  ends: string[];
+  open?: (page: Page) => Promise<void>;
+}
+
+const CHARTS: ChartCase[] = [
+  { name: 'earnings', path: 'dashboard', selector: 'app-earnings-chart', barCount: 7, ends: DAYS },
+  { name: 'scores', path: 'daily-scores', selector: 'app-scores-chart', barCount: 7, ends: DAYS },
+  { name: 'pomodoro', path: 'pomodoro', selector: 'app-pomodoro-history-chart', barCount: 7, ends: DAYS },
+  {
+    name: 'spending',
+    path: 'rewards',
+    selector: 'app-spending-trend-chart',
+    barCount: 30,
+    ends: ['30 Sep', '29 Oct'],
+    open: async (page) => {
+      await page.getByRole('tab', { name: /Analytics/ }).click();
+      await page.getByRole('radio', { name: 'Last 30 days' }).click();
+    },
+  },
 ];
 
 const BARS = [
@@ -109,9 +139,10 @@ test.describe('Chart tooltip on a phone-width screen', () => {
     for (const bar of BARS) {
       test(`should keep the ${chart.name} tooltip on screen for the ${bar.name} bar`, async ({ page }) => {
         await page.goto(chart.path);
+        await chart.open?.(page);
         const chartElement = page.locator(chart.selector);
         const bars = chartElement.locator('.chart-bar-group');
-        await expect(bars).toHaveCount(7);
+        await expect(bars).toHaveCount(chart.barCount);
 
         await scrollBarToFloor(bars.nth(bar.index));
         await bars.nth(bar.index).hover({ position: await barFoot(bars.nth(bar.index)) });
@@ -134,16 +165,17 @@ test.describe('Chart tooltip on a touch screen', () => {
   for (const chart of CHARTS) {
     test(`should open the ${chart.name} tooltip with one tap and close it with another`, async ({ page }) => {
       await page.goto(chart.path);
+      await chart.open?.(page);
       const chartElement = page.locator(chart.selector);
       const bars = chartElement.locator('.chart-bar-group');
       const tooltip = chartElement.locator('.chart-tooltip');
-      await expect(bars).toHaveCount(7);
+      await expect(bars).toHaveCount(chart.barCount);
 
       await bars.last().tap({ position: await barFoot(bars.last()) });
-      await expect(tooltip).toContainText(DAYS[1]);
+      await expect(tooltip).toContainText(chart.ends[1]);
 
       await bars.first().tap({ position: await barFoot(bars.first()) });
-      await expect(tooltip).toContainText(DAYS[0]);
+      await expect(tooltip).toContainText(chart.ends[0]);
 
       await bars.first().tap({ position: await barFoot(bars.first()) });
       await expect(tooltip).toBeHidden();
