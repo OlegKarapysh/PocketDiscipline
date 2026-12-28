@@ -112,7 +112,7 @@ Keyboard focus is a 2px primary ring, and `styles.scss` draws it everywhere: aro
 | Primary button     | `mat-flat-button`                                                                                                    |
 | Tonal button       | `matButton="tonal"`                                                                                                  |
 | Outline / text     | `mat-stroked-button` / `mat-button`                                                                                  |
-| Destructive action | `class="pd-danger"` on any Material button, icon button or `mat-menu-item`                                           |
+| Destructive action | `class="pd-danger"` on a flat, outlined, text or icon button, or a `mat-menu-item`                                   |
 | Card               | `mat-card appearance="outlined"` (default elevated is also restyled flat-white)                                      |
 | Hero balance card  | `mat-card` + local `mat.card-overrides` (see `balance-widget.scss`)                                                  |
 | Difficulty buttons | `mat-stroked-button.pd-difficulty` with an `app-amount size="sm" tone="reward" [showSign]="true"` as the second line |
@@ -149,7 +149,7 @@ If Sass reports an unknown token name, check the component's Styling tab on mate
 
 ## Core components (`src/app/shared/components`)
 
-Use these before reaching for raw Material in a feature. A live gallery is at `/design-system`, registered in dev builds only (`app.routes.ts`). It also shows the colour roles in both schemes side by side, and the type, spacing, radius, icon, elevation and motion scales.
+Use these before reaching for raw Material in a feature. A live gallery is at `/design-system`, registered in dev builds only (`app.routes.ts`). It also shows the main colour roles in both schemes side by side, and the type, spacing, radius, icon, elevation and motion scales.
 
 | Component         | Selector                            | Inputs / outputs                                                                      | Use                                                                        |
 | ----------------- | ----------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -278,4 +278,4 @@ Titles, names and notes are data. A layout has to survive the longest value a fo
 - **Claude Code:** `.claude/settings.json` runs the check after every edit under `src/app` and again before Claude ends a turn, denies edits to the baseline, and asks before `check-ui.mjs` changes. `.claude/rules/design-system.md` points Claude at the UI skill when it reads a UI file.
 - **Contrast:** `scripts/check-contrast.mjs` runs beside it in `npm run lint:ui` and has no baseline: every pair passes. See [Contrast](#contrast).
 - **Layout** is checked separately, by the layout audit in `npm run e2e`: see [Verifying](#verifying).
-- **Not checked:** dark mode, copy, touch targets, hover-only behaviour, and colour roles such as amber meaning "earned". Those stay with the skill's checklist and review.
+- **Not checked:** how a screen looks in dark mode, copy, touch targets, hover-only behaviour, and colour roles such as amber meaning "earned". Those stay with the skill's checklist and review.

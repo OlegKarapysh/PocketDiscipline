@@ -274,7 +274,8 @@ body {
   }
 }
 
-// A destructive action, on any Material button or menu item: <button mat-button class="pd-danger">
+// A destructive action, on a flat, outlined, text or icon button or a menu item:
+// <button mat-button class="pd-danger">
 .pd-danger {
   $ripple: color-mix(
     in srgb,
