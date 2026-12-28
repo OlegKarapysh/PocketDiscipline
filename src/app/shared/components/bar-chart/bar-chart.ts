@@ -1,6 +1,5 @@
 import { Component, computed, input, signal } from '@angular/core';
 import { Amount } from '../amount/amount';
-import { AXIS_CHAR_WIDTH } from '../../constants/chart-axis.const';
 import { FloatAt } from '../../directives/float-at';
 import { ObserveWidth } from '../../directives/observe-width';
 import type { ChartGridLine } from '../../models/chart-grid-line.model';
@@ -13,6 +12,11 @@ import type { BarChartScale } from './bar-chart-scale.model';
 // width it assumes until that first measurement arrives.
 const INITIAL_WIDTH = 600;
 const VIEWBOX_HEIGHT = 260;
+// Axis labels are 11px Geist Mono (label-small on .pd-num). Every glyph, digits, spaces and ₴ alike,
+// advances 0.6em, which is 6.6px, so a label's rendered width follows from its length. Chromium on
+// Linux places glyphs on whole pixels, which makes that 7px: the room a label is given has to cover it,
+// or the longest labels are clipped there while they fit on Windows.
+const AXIS_CHAR_WIDTH = 7;
 const Y_AXIS_LABEL_GAP = 5;
 const X_LABEL_GAP = 9;
 // Fewer bars than this are drawn as wide as this many would be: a lone bar would otherwise be a block
