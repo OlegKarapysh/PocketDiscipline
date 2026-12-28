@@ -13,7 +13,7 @@
       <button mat-icon-button type="button" (click)="edit.emit(goal())" aria-label="Edit">
         <mat-icon>edit</mat-icon>
       </button>
-      <button mat-icon-button type="button" class="delete" (click)="delete.emit(goal().id)" aria-label="Delete">
+      <button mat-icon-button type="button" class="pd-danger" (click)="delete.emit(goal().id)" aria-label="Delete">
         <mat-icon>delete</mat-icon>
       </button>
       <button mat-flat-button type="button" class="complete" (click)="complete.emit(goal().id)">

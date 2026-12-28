@@ -1,4 +1,3 @@
-@use '@angular/material' as mat;
 @use '../../../../../styles/tokens' as t;
 
 .withdrawal-ledger {
@@ -114,13 +113,5 @@
     gap: t.space(2);
     flex-shrink: 0;
     margin-left: auto;
-
-    .revert-button {
-      @include mat.icon-button-overrides(
-        (
-          icon-color: var(--mat-sys-error),
-        )
-      );
-    }
   }
 }

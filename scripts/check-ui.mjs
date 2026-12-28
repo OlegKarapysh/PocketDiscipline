@@ -54,6 +54,11 @@ const SCSS_RULES = [
     /(?:^|[\s;{])outline(?:-[a-z]+)?\s*:/g,
     'styles.scss draws the focus ring; to move it inside the edge, @include t.focus-ring($inset: true)',
   ],
+  [
+    'raw-danger',
+    /(?:\b(?:text|filled|outlined|tonal|protected)-[\w-]*|\bicon-)color\s*:\s*var\(--mat-sys-error\)/g,
+    'Put class="pd-danger" on the button or menu item',
+  ],
   ['raw-font-family', /font-family\s*:/g, 'Use Material type roles or t.numeric'],
   [
     'raw-font-size',

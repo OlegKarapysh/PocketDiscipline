@@ -1,4 +1,3 @@
-@use '@angular/material' as mat;
 @use '../../../../../styles/tokens' as t;
 
 .title {
@@ -18,12 +17,4 @@
 .actions {
   flex-wrap: wrap;
   gap: t.space(1);
-}
-
-.delete {
-  @include mat.icon-button-overrides(
-    (
-      icon-color: var(--mat-sys-error),
-    )
-  );
 }

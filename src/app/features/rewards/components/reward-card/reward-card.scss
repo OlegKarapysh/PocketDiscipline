@@ -115,14 +115,6 @@
   }
 }
 
-.delete-item {
-  color: var(--mat-sys-error);
-
-  mat-icon {
-    color: var(--mat-sys-error);
-  }
-}
-
 .card-actions {
   padding: t.space(2) t.space(4) t.space(4);
 }

@@ -63,12 +63,4 @@
   .edit-button {
     color: var(--mat-sys-on-surface-variant);
   }
-
-  .delete-button {
-    color: var(--mat-sys-error);
-
-    &:disabled {
-      color: var(--mat-sys-outline);
-    }
-  }
 }

@@ -253,6 +253,7 @@ Titles, names and notes are data. A layout has to survive the longest value a fo
 | `raw-shadow`                            | A `box-shadow` other than an elevation token or `none`                         | `var(--pd-sys-elevation-1)`, `var(--pd-sys-elevation-2)`  |
 | `raw-motion`                            | `transition` or `animation` in a component                                     | `t.transition()`                                          |
 | `raw-outline`                           | `outline` in a component, `none` included                                      | Nothing: `styles.scss` draws it. `t.focus-ring()`         |
+| `raw-danger`                            | A Material button or icon token set to the error colour                        | `class="pd-danger"`                                       |
 | `raw-font-family`                       | `font-family` in a component                                                   | Type roles, `t.numeric`                                   |
 | `raw-font-size`                         | A px or rem size in `font-size` or `font`                                      | Type roles, `t.numeric-size()`, `t.icon-size()`           |
 | `local-token`                           | A `$variable` or `--custom-property` defined in a component                    | Ask, then add it to `styles.scss` or `_tokens.scss`       |
