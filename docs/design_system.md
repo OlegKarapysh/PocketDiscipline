@@ -246,31 +246,31 @@ Titles, names and notes are data. A layout has to survive the longest value a fo
 
 `scripts/check-ui.mjs` runs in `npm run lint`, after the skills check and before Prettier and ESLint. It records legacy violations per file and rule in `scripts/ui-baseline.json`, and fails any file that gains one. The baseline may only shrink.
 
-| Rule                                    | Fails on                                                                       | Use instead                                               |
-| --------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| `raw-hex`, `raw-rgb`, `raw-named-color` | Literal colours in styles or templates                                         | `var(--mat-sys-*)`, `var(--pd-sys-*)`                     |
-| `var-fallback`                          | `var(--token, fallback)`                                                       | The token alone                                           |
-| `raw-media`                             | `@media`                                                                       | `t.up()`, `t.down()`                                      |
-| `raw-radius`                            | `border-radius` in px                                                          | `t.radius()`                                              |
-| `raw-spacing`                           | px, rem or em in `padding`, `margin`, `gap`                                    | `t.space()`                                               |
-| `raw-shadow`                            | A `box-shadow` other than an elevation token or `none`                         | `var(--pd-sys-elevation-1)`, `var(--pd-sys-elevation-2)`  |
-| `raw-motion`                            | `transition` or `animation` in a component                                     | `t.transition()`                                          |
-| `raw-outline`                           | `outline` in a component, `none` included                                      | Nothing: `styles.scss` draws it. `t.focus-ring()`         |
-| `raw-danger`                            | A Material button or icon token set to the error colour                        | `class="pd-danger"`                                       |
-| `raw-font-family`                       | `font-family` in a component                                                   | Type roles, `t.numeric`                                   |
-| `raw-font-size`                         | A px or rem size in `font-size` or `font`                                      | Type roles, `t.numeric-size()`, `t.icon-size()`           |
-| `local-token`                           | A `$variable` or `--custom-property` defined in a component                    | Ask, then add it to `styles.scss` or `_tokens.scss`       |
-| `ng-deep`                               | `::ng-deep`                                                                    | `mat.<component>-overrides`                               |
-| `hand-formatted-money`                  | `{{ x }} ₴`, `₴ {{ x }}`, `\| currency`                                        | `app-amount`                                              |
-| `m2-color-attr`, `m2-button`            | `color="primary"` and friends, `mat-raised-button`                             | Theme defaults, `mat-flat-button`, `matButton="tonal"`    |
-| `inline-style`                          | `style="..."`                                                                  | The component `.scss`                                     |
-| `emoji`                                 | Emoji in a template                                                            | `mat-icon`                                                |
-| `feature-toolbar`                       | `mat-toolbar`                                                                  | `app-page-header`                                         |
-| `raw-toggle-group`                      | `mat-button-toggle-group` outside `app-segmented-control`                      | `app-segmented-control`                                   |
-| `mascot`                                | The mascot image outside `app-empty-state` and the celebration dialog          | Nothing: it is a reward                                   |
-| `inline-template`                       | `template:` or `styles:` in a component, which the check cannot see            | `templateUrl`, `styleUrl`                                 |
-| `raw-snackbar`, `raw-dialog`            | `inject(MatSnackBar)`; opening `ConfirmDialog` or `CelebrationDialog` directly | `SnackBarService`, `ConfirmService`, `CelebrationService` |
-| `page-header`                           | A routed page without exactly one `app-page-header`                            | One `app-page-header`                                     |
+| Rule                                    | Fails on                                                                                                 | Use instead                                               |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `raw-hex`, `raw-rgb`, `raw-named-color` | Literal colours in styles or templates                                                                   | `var(--mat-sys-*)`, `var(--pd-sys-*)`                     |
+| `var-fallback`                          | `var(--token, fallback)`                                                                                 | The token alone                                           |
+| `raw-media`                             | `@media`                                                                                                 | `t.up()`, `t.down()`                                      |
+| `raw-radius`                            | `border-radius` in px                                                                                    | `t.radius()`                                              |
+| `raw-spacing`                           | px, rem or em in `padding`, `margin`, `gap`                                                              | `t.space()`                                               |
+| `raw-shadow`                            | A `box-shadow` other than an elevation token or `none`                                                   | `var(--pd-sys-elevation-1)`, `var(--pd-sys-elevation-2)`  |
+| `raw-motion`                            | `transition` or `animation` in a component                                                               | `t.transition()`                                          |
+| `raw-outline`                           | `outline` in a component, `none` included; not a Material `outline-color` token                          | Nothing: `styles.scss` draws it. `t.focus-ring()`         |
+| `raw-danger`                            | A Material button, icon or menu token set to the error colour. A plain `color` on a button is not caught | `class="pd-danger"`                                       |
+| `raw-font-family`                       | `font-family` in a component                                                                             | Type roles, `t.numeric`                                   |
+| `raw-font-size`                         | A px or rem size in `font-size` or `font`                                                                | Type roles, `t.numeric-size()`, `t.icon-size()`           |
+| `local-token`                           | A `$variable` or `--custom-property` defined in a component                                              | Ask, then add it to `styles.scss` or `_tokens.scss`       |
+| `ng-deep`                               | `::ng-deep`                                                                                              | `mat.<component>-overrides`                               |
+| `hand-formatted-money`                  | `{{ x }} ₴`, `₴ {{ x }}`, `\| currency`                                                                  | `app-amount`                                              |
+| `m2-color-attr`, `m2-button`            | `color="primary"` and friends, `mat-raised-button`                                                       | Theme defaults, `mat-flat-button`, `matButton="tonal"`    |
+| `inline-style`                          | `style="..."`                                                                                            | The component `.scss`                                     |
+| `emoji`                                 | Emoji in a template                                                                                      | `mat-icon`                                                |
+| `feature-toolbar`                       | `mat-toolbar`                                                                                            | `app-page-header`                                         |
+| `raw-toggle-group`                      | `mat-button-toggle-group` outside `app-segmented-control`                                                | `app-segmented-control`                                   |
+| `mascot`                                | The mascot image outside `app-empty-state` and the celebration dialog                                    | Nothing: it is a reward                                   |
+| `inline-template`                       | `template:` or `styles:` in a component, which the check cannot see                                      | `templateUrl`, `styleUrl`                                 |
+| `raw-snackbar`, `raw-dialog`            | `inject(MatSnackBar)`; opening `ConfirmDialog` or `CelebrationDialog` directly                           | `SnackBarService`, `ConfirmService`, `CelebrationService` |
+| `page-header`                           | A routed page without exactly one `app-page-header`                                                      | One `app-page-header`                                     |
 
 - **Locally:** `node scripts/check-ui.mjs [file...]` checks everything, or reports only the given files. After _removing_ violations, `--update-baseline` locks the improvement in; it refuses while anything has regressed. Never edit the baseline by hand.
 - **Adding a rule:** add it to `check-ui.mjs` and to this table, confirm that only the new rule regresses, then run `--update-baseline --accept-new-rule=<id>` to record its legacy hits.

@@ -51,13 +51,14 @@ const SCSS_RULES = [
   ],
   [
     'raw-outline',
-    /(?:^|[\s;{])outline(?:-[a-z]+)?\s*:/g,
+    // A line that ends in a comma is an entry of an overrides map, such as the outline-color of a chip.
+    /(?:^|[\s;{])outline(?:-[a-z]+)?\s*:(?!.*,\s*$)/g,
     'styles.scss draws the focus ring; to move it inside the edge, @include t.focus-ring($inset: true)',
   ],
   [
     'raw-danger',
-    /(?:\b(?:text|filled|outlined|tonal|protected)-[\w-]*|\bicon-)color\s*:\s*var\(--mat-sys-error\)/g,
-    'Put class="pd-danger" on the button or menu item',
+    /(?<![\w-])(?:text|filled|outlined|tonal|protected|item|icon|container|state-layer)-(?:[a-z]+-)*color\s*:\s*var\(--mat-sys-error\)/g,
+    'Put class="pd-danger" on a flat, outlined, text or icon button, or on a menu item',
   ],
   ['raw-font-family', /font-family\s*:/g, 'Use Material type roles or t.numeric'],
   [
@@ -216,7 +217,7 @@ if (against) {
   const before = JSON.parse(atRef('scripts/ui-baseline.json') || '{}');
   // A rule added since <ref> brings its own legacy entries; every older rule may only shrink.
   const rulesBefore = new Set(
-    [...atRef('scripts/check-ui.mjs').matchAll(/\['([a-z][\w-]*)',\s*[/']/g)].map((match) => match[1]),
+    [...atRef('scripts/check-ui.mjs').matchAll(/\[\s*'([a-z][\w-]*)',\s*(?:\/\/.*\s*)?[/']/g)].map((match) => match[1]),
   );
   const grown = Object.entries(baseline).filter(([key, n]) => rulesBefore.has(ruleOf(key)) && n > (before[key] ?? 0));
   if (grown.length) {
