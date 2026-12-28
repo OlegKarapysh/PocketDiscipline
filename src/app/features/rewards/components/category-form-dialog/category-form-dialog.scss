@@ -4,7 +4,8 @@
   display: flex;
   flex-direction: column;
   gap: t.space(5);
-  padding-top: t.space(2);
+  // The dialog clips what falls outside it: this leaves room for the focus ring of the last icons.
+  padding: t.space(2) 0 t.space(1);
   min-width: min(320px, 100%);
 }
 

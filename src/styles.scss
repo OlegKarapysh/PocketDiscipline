@@ -360,6 +360,16 @@ body {
   );
 }
 
+// A tab panel clips what falls outside it. This gives the focus ring room at its edges, and the negative
+// margin keeps the content in line with the tabs.
+.mat-mdc-tab-body-wrapper {
+  margin-inline: calc(-1 * #{t.space(1)});
+}
+
+.mat-mdc-tab-body-content {
+  padding: 0 t.space(1) t.space(1);
+}
+
 // Keep the tabs usable while a toast shows. The overlay pane outranks Material's own margin.
 .cdk-overlay-pane .mat-mdc-snack-bar-container {
   touch-action: pan-y;
