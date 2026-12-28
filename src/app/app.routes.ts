@@ -57,8 +57,9 @@ export const routes: Routes = [
       },
     ],
   },
-  // A build-time constant, unlike isDevMode(): it keeps the gallery's code out of a production build.
-  ...(ngDevMode
+  // A build-time constant, unlike isDevMode(): it keeps the gallery's code out of a production build. In other
+  // builds it exists only once @angular/core has loaded, so reading it unguarded could throw.
+  ...(typeof ngDevMode === 'undefined' || ngDevMode
     ? [
         {
           path: 'design-system',
