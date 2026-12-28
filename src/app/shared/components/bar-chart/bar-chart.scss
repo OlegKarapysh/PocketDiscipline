@@ -77,7 +77,7 @@
 
 .chart-bar-group {
   cursor: pointer;
-  outline: none;
+  @include t.svg-focus-ring('.bar-hitbox');
 
   &:hover,
   &:focus-visible {

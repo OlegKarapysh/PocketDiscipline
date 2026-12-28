@@ -91,6 +91,15 @@ html {
     --pd-sys-motion-slow: 0ms;
   }
 
+  // Material marks keyboard focus with a faint tint alone. This adds the ring the rest of the app uses.
+  @include mat.strong-focus-indicators(
+    (
+      border-color: var(--mat-sys-primary),
+      border-width: t.$focus-ring-width,
+      border-radius: t.radius(md),
+    )
+  );
+
   @include mat.button-overrides(
     (
       filled-container-shape: t.radius(md),
@@ -219,6 +228,11 @@ body {
   margin: 0;
   height: 100%;
   -webkit-font-smoothing: antialiased;
+}
+
+// No specificity, so a component that draws its own focus state (every Material one does) keeps it.
+:where(:focus-visible) {
+  @include t.focus-ring;
 }
 
 .pd-num {

@@ -73,6 +73,7 @@ To refresh or add a font, request its css2 URL from Google Fonts with a current 
 - Breakpoints: `medium` 600, `expanded` 840, `large` 1200. Use `@include t.up(expanded)` / `t.down(expanded)`.
 - Elevation: `var(--pd-sys-elevation-1)` (raised), `var(--pd-sys-elevation-2)` (toasts).
 - `@include t.transition(fast|slow, property…)`: see [Motion](#motion)
+- `@include t.focus-ring($inset: true)`, `@include t.svg-focus-ring('.shape')`: see [Focus](#focus)
 
 ## Motion
 
@@ -84,6 +85,13 @@ Motion confirms what the user did; it never decorates. There are two speeds and 
 | `slow` | 250ms | Something that crosses the screen, such as a row settling after a drag |
 
 Name the properties, never `all`: `@include t.transition(fast, background-color, transform)`. In TypeScript use `var(--pd-sys-motion-fast)` and `var(--pd-sys-motion-easing)`. Both speeds become 0 when the user asks for reduced motion, so a component needs no media query. Material's own components do the same by themselves.
+
+## Focus
+
+Keyboard focus is a 2px primary ring, and `styles.scss` draws it everywhere: around the app's own controls through `:where(:focus-visible)`, and around Material's through `mat.strong-focus-indicators`. A component normally writes nothing. The two exceptions:
+
+- **The parent clips the ring** (a button that fills a card with `overflow: hidden`): `&:focus-visible { @include t.focus-ring($inset: true); }`.
+- **An SVG group takes the focus** (a chart bar): `@include t.svg-focus-ring('.bar-hitbox')` strokes that shape.
 
 ## Navigation
 
@@ -243,6 +251,7 @@ Titles, names and notes are data. A layout has to survive the longest value a fo
 | `raw-spacing`                           | px, rem or em in `padding`, `margin`, `gap`                                    | `t.space()`                                               |
 | `raw-shadow`                            | A `box-shadow` other than an elevation token or `none`                         | `var(--pd-sys-elevation-1)`, `var(--pd-sys-elevation-2)`  |
 | `raw-motion`                            | `transition` or `animation` in a component                                     | `t.transition()`                                          |
+| `raw-outline`                           | `outline` in a component, `none` included                                      | Nothing: `styles.scss` draws it. `t.focus-ring()`         |
 | `raw-font-family`                       | `font-family` in a component                                                   | Type roles, `t.numeric`                                   |
 | `raw-font-size`                         | A px or rem size in `font-size` or `font`                                      | Type roles, `t.numeric-size()`, `t.icon-size()`           |
 | `local-token`                           | A `$variable` or `--custom-property` defined in a component                    | Ask, then add it to `styles.scss` or `_tokens.scss`       |

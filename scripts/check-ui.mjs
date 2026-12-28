@@ -49,6 +49,11 @@ const SCSS_RULES = [
     /(?:^|[\s;{])(?:transition|animation)(?:-[a-z]+)*\s*:(?!\s*none\b)/g,
     'Use @include t.transition(fast|slow, <property>...)',
   ],
+  [
+    'raw-outline',
+    /(?:^|[\s;{])outline(?:-[a-z]+)?\s*:/g,
+    'styles.scss draws the focus ring; to move it inside the edge, @include t.focus-ring($inset: true)',
+  ],
   ['raw-font-family', /font-family\s*:/g, 'Use Material type roles or t.numeric'],
   [
     'raw-font-size',

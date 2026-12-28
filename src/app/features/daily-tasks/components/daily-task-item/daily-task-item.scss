@@ -21,9 +21,9 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 
+  // The card clips what falls outside it.
   &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: -2px;
+    @include t.focus-ring($inset: true);
     border-radius: t.radius(lg);
   }
 }

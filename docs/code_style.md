@@ -453,8 +453,9 @@ scale and the breakpoint map. [design_system.md](./design_system.md) builds on t
 colour roles, the type roles and the shared components; read it before touching UI.
 
 **Scope.** Dark mode **is** in scope: the theme follows the OS (`color-scheme: light dark`), so a raw
-colour is now a dark-mode bug as well. The responsive pass is in scope too. The accessibility pass is
-not.
+colour is now a dark-mode bug as well. The responsive pass is in scope too. Of
+accessibility, contrast, keyboard focus and reduced motion are in scope and live in the theme:
+[design_system.md](./design_system.md#contrast).
 
 **Lint-enforced as a ratchet.** `scripts/check-ui.mjs` runs as part of `npm run lint` and fails any
 file that gains a violation against `scripts/ui-baseline.json`. The baseline may only shrink, and
