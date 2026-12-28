@@ -29,12 +29,13 @@ Everything is built on Angular Material 22 (M3). The theme lives in `src/styles.
 | Success      | `--pd-sys-success` / `--pd-sys-success-container`       | Done today, completed goals                                                                        |
 | On category  | `--pd-sys-on-category`                                  | Icons and marks on a user-chosen category colour (fixed white; category colours are mid-tone data) |
 | Danger       | `--mat-sys-error`                                       | Destructive actions and validation                                                                 |
+| Toast action | `--pd-sys-toast-action`                                 | The action of a toast and its focus ring, on `--mat-sys-inverse-surface`                           |
 
 `--pd-sys-*` tokens are app extensions for roles M3 has no slot for. Treat them exactly like `--mat-sys-*`.
 
 ### Contrast
 
-Text needs 4.5:1 against what it sits on, and a meaningful graphic 3:1, in both schemes. `scripts/check-contrast.mjs` checks the pairs listed in it, and the text of buttons and menu items under the hover tint too. It runs in `npm run lint`; `--verbose` prints every ratio. A new colour role, or an existing one on a new background, gets its pair in that file.
+Text needs 4.5:1 against what it sits on, and a meaningful graphic 3:1, in both schemes. `scripts/check-contrast.mjs` checks the pairs listed in it, and the text of buttons and menu items under the hover and focus tints too. The focus tint is set as faint as the hover one, because the focus ring is what marks the focus. The pressed tint is stronger and is not checked: it lasts only as long as the press. The check runs in `npm run lint`; `--verbose` prints every ratio. A new colour role, or an existing one on a new background, gets its pair in that file.
 
 - **Never fade text with `opacity`.** It lowers the contrast where the check cannot see it. Use `on-surface-variant` for quieter text, on a completed item too.
 - **Not in the check, because they fall short of 3:1.** Text or a label always says the same beside the first three:

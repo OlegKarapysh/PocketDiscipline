@@ -10,8 +10,10 @@ const TEXT = 4.5;
 const GRAPHIC = 3;
 const PAGE = 'surface';
 const CARD = 'surface-container-lowest';
-// Material tints a hovered text button or menu item with this share of its own text colour.
+// Material tints a hovered or focused button or menu item with a share of its own text colour. The hover share
+// is Material's; the focus share is the theme's, or Material's 0.12 when the theme sets none.
 const HOVER_TINT = 0.08;
+const MATERIAL_FOCUS_TINT = 0.12;
 
 // [foreground, backgrounds it is drawn on, minimum]. The colours that fall short on purpose are left out:
 // see "Contrast" in docs/design_system.md.
@@ -31,25 +33,35 @@ const PAIRS = [
   ['on-error-container', ['error-container'], TEXT],
   ['pd-success', [PAGE, CARD, 'surface-container-low', 'pd-success-container'], TEXT],
   ['inverse-on-surface', ['inverse-surface'], TEXT],
-  ['inverse-primary', ['inverse-surface'], TEXT],
+  ['pd-toast-action', ['inverse-surface'], TEXT],
+  ['pd-on-category', ['outline'], GRAPHIC],
 ];
 
-// Text colours of buttons and menu items, checked on each background with the hover tint on it.
-const HOVERED = [
+// Text colours of buttons and menu items, checked on each background with the stronger of the two tints on it.
+const TINTED = [
   ['primary', [PAGE, CARD], TEXT],
   ['error', [PAGE, CARD], TEXT],
+  ['on-primary', ['primary'], TEXT],
+  ['on-error', ['error'], TEXT],
+  ['on-secondary-container', ['secondary-container'], TEXT],
+  ['pd-toast-action', ['inverse-surface'], TEXT],
 ];
 
-const styles = readFileSync('src/styles.scss', 'utf8');
-const colors = {};
-// `name: light-dark(#light, #dark)` in the theme overrides, `--pd-sys-name: …` among the extensions.
-for (const [, extension, name, light, dark] of styles.matchAll(
-  /^\s*(--pd-sys-)?([a-z][a-z-]*):\s*light-dark\((#[0-9a-f]{6}),\s*(#[0-9a-f]{6})\)/gim,
+const styles = readFileSync('src/styles.scss', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const colors = new Map();
+// `name: light-dark(#light, #dark)`, or one hex for both schemes, in the theme overrides, and
+// `--pd-sys-name: …` among the extensions.
+for (const [, extension, name, light, dark, both] of styles.matchAll(
+  /^\s*(--pd-sys-)?([a-z][a-z-]*):\s*(?:light-dark\((#[0-9a-f]{6}),\s*(#[0-9a-f]{6})\)|(#(?:[0-9a-f]{3}){1,2})\b)/gim,
 )) {
-  colors[extension ? `pd-${name}` : name] = { light, dark };
+  colors.set(extension ? `pd-${name}` : name, { light: light ?? both, dark: dark ?? both });
 }
+const focusTint = Number(/^\s*focus-state-layer-opacity:\s*([\d.]+)/m.exec(styles)?.[1] ?? MATERIAL_FOCUS_TINT);
 
-const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+function channels(hex) {
+  const digits = hex.length === 4 ? hex.replace(/[0-9a-f]/gi, '$&$&') : hex;
+  return [1, 3, 5].map((at) => parseInt(digits.slice(at, at + 2), 16) / 255);
+}
 
 function luminance(color) {
   const [r, g, b] = color.map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
@@ -65,15 +77,16 @@ function ratio(foreground, background, tint) {
 
 const failures = [];
 let checked = 0;
-const checks = [...PAIRS.map((pair) => [...pair, 0]), ...HOVERED.map((pair) => [...pair, HOVER_TINT])];
+const tinted = Math.max(HOVER_TINT, focusTint);
+const checks = [...PAIRS.map((pair) => [...pair, 0]), ...TINTED.map((pair) => [...pair, tinted])];
 for (const [foreground, backgrounds, minimum, tint] of checks) {
   for (const background of backgrounds) {
     for (const scheme of ['light', 'dark']) {
-      const pair = `${foreground} on ${tint ? 'hovered ' : ''}${background}, ${scheme}`;
-      const [front, back] = [colors[foreground]?.[scheme], colors[background]?.[scheme]];
+      const pair = `${foreground} on ${tint ? 'hovered or focused ' : ''}${background}, ${scheme}`;
+      const [front, back] = [colors.get(foreground)?.[scheme], colors.get(background)?.[scheme]];
       // A renamed or reformatted token must not drop out of the check unnoticed.
       if (!front || !back) {
-        failures.push(`${pair}: no light-dark(#rrggbb, #rrggbb) value for ${front ? background : foreground}`);
+        failures.push(`${pair}: no hex or light-dark(#rrggbb, #rrggbb) value for ${front ? background : foreground}`);
         continue;
       }
       checked++;

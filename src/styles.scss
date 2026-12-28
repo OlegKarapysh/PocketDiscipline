@@ -63,6 +63,10 @@ html {
       shadow: light-dark(#282a5a, #000000),
       scrim: #11121c,
 
+      // As faint as the hover tint: the focus ring is what marks the focus, and Material's 12% takes the
+      // text of a focused button below 4.5:1.
+      focus-state-layer-opacity: 0.08,
+
       corner-extra-small: t.radius(xs),
       corner-small: t.radius(sm),
       corner-medium: t.radius(md),
@@ -77,6 +81,9 @@ html {
   --pd-sys-success-container: light-dark(#dff3e9, #1b3629);
   // Icons and marks drawn on a user-chosen category colour. Category colours are mid-tone in both modes.
   --pd-sys-on-category: #fff;
+  // The action of a toast and its focus ring. Not inverse-primary, which is too light for text on a hovered
+  // toast in dark mode, and which a chart series needs as light as it is.
+  --pd-sys-toast-action: light-dark(#b7baf7, #4448a8);
   --pd-sys-shadow-color: light-dark(rgb(40 42 90 / 10%), rgb(0 0 0 / 45%));
   --pd-sys-elevation-1: 0 1px 2px var(--pd-sys-shadow-color), 0 2px 8px var(--pd-sys-shadow-color);
   --pd-sys-elevation-2: 0 12px 32px -8px var(--pd-sys-shadow-color), 0 4px 10px var(--pd-sys-shadow-color);
@@ -194,7 +201,7 @@ html {
       container-shape: t.radius(md),
       container-color: var(--mat-sys-inverse-surface),
       supporting-text-color: var(--mat-sys-inverse-on-surface),
-      button-color: var(--mat-sys-inverse-primary),
+      button-color: var(--pd-sys-toast-action),
     )
   );
 
@@ -356,7 +363,7 @@ body {
 .mat-mdc-snack-bar-container {
   @include mat.strong-focus-indicators(
     (
-      border-color: var(--mat-sys-inverse-primary),
+      border-color: var(--pd-sys-toast-action),
     )
   );
 }
