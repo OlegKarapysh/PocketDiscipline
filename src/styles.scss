@@ -351,6 +351,15 @@ body {
   box-shadow: var(--pd-sys-elevation-2);
 }
 
+// The toast is dark on a light page and light on a dark one, where the primary ring is hard to see.
+.mat-mdc-snack-bar-container {
+  @include mat.strong-focus-indicators(
+    (
+      border-color: var(--mat-sys-inverse-primary),
+    )
+  );
+}
+
 // Keep the tabs usable while a toast shows. The overlay pane outranks Material's own margin.
 .cdk-overlay-pane .mat-mdc-snack-bar-container {
   touch-action: pan-y;

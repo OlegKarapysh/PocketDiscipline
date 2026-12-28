@@ -92,10 +92,11 @@ Name the properties, never `all`: `@include t.transition(fast, background-color,
 
 ## Focus
 
-Keyboard focus is a 2px primary ring, and `styles.scss` draws it everywhere: around the app's own controls through `:where(:focus-visible)`, and around Material's through `mat.strong-focus-indicators`. A component normally writes nothing. The two exceptions:
+Keyboard focus is a 2px primary ring, and `styles.scss` draws it everywhere: around the app's own controls through `:where(:focus-visible)`, and around Material's through `mat.strong-focus-indicators`. A component normally writes nothing. The exceptions:
 
 - **The parent clips the ring** (a button that fills a card with `overflow: hidden`): `&:focus-visible { @include t.focus-ring($inset: true); }`.
 - **An SVG group takes the focus** (a chart bar): `@include t.svg-focus-ring('.bar-hitbox')` strokes that shape.
+- **The background is primary or inverse** (the balance card, a toast), where a primary ring does not show: `@include mat.strong-focus-indicators((border-color: …))` on the container, with a colour that has a pair in the contrast check.
 
 ## Navigation
 
