@@ -149,3 +149,7 @@
 ## Phase 9: Alert limits
 
 - [X] T033 Show a note above Stop in `src/app/features/pomodoro/components/timer-controls/` while a session runs, saying to leave the app open to get the alert; cover it in `timer-controls.spec.ts` and `e2e/src/pomodoro.spec.ts` per FR-016, US3/AC7
+
+## Phase 10: Time left at a glance
+
+- [X] T034 Show the remaining time inside `app-progress-ring` in `src/app/features/pomodoro/components/timer-display/` while a session runs; cover it in `timer-display.spec.ts`, `e2e/src/pomodoro.spec.ts` and the layout audit's `pomodoro: running` screen per FR-017, SC-004, US3/AC8

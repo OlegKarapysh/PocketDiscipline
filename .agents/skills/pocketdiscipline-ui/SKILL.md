@@ -49,6 +49,7 @@ If this skill and `docs/design_system.md` disagree, the doc wins. Fix the skill 
    | 2–4 option filter          | `app-segmented-control`                       |
    | Date range period filter   | `app-period-filter`                           |
    | Bar chart                  | `app-bar-chart`                               |
+   | Ring progress              | `app-progress-ring`                           |
    | Empty list                 | `app-empty-state`                             |
    | Earning moment             | `CelebrationService.show()`                   |
    | Destructive confirm        | `ConfirmService.ask({ isDestructive: true })` |

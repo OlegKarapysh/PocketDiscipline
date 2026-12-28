@@ -1,0 +1,10 @@
+<span class="track" [style.border-width.px]="strokeWidth"></span>
+<!-- The text in the middle says the same, so a screen reader does not need the percentage as well. -->
+<mat-progress-spinner
+  mode="determinate"
+  aria-hidden="true"
+  [value]="value()"
+  [diameter]="diameter()"
+  [strokeWidth]="strokeWidth"
+/>
+<span class="label pd-num"><ng-content /></span>

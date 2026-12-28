@@ -522,20 +522,16 @@ const SCREENS: Screen[] = [
     name: 'pomodoro: longest session',
     path: 'pomodoro',
     ready: 'app-timer-controls app-badge',
-    open: async (page) => {
-      const increase = page.getByRole('button', { name: 'Increase duration' });
-      for (let minutes = 25; minutes < 120; minutes += 5) {
-        await increase.click();
-      }
-      await expect(increase).toBeDisabled();
-    },
+    open: chooseLongestSession,
   },
   {
-    // Last of the pomodoro screens: the session it starts stays running.
+    // The longest session, for the widest time in the ring. Last of the pomodoro screens: the session it
+    // starts stays running.
     name: 'pomodoro: running',
     path: 'pomodoro',
     ready: 'app-timer-controls app-badge',
     open: async (page) => {
+      await chooseLongestSession(page);
       await page.getByRole('button', { name: /^Start/ }).click();
       await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
     },
@@ -1212,6 +1208,14 @@ async function plainBackups(page: Page): Promise<void> {
   await page.evaluate((key) => {
     localStorage.removeItem(key);
   }, BACKUP_ENCRYPTION_STORAGE_KEY);
+}
+
+async function chooseLongestSession(page: Page): Promise<void> {
+  const increase = page.getByRole('button', { name: 'Increase duration' });
+  for (let minutes = 25; minutes < 120; minutes += 5) {
+    await increase.click();
+  }
+  await expect(increase).toBeDisabled();
 }
 
 async function pickTelegramExport(page: Page, name: string, text: string): Promise<void> {

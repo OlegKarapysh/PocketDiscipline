@@ -11,3 +11,11 @@
   font-weight: 700;
   line-height: 1;
 }
+
+app-progress-ring {
+  margin-inline: auto;
+
+  .time {
+    font-size: t.numeric-size(xxl);
+  }
+}

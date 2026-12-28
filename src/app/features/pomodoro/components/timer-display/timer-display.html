@@ -1,1 +1,7 @@
-<div class="time">{{ formattedTime() }}</div>
+@if (isActive()) {
+  <app-progress-ring [value]="percentLeft()" [diameter]="ringDiameter">
+    <span class="time">{{ formattedTime() }}</span>
+  </app-progress-ring>
+} @else {
+  <div class="time">{{ formattedTime() }}</div>
+}
