@@ -57,6 +57,15 @@ describe('SpendingDonutChart', () => {
     expect(segments()).toEqual([]);
   });
 
+  it.each([
+    [999_999, 'size-md'],
+    [1_000_000, 'size-sm'],
+  ])('should shrink an amount too long for the ring: %i ₴ in %s', async (total, size) => {
+    await show(mockBreakdown, total);
+
+    expect(element().querySelector('.center-value')?.classList).toContain(size);
+  });
+
   it('should list each category with its share and amount', async () => {
     await show(mockBreakdown, 1000);
 

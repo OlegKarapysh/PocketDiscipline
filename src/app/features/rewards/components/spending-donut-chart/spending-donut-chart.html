@@ -25,11 +25,11 @@
     <div class="center-text">
       @if (activeCategory(); as active) {
         <span class="center-label">{{ active.categoryName }}</span>
-        <app-amount class="center-value" [value]="active.totalSpent" />
+        <app-amount class="center-value" [size]="centerSize()" [value]="active.totalSpent" />
         <span class="center-sub pd-num">{{ active.percentage }}%</span>
       } @else {
         <span class="center-label">Total spent</span>
-        <app-amount class="center-value" [value]="totalSpent()" />
+        <app-amount class="center-value" [size]="centerSize()" [value]="totalSpent()" />
       }
     </div>
   </div>
