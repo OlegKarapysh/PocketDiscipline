@@ -103,10 +103,8 @@ describe('BarChart', () => {
       ]),
     ]);
 
-    // The hit box spans the whole plot, from the top of the scale down to the baseline.
-    const plot = host().querySelector('.bar-hitbox');
-    const plotHeight = attr(plot, 'height');
-    const baseline = attr(plot, 'y') + plotHeight;
+    const baseline = attr(host().querySelector('.baseline'), 'y1');
+    const plotHeight = baseline - Math.min(...Array.from(host().querySelectorAll('.grid-line'), (l) => attr(l, 'y1')));
     const [first, second] = Array.from(host().querySelectorAll('.bar-segment'));
 
     expect(attr(first, 'height')).toBeCloseTo(plotHeight * 0.5);
@@ -127,7 +125,7 @@ describe('BarChart', () => {
   it('should draw a few bars no wider than the bars of a week, each in the middle of its slot', () => {
     const widthOf = (count: number) => {
       render(days(count));
-      return attr(host().querySelector('.bar-hitbox'), 'width');
+      return attr(host().querySelector('.bar-segment'), 'width');
     };
     const week = widthOf(7);
 
@@ -135,8 +133,55 @@ describe('BarChart', () => {
     expect(widthOf(2)).toBeCloseTo(week);
     expect(widthOf(1)).toBeCloseTo(week);
 
-    const [plot, only] = ['.grid-line', '.bar-hitbox'].map((selector) => host().querySelector(selector));
+    const [plot, only] = ['.grid-line', '.bar-segment'].map((selector) => host().querySelector(selector));
     expect(attr(only, 'x') + week / 2).toBeCloseTo((attr(plot, 'x1') + attr(plot, 'x2')) / 2);
+  });
+
+  it.each([
+    [1, 600],
+    [7, 280],
+    [30, 280],
+    [30, 1200],
+  ])('should fit %i bars into a chart %i px wide, without overlaps', (count, width) => {
+    render(days(count), SCALE, width);
+    const [plot] = host().querySelectorAll('.grid-line');
+    const edges = Array.from(host().querySelectorAll('.bar-segment')).flatMap((segment) => [
+      attr(segment, 'x'),
+      attr(segment, 'x') + attr(segment, 'width'),
+    ]);
+
+    expect(edges).toHaveLength(count * 2);
+    expect([...edges].sort((a, b) => a - b)).toEqual(edges);
+    expect(edges[0]).toBeGreaterThanOrEqual(attr(plot, 'x1'));
+    expect(edges.at(-1)).toBeLessThanOrEqual(attr(plot, 'x2'));
+  });
+
+  it.each([2, 30])('should let a tap anywhere in a plot of %i bars open the nearest one', (count) => {
+    render(days(count), SCALE, 280);
+    const [plot] = host().querySelectorAll('.grid-line');
+    const targets = Array.from(host().querySelectorAll('.bar-hitbox'), (target) => ({
+      left: attr(target, 'x'),
+      right: attr(target, 'x') + attr(target, 'width'),
+    }));
+    const bars = Array.from(host().querySelectorAll('.bar-segment'), (b) => attr(b, 'x') + attr(b, 'width') / 2);
+
+    expect(targets[0].left).toBeCloseTo(attr(plot, 'x1'));
+    expect(targets.at(-1)?.right).toBeCloseTo(attr(plot, 'x2'));
+    targets.slice(1).forEach((target, i) => {
+      expect(target.left).toBeCloseTo(targets[i].right);
+    });
+    targets.forEach((target, i) => {
+      expect((target.left + target.right) / 2).toBeCloseTo(bars[i]);
+    });
+  });
+
+  it('should frame a focused bar outside the bar, so a full one does not hide the frame', () => {
+    render([bar(day(0), [{ value: 100, tone: 'primary' }]), bar(day(1))]);
+    const [frame, full] = ['.bar-frame', '.bar-segment'].map((selector) => host().querySelector(selector));
+
+    expect(attr(frame, 'x')).toBeLessThan(attr(full, 'x'));
+    expect(attr(frame, 'x') + attr(frame, 'width')).toBeGreaterThan(attr(full, 'x') + attr(full, 'width'));
+    expect(attr(frame, 'y')).toBeLessThan(attr(full, 'y'));
   });
 
   describe('x-axis labels', () => {

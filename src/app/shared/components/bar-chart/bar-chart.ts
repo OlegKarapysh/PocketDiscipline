@@ -18,6 +18,9 @@ const X_LABEL_GAP = 9;
 // Fewer bars than this are drawn as wide as this many would be: a lone bar would otherwise be a block
 // that fills most of the chart.
 const WIDEST_BAR_COUNT = 7;
+// The frame that marks a bar on hover and focus stands this far outside it, or it would vanish against a
+// bar that fills the scale.
+const BAR_FRAME_GAP = 3;
 
 // Draws bars that its consumer has already aggregated: the consumer chooses the scale and writes
 // every label and tooltip, and frames the chart in its own card.
@@ -46,6 +49,10 @@ export class BarChart {
   readonly chartRightX = computed(() => this.width() - 15);
   readonly axisLabelYOffset = 4;
   readonly axisLabelYPos = this.chartBaselineY + 20;
+  // Down to the bottom edge, so the label under a bar opens that bar too.
+  readonly hitboxHeight = VIEWBOX_HEIGHT - this.chartTopY;
+  readonly frameTopY = this.chartTopY - BAR_FRAME_GAP;
+  readonly frameHeight = this.chartHeight + BAR_FRAME_GAP;
   readonly zeroBarHeight = 2;
   readonly zeroBarY = this.chartBaselineY - this.zeroBarHeight;
 
@@ -75,6 +82,7 @@ export class BarChart {
     const slotWidth = plotWidth / totalBars;
     const barWidth = Math.max((plotWidth / Math.max(totalBars, WIDEST_BAR_COUNT)) * 0.65, 4);
     const gap = (slotWidth - barWidth) / 2;
+    const frameGap = Math.max(0, Math.min(BAR_FRAME_GAP, gap));
 
     let labelInterval = 1;
     if (totalBars > 31) {
@@ -92,7 +100,8 @@ export class BarChart {
     const maxLabelX = this.width() - labelHalfWidth;
 
     return bars.map((bar, index) => {
-      const x = chartLeftX + index * slotWidth + gap;
+      const slotX = chartLeftX + index * slotWidth;
+      const x = slotX + gap;
       let top = this.chartBaselineY;
       const segments = bar.segments
         .filter((segment) => segment.value > 0)
@@ -109,6 +118,10 @@ export class BarChart {
         axisLabelX: Math.min(Math.max(x + barWidth / 2, labelHalfWidth), maxLabelX),
         showLabel:
           index === 0 || index === lastIndex || (index % labelInterval === 0 && lastIndex - index >= labelInterval),
+        slotX,
+        slotWidth,
+        frameX: x - frameGap,
+        frameWidth: barWidth + 2 * frameGap,
         x,
         width: barWidth,
         segments,
