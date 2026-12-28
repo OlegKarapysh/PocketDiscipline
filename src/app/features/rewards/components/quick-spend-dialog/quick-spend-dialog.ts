@@ -116,7 +116,7 @@ export class QuickSpendDialog {
       });
 
       this.snackBar.show(`Withdrawn ${MONEY_FORMAT.format(record.amount)} ₴ for ${record.title}`);
-      this.dialogRef.close(record);
+      this.dialogRef.close();
     } catch (error) {
       this.snackBar.error(error, 'Withdrawal failed');
       this.isSubmitting.set(false);

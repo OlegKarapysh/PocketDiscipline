@@ -133,7 +133,7 @@ describe('QuickSpendDialog', () => {
       notes: 'After workout',
     });
     expect(snackBar.open).toHaveBeenCalledWith('Withdrawn 100 ₴ for Protein Bar', 'Close', expect.any(Object));
-    expect(dialogRef.close).toHaveBeenCalledWith(record);
+    expect(dialogRef.close).toHaveBeenCalledWith();
   });
 
   it('should leave blank notes out', async () => {
