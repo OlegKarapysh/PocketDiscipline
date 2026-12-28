@@ -1,5 +1,4 @@
-import { Component, DestroyRef, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, inject } from '@angular/core';
 
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,9 +8,7 @@ import { RewardStore } from '../../components/reward-store/reward-store';
 import { WithdrawalLedger } from '../../components/withdrawal-ledger/withdrawal-ledger';
 import { SpendingAnalytics } from '../../components/spending-analytics/spending-analytics';
 import { QuickSpendDialog } from '../../components/quick-spend-dialog/quick-spend-dialog';
-import type { WithdrawalRecord } from '../../../../core/models/withdrawal.model';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
-import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 
 @Component({
   selector: 'app-rewards-hub',
@@ -29,21 +26,8 @@ import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 })
 export class RewardsHub {
   private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(SnackBarService);
-  private readonly destroyRef = inject(DestroyRef);
 
   openQuickSpend(): void {
-    const dialogRef = this.dialog.open<QuickSpendDialog, undefined, WithdrawalRecord>(QuickSpendDialog, {
-      width: '400px',
-    });
-
-    dialogRef
-      .afterClosed()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((result: WithdrawalRecord | undefined) => {
-        if (result) {
-          this.snackBar.show(`Quick spend "${result.title}" recorded`);
-        }
-      });
+    this.dialog.open(QuickSpendDialog, { width: '400px' });
   }
 }
