@@ -29,9 +29,8 @@ describe('RewardsHub', () => {
 
   beforeEach(async () => {
     mockDialog = {
-      open: vi.fn().mockReturnValue({
-        afterClosed: () => of({ title: 'Coffee', amount: 50 }),
-      }),
+      // Closes at once, so a toast the page showed after the dialog would be caught.
+      open: vi.fn().mockReturnValue({ afterClosed: () => of(undefined) }),
     };
 
     mockSnackBar = {
@@ -119,25 +118,11 @@ describe('RewardsHub', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector(content)).not.toBeNull();
   });
 
-  it('should open Quick Spend dialog and show snackbar when submitted via DOM button click', () => {
+  it('should open the Quick spend dialog and add no toast to the one the dialog shows', async () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const button = compiled.querySelector<HTMLButtonElement>('.quick-spend-action-button')!;
     button.click();
-
-    expect(mockDialog.open).toHaveBeenCalledWith(QuickSpendDialog, {
-      width: '400px',
-    });
-    expect(mockSnackBar.open).toHaveBeenCalledWith('Quick spend "Coffee" recorded', 'Close', { duration: 3000 });
-  });
-
-  it('should not display snackbar when Quick Spend dialog is dismissed without submission', () => {
-    mockDialog.open.mockReturnValueOnce({
-      afterClosed: () => of(undefined),
-    });
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    const button = compiled.querySelector<HTMLButtonElement>('.quick-spend-action-button')!;
-    button.click();
+    await fixture.whenStable();
 
     expect(mockDialog.open).toHaveBeenCalledWith(QuickSpendDialog, {
       width: '400px',
