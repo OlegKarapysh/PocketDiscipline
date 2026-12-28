@@ -115,7 +115,6 @@ Keyboard focus is a 2px primary ring, and `styles.scss` draws it everywhere: aro
 | Badges             | `app-badge`                                                                                                          |
 | Icon tile          | `app-icon-tile`                                                                                                      |
 | Progress bar       | `mat-progress-bar`                                                                                                   |
-| Progress ring      | `app-progress-ring` (wraps `mat-progress-spinner` and adds a track)                                                  |
 | Fields             | `mat-form-field appearance="outline"`                                                                                |
 | Dialog / confirm   | `MatDialog`                                                                                                          |
 | Toast              | `MatSnackBar` via `SnackBarService`; elevation 2, swipe sideways to dismiss; `offer` for one with an action          |
@@ -159,7 +158,6 @@ Use these before reaching for raw Material in a feature. A live gallery is at `/
 | SegmentedControl  | `app-segmented-control`             | `options`, `[(value)]`, `ariaLabel`, `fullWidth`                        | Period and view filters (2–4 options)             |
 | PeriodFilter      | `app-period-filter`                 | `filter`, `ariaLabel?`, `(filterChange)`                                | 7/14/30-day presets with custom date range picker |
 | BarChart          | `app-bar-chart`                     | `bars`, `scale`, `ariaLabel`, `legend?`                                 | Bar charts; the consumer aggregates and frames it |
-| ProgressRing      | `app-progress-ring`                 | `value` 0–100, `diameter`, `strokeWidth`; project the label             | Daily habit completion, focus progress            |
 | EmptyState        | `app-empty-state`                   | `heading`, `message?`, `actionLabel?`, `actionIcon`, `(action)`         | Empty lists, with the mascot                      |
 | CelebrationDialog | via `CelebrationService.show(data)` | `title`, `subtitle?`, `amount?`, `canUndo?` → `'dismissed' \| 'undo'`   | Goal completed, streak milestones                 |
 | ConfirmDialog     | via `ConfirmService.ask(data)`      | unchanged API; `isDestructive` now paints the error colour              | Destructive confirmation                          |

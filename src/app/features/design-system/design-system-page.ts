@@ -15,7 +15,6 @@ import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { PageHeader } from '../../shared/components/page-header/page-header';
 import { PeriodFilter } from '../../shared/components/period-filter/period-filter';
 import type { PeriodFilterValue } from '../../shared/components/period-filter/period-filter-value.model';
-import { ProgressRing } from '../../shared/components/progress-ring/progress-ring';
 import { SectionCard } from '../../shared/components/section-card/section-card';
 import { SegmentedControl } from '../../shared/components/segmented-control/segmented-control';
 import type { SegmentOption } from '../../shared/components/segmented-control/segment-option.model';
@@ -41,7 +40,6 @@ type Period = 'last7' | 'last14' | 'last30' | 'custom';
     EmptyState,
     PageHeader,
     PeriodFilter,
-    ProgressRing,
     SectionCard,
     SegmentedControl,
     StatCard,
