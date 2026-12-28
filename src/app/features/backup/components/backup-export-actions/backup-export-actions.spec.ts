@@ -1,5 +1,7 @@
+import { outputToObservable } from '@angular/core/rxjs-interop';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
+import { filter, firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbService } from '../../../../database/db.service';
 import { openEmptyDb } from '../../../../shared/testing/empty-db';
@@ -36,10 +38,12 @@ describe('BackupExportActions', () => {
     fixture.detectChanges();
     await fixture.whenStable();
   };
+  // Waits for the component to say so, not for a set time: locking a backup is slow on purpose, and on a
+  // busy machine it takes longer than the second vi.waitFor allows.
   const exportFinished = async () => {
-    await vi.waitFor(() => {
-      expect(busy.at(-1)).toBe(false);
-    });
+    if (busy.at(-1) !== false) {
+      await firstValueFrom(outputToObservable(fixture.componentInstance.busy).pipe(filter((value) => !value)));
+    }
     fixture.detectChanges();
   };
 
