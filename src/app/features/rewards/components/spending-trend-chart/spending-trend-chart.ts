@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { BarChart } from '../../../../shared/components/bar-chart/bar-chart';
 import type { BarChartBar } from '../../../../shared/components/bar-chart/bar-chart-bar.model';
 import type { BarChartScale } from '../../../../shared/components/bar-chart/bar-chart-scale.model';
+import { roundedScale } from '../../../../shared/charts/rounded-scale';
 import { MONEY_FORMAT } from '../../../../shared/constants/money-format.const';
 import type { SpendingTrendPoint } from '../../models/spending-trend-point.model';
 import type { TrendGranularity } from '../../models/trend-granularity.type';
@@ -29,13 +30,7 @@ export class SpendingTrendChart {
 
   readonly scale = computed<BarChartScale>(() => {
     const most = this.data().reduce((max, point) => Math.max(max, point.amount), 0);
-    const max = Math.max(Y_SCALE_STEP, Math.ceil(most / Y_SCALE_STEP) * Y_SCALE_STEP);
-    return {
-      max,
-      tickLabels: Array.from({ length: GRID_DIVISION_COUNT + 1 }, (_, i) =>
-        MONEY_FORMAT.format((max / GRID_DIVISION_COUNT) * i),
-      ),
-    };
+    return roundedScale(most, Y_SCALE_STEP, GRID_DIVISION_COUNT, (value) => MONEY_FORMAT.format(value));
   });
 
   readonly bars = computed<BarChartBar[]>(() =>

@@ -50,6 +50,16 @@ describe('SpendingTrendChart', () => {
     expect(bars().map((bar) => bar.querySelector('.zero-bar') !== null)).toEqual([false, true, false]);
   });
 
+  it('should draw the bars in proportion to the amounts', async () => {
+    await render([
+      { dateOrMonth: '2026-09-01', label: '1 Sep', amount: 50 },
+      { dateOrMonth: '2026-09-02', label: '2 Sep', amount: 200 },
+    ]);
+
+    const [small, large] = Array.from(host().querySelectorAll('.bar-segment'), (b) => Number(b.getAttribute('height')));
+    expect(large / small).toBeCloseTo(4);
+  });
+
   it('should not draw spending in the colour of earned money', async () => {
     await render(DAYS);
 

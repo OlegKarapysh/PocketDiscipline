@@ -8,6 +8,7 @@ import {
   formatPeriodRange,
   groupByCalendarPeriod,
 } from '../../../../shared/charts/chart-periods';
+import { roundedScale } from '../../../../shared/charts/rounded-scale';
 import type { ChartGranularity } from '../../../../shared/models/chart-granularity.type';
 import { ENGAGEMENT_TYPE_LABELS } from '../../constants/engagement-type-labels.const';
 import type { DailyPomodoroTally } from '../../models/daily-pomodoro-tally.model';
@@ -48,11 +49,7 @@ export class PomodoroHistoryChart {
 
   readonly scale = computed<BarChartScale>(() => {
     const most = this.periods().reduce((max, period) => Math.max(max, period.pomodoros), 0);
-    const max = Math.max(Y_SCALE_STEP, Math.ceil(most / Y_SCALE_STEP) * Y_SCALE_STEP);
-    return {
-      max,
-      tickLabels: Array.from({ length: Y_SCALE_STEP + 1 }, (_, i) => String((max / Y_SCALE_STEP) * i)),
-    };
+    return roundedScale(most, Y_SCALE_STEP, Y_SCALE_STEP, String);
   });
 
   readonly bars = computed<BarChartBar[]>(() => {
