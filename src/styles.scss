@@ -281,14 +281,16 @@ body {
   }
 }
 
+// Material's tint for a state (hover, focus or pressed) in the given colour role.
+@function state-layer($role, $state) {
+  $opacity: var(--mat-sys-#{$state}-state-layer-opacity);
+  @return color-mix(in srgb, var(--mat-sys-#{$role}) calc(#{$opacity} * 100%), transparent);
+}
+
 // A destructive action, on a flat, outlined, text or icon button or a menu item:
 // <button mat-button class="pd-danger">
 .pd-danger {
-  $ripple: color-mix(
-    in srgb,
-    var(--mat-sys-error) calc(var(--mat-sys-pressed-state-layer-opacity) * 100%),
-    transparent
-  );
+  $ripple: state-layer(error, pressed);
 
   @include mat.button-overrides(
     (
@@ -301,6 +303,8 @@ body {
       outlined-ripple-color: $ripple,
       filled-container-color: var(--mat-sys-error),
       filled-label-text-color: var(--mat-sys-on-error),
+      filled-state-layer-color: var(--mat-sys-on-error),
+      filled-ripple-color: state-layer(on-error, pressed),
     )
   );
   @include mat.icon-button-overrides(
@@ -314,6 +318,8 @@ body {
     (
       item-label-text-color: var(--mat-sys-error),
       item-icon-color: var(--mat-sys-error),
+      item-hover-state-layer-color: state-layer(error, hover),
+      item-focus-state-layer-color: state-layer(error, focus),
     )
   );
 }
