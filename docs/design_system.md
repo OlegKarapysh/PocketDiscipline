@@ -107,6 +107,7 @@ Keyboard focus is a 2px primary ring, and `styles.scss` draws it everywhere: aro
 | Primary button     | `mat-flat-button`                                                                                                    |
 | Tonal button       | `matButton="tonal"`                                                                                                  |
 | Outline / text     | `mat-stroked-button` / `mat-button`                                                                                  |
+| Destructive action | `class="pd-danger"` on any Material button, icon button or `mat-menu-item`                                           |
 | Card               | `mat-card appearance="outlined"` (default elevated is also restyled flat-white)                                      |
 | Hero balance card  | `mat-card` + local `mat.card-overrides` (see `balance-widget.scss`)                                                  |
 | Difficulty buttons | `mat-stroked-button.pd-difficulty` with an `app-amount size="sm" tone="reward" [showSign]="true"` as the second line |

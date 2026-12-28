@@ -274,6 +274,42 @@ body {
   }
 }
 
+// A destructive action, on any Material button or menu item: <button mat-button class="pd-danger">
+.pd-danger {
+  $ripple: color-mix(
+    in srgb,
+    var(--mat-sys-error) calc(var(--mat-sys-pressed-state-layer-opacity) * 100%),
+    transparent
+  );
+
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--mat-sys-error),
+      text-state-layer-color: var(--mat-sys-error),
+      text-ripple-color: $ripple,
+      outlined-label-text-color: var(--mat-sys-error),
+      outlined-outline-color: var(--mat-sys-error),
+      outlined-state-layer-color: var(--mat-sys-error),
+      outlined-ripple-color: $ripple,
+      filled-container-color: var(--mat-sys-error),
+      filled-label-text-color: var(--mat-sys-on-error),
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--mat-sys-error),
+      state-layer-color: var(--mat-sys-error),
+      ripple-color: $ripple,
+    )
+  );
+  @include mat.menu-overrides(
+    (
+      item-label-text-color: var(--mat-sys-error),
+      item-icon-color: var(--mat-sys-error),
+    )
+  );
+}
+
 // Two-line difficulty button:
 // <button mat-stroked-button class="pd-difficulty">Easy<app-amount [value]="100" size="sm" tone="reward" [showSign]="true" /></button>
 // A long difficulty name wraps on a phone, breaking inside a word if it has to, so the button grows

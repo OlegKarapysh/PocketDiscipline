@@ -6,7 +6,7 @@
   <button mat-button type="button" [mat-dialog-close]="false">
     {{ data.cancelText || 'Cancel' }}
   </button>
-  <button mat-flat-button type="button" [class.destructive]="data.isDestructive" [mat-dialog-close]="true">
+  <button mat-flat-button type="button" [class.pd-danger]="data.isDestructive" [mat-dialog-close]="true">
     {{ data.confirmText || 'Confirm' }}
   </button>
 </mat-dialog-actions>

@@ -26,7 +26,7 @@ If this skill and `docs/design_system.md` disagree, the doc wins. Fix the skill 
 - **Amber (tertiary / `--pd-sys-reward`) means "earned".** Use it only for rewards, balance gains and streaks. Never use it for buttons, errors, or anything that costs money.
 - **Numbers use mono.** Timers, counts and totals use `.pd-num`, `t.numeric` or `<app-amount>`.
 - **Icons** are `<mat-icon>` with Material Symbols Rounded ligature names. Add `.pd-icon-filled` for active or selected states. No emoji, no inline SVG icons.
-- **No `color="primary|warn|accent"`.** Material 3 ignores it. Primary is already the default. For destructive actions, use a local `mat.button-overrides` with `--mat-sys-error` (see `confirm-dialog.scss`).
+- **No `color="primary|warn|accent"`.** Material 3 ignores it. Primary is already the default. For destructive actions, put `class="pd-danger"` on the Material button or menu item.
 - **No `::ng-deep`, no inline `style=""`.** To restyle one Material instance, `@include mat.<component>-overrides((...))` inside the host selector.
 - **Motion is `t.transition(fast|slow, …)`**, with the properties named. Never write `transition` or a duration by hand: the tokens are what turns motion off for users who ask.
 - **Do not write `outline`.** The theme draws one focus ring on everything. Use `t.focus-ring($inset: true)` only where a parent clips it.
@@ -55,7 +55,7 @@ If this skill and `docs/design_system.md` disagree, the doc wins. Fix the skill 
    | Destructive confirm        | `ConfirmService.ask({ isDestructive: true })` |
    | Transient feedback         | `SnackBarService`                             |
 2. **A plain Angular Material component** styled by the global theme: `mat-flat-button`, `matButton="tonal"`, `mat-stroked-button`, `mat-card appearance="outlined"`, `mat-form-field appearance="outline"`, `mat-slide-toggle`, `mat-progress-bar`, `mat-menu`, `MatDialog`.
-3. **A global utility class:** `.pd-difficulty` for two-line reward buttons, `.pd-num`, `.pd-icon-filled`.
+3. **A global utility class:** `.pd-difficulty` for two-line reward buttons, `.pd-danger` for destructive ones, `.pd-num`, `.pd-icon-filled`.
 4. **Only if none of these fit:** build a new component. If it could appear on two or more screens, put it in `shared/components`, add it to the gallery page and to the catalogue in `docs/design_system.md`. Otherwise keep it inside the feature slice.
 
 ## Phone and desktop
