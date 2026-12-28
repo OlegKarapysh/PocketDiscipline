@@ -11,7 +11,8 @@ const OFFER_DURATION_MS = 15_000;
 const SWIPE_SLOP_PX = 8;
 // Share of the toast's width a swipe has to cover before letting go dismisses it.
 const SWIPE_DISMISS_RATIO = 0.3;
-const SWIPE_SETTLE_TRANSITION = 'transform 150ms ease-out, opacity 150ms ease-out';
+const SWIPE_SETTLE_TIMING = 'var(--pd-sys-motion-fast) var(--pd-sys-motion-easing)';
+const SWIPE_SETTLE_TRANSITION = `transform ${SWIPE_SETTLE_TIMING}, opacity ${SWIPE_SETTLE_TIMING}`;
 
 @Service()
 export class SnackBarService {

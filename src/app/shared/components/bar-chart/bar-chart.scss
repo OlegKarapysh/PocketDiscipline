@@ -89,13 +89,13 @@
 
 .bar-hitbox {
   fill: transparent;
-  transition: fill 0.15s ease-in-out;
+  @include t.transition(fast, fill);
 }
 
 .bar-segment {
   rx: 2;
   ry: 2;
-  transition: opacity 0.15s ease-in-out;
+  @include t.transition(fast, opacity);
 
   &:hover {
     opacity: 0.85;

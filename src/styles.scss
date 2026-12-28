@@ -81,6 +81,16 @@ html {
   --pd-sys-elevation-1: 0 1px 2px var(--pd-sys-shadow-color), 0 2px 8px var(--pd-sys-shadow-color);
   --pd-sys-elevation-2: 0 12px 32px -8px var(--pd-sys-shadow-color), 0 4px 10px var(--pd-sys-shadow-color);
 
+  // Material's own components honour reduced motion by themselves; these are for the app's transitions.
+  --pd-sys-motion-fast: 150ms;
+  --pd-sys-motion-slow: 250ms;
+  --pd-sys-motion-easing: cubic-bezier(0.2, 0, 0, 1);
+
+  @media (prefers-reduced-motion: reduce) {
+    --pd-sys-motion-fast: 0ms;
+    --pd-sys-motion-slow: 0ms;
+  }
+
   @include mat.button-overrides(
     (
       filled-container-shape: t.radius(md),

@@ -72,6 +72,18 @@ To refresh or add a font, request its css2 URL from Google Fonts with a current 
 - `@include t.card-title`: the card title role
 - Breakpoints: `medium` 600, `expanded` 840, `large` 1200. Use `@include t.up(expanded)` / `t.down(expanded)`.
 - Elevation: `var(--pd-sys-elevation-1)` (raised), `var(--pd-sys-elevation-2)` (toasts).
+- `@include t.transition(fast|slow, property…)`: see [Motion](#motion)
+
+## Motion
+
+Motion confirms what the user did; it never decorates. There are two speeds and one easing:
+
+| Speed  | Time  | Use                                                                    |
+| ------ | ----- | ---------------------------------------------------------------------- |
+| `fast` | 150ms | Feedback on a control: hover, selected, a chevron turning              |
+| `slow` | 250ms | Something that crosses the screen, such as a row settling after a drag |
+
+Name the properties, never `all`: `@include t.transition(fast, background-color, transform)`. In TypeScript use `var(--pd-sys-motion-fast)` and `var(--pd-sys-motion-easing)`. Both speeds become 0 when the user asks for reduced motion, so a component needs no media query. Material's own components do the same by themselves.
 
 ## Navigation
 

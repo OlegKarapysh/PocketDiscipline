@@ -94,6 +94,15 @@ $content-max-width: 1200px;
   }
 }
 
+// Animates the given properties at one of the two speeds: `fast` for feedback on a control, `slow` for
+// something that moves across the screen. The speeds are custom properties, so styles.scss can drop
+// them to zero for a user who asked for reduced motion.
+@mixin transition($speed, $properties...) {
+  transition-property: $properties;
+  transition-duration: var(--pd-sys-motion-#{$speed});
+  transition-timing-function: var(--pd-sys-motion-easing);
+}
+
 @mixin numeric {
   font-family: $font-mono;
   font-variant-numeric: tabular-nums;

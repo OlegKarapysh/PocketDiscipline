@@ -30,6 +30,7 @@ If this skill and `docs/design_system.md` disagree, the doc wins. Fix the skill 
 - **Icons** are `<mat-icon>` with Material Symbols Rounded ligature names. Add `.pd-icon-filled` for active or selected states. No emoji, no inline SVG icons.
 - **No `color="primary|warn|accent"`.** Material 3 ignores it. Primary is already the default. For destructive actions, use a local `mat.button-overrides` with `--mat-sys-error` (see `confirm-dialog.scss`).
 - **No `::ng-deep`, no inline `style=""`.** To restyle one Material instance, `@include mat.<component>-overrides((...))` inside the host selector.
+- **Motion is `t.transition(fast|slow, …)`**, with the properties named. Never write `transition` or a duration by hand: the tokens are what turns motion off for users who ask.
 - **Do not fade text with `opacity`.** Quieter text is `on-surface-variant`. A colour on a new background gets its pair in `scripts/check-contrast.mjs`.
 - **Touch targets are at least 44px.** Material buttons already meet this through the theme. Check anything custom.
 - **No new colours, fonts or radii.** If a design needs one, stop and ask the user. If it's approved, add it to `src/styles.scss`, `_tokens.scss` or (for a font) `_fonts.scss`, and to `docs/design_system.md`, in the same change.
