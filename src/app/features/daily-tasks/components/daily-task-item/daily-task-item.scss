@@ -21,9 +21,9 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 
+  // The card clips what falls outside it.
   &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: -2px;
+    @include t.focus-ring($inset: true);
     border-radius: t.radius(lg);
   }
 }
@@ -61,22 +61,11 @@
 .chevron {
   flex-shrink: 0;
   color: var(--mat-sys-on-surface-variant);
-  transition: transform 150ms ease;
+  @include t.transition(fast, transform);
 }
 
 .expanded .chevron {
   transform: rotate(180deg);
-}
-
-.done-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: t.radius(md);
-  background: var(--pd-sys-success-container);
-  color: var(--pd-sys-success);
 }
 
 .completed .title {

@@ -68,8 +68,8 @@ describe('ConfirmDialog', () => {
     async (isDestructive, marked) => {
       await open({ isDestructive });
 
-      expect(button('Confirm')!.classList.contains('destructive')).toBe(marked);
-      expect(button('Cancel')!.classList.contains('destructive')).toBe(false);
+      expect(button('Confirm')!.classList.contains('pd-danger')).toBe(marked);
+      expect(button('Cancel')!.classList.contains('pd-danger')).toBe(false);
     },
   );
 });

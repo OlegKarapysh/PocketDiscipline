@@ -48,6 +48,7 @@ $numeric-size: (
 );
 
 $touch-target: 44px;
+$focus-ring-width: 2px;
 $rail-width: 240px;
 $bottom-nav-height: 80px;
 $content-max-width: 1200px;
@@ -91,6 +92,39 @@ $content-max-width: 1200px;
 @mixin down($bp) {
   @media (max-width: calc(#{map.get($breakpoints, $bp)} - 0.02px)) {
     @content;
+  }
+}
+
+// Animates the given properties at one of the two speeds: `fast` for feedback on a control, `slow` for
+// something that moves across the screen. The speeds are custom properties, so styles.scss can drop
+// them to zero for a user who asked for reduced motion.
+@mixin transition($speed, $properties...) {
+  transition-property: $properties;
+  transition-duration: var(--pd-sys-motion-#{$speed});
+  transition-timing-function: var(--pd-sys-motion-easing);
+}
+
+// The keyboard focus ring. styles.scss already draws it around whatever has the focus, so a component
+// includes this only to move the ring inside its edge, where a parent clips what falls outside.
+@mixin focus-ring($inset: false) {
+  outline: $focus-ring-width solid var(--mat-sys-primary);
+
+  @if $inset {
+    outline-offset: -$focus-ring-width;
+  } @else {
+    outline-offset: $focus-ring-width;
+  }
+}
+
+// The same ring for a focusable SVG group: a stroke on one of its shapes, because an outline would
+// follow the bounding box of everything in the group, labels included. The outline goes in every state:
+// browsers also draw one around an SVG group that was only clicked.
+@mixin svg-focus-ring($shape) {
+  outline: none;
+
+  &:focus-visible #{$shape} {
+    stroke: var(--mat-sys-primary);
+    stroke-width: $focus-ring-width;
   }
 }
 

@@ -26,8 +26,11 @@ If this skill and `docs/design_system.md` disagree, the doc wins. Fix the skill 
 - **Amber (tertiary / `--pd-sys-reward`) means "earned".** Use it only for rewards, balance gains and streaks. Never use it for buttons, errors, or anything that costs money.
 - **Numbers use mono.** Timers, counts and totals use `.pd-num`, `t.numeric` or `<app-amount>`.
 - **Icons** are `<mat-icon>` with Material Symbols Rounded ligature names. Add `.pd-icon-filled` for active or selected states. No emoji, no inline SVG icons.
-- **No `color="primary|warn|accent"`.** Material 3 ignores it. Primary is already the default. For destructive actions, use a local `mat.button-overrides` with `--mat-sys-error` (see `confirm-dialog.scss`).
+- **No `color="primary|warn|accent"`.** Material 3 ignores it. Primary is already the default. For destructive actions, put `class="pd-danger"` on a flat, outlined, text or icon button, or on a menu item.
 - **No `::ng-deep`, no inline `style=""`.** To restyle one Material instance, `@include mat.<component>-overrides((...))` inside the host selector.
+- **Motion is `t.transition(fast|slow, …)`**, with the properties named. Never write `transition` or a duration by hand: the tokens are what turns motion off for users who ask.
+- **Do not write `outline`.** The theme draws one focus ring on everything. Use `t.focus-ring($inset: true)` only where a parent clips it.
+- **Do not fade text with `opacity`.** Quieter text is `on-surface-variant`. A colour on a new background gets its pair in `scripts/check-contrast.mjs`.
 - **Touch targets are at least 44px.** Material buttons already meet this through the theme. Check anything custom.
 - **No new colours, fonts or radii.** If a design needs one, stop and ask the user. If it's approved, add it to `src/styles.scss`, `_tokens.scss` or (for a font) `_fonts.scss`, and to `docs/design_system.md`, in the same change.
 
@@ -42,16 +45,16 @@ If this skill and `docs/design_system.md` disagree, the doc wins. Fix the skill 
    | Money                      | `app-amount`                                  |
    | Status or reward pill      | `app-badge`                                   |
    | Streak                     | `app-streak-badge`                            |
+   | Icon square on a card/row  | `app-icon-tile`                               |
    | 2–4 option filter          | `app-segmented-control`                       |
    | Date range period filter   | `app-period-filter`                           |
-   | Ring progress              | `app-progress-ring`                           |
    | Bar chart                  | `app-bar-chart`                               |
    | Empty list                 | `app-empty-state`                             |
    | Earning moment             | `CelebrationService.show()`                   |
    | Destructive confirm        | `ConfirmService.ask({ isDestructive: true })` |
    | Transient feedback         | `SnackBarService`                             |
 2. **A plain Angular Material component** styled by the global theme: `mat-flat-button`, `matButton="tonal"`, `mat-stroked-button`, `mat-card appearance="outlined"`, `mat-form-field appearance="outline"`, `mat-slide-toggle`, `mat-progress-bar`, `mat-menu`, `MatDialog`.
-3. **A global utility class:** `.pd-difficulty` for two-line reward buttons, `.pd-num`, `.pd-icon-filled`.
+3. **A global utility class:** `.pd-difficulty` for two-line reward buttons, `.pd-danger` for destructive ones, `.pd-num`, `.pd-icon-filled`.
 4. **Only if none of these fit:** build a new component. If it could appear on two or more screens, put it in `shared/components`, add it to the gallery page and to the catalogue in `docs/design_system.md`. Otherwise keep it inside the feature slice.
 
 ## Phone and desktop
@@ -70,8 +73,8 @@ The app is used on phones and on wide desktop windows alike, and every screen ha
 - **Cards:** 20px corners and outlined style come from the theme. Pad them with `t.card-padding` or `app-section-card`. Don't put a card inside a card.
 - **Hierarchy on a card:** title (`title-medium`, weight 600), then meta (`label-large`, `on-surface-variant`), then actions last and full width on mobile.
 - **Hero:** only the balance card uses the primary-filled treatment. Don't add a second hero on the same screen.
-- **Lists of completed items:** compact rows with a success icon tile (`--pd-sys-success-container`), placed after the pending items.
-- **Charts:** draw them with `app-bar-chart`, which owns the axes, labels and tooltip. Bars use `--mat-sys-primary` (tasks and focus) and `--pd-sys-reward` (goals). Axes and labels use `.pd-num` in `on-surface-variant`. No gridline colours outside the tokens.
+- **Lists of completed items:** compact rows with `<app-icon-tile icon="check_circle" tone="success" label="Completed" />` and the title in `on-surface-variant`, placed after the pending items.
+- **Charts:** draw them with `app-bar-chart`, which owns the axes, labels and tooltip. Bars use `--mat-sys-primary` (tasks, focus and spending) and `--pd-sys-reward` (goals). Axes and labels use `.pd-num` in `on-surface-variant`. No gridline colours outside the tokens.
 - **Mascot** (`icons/icon-192x192.png`): only in `app-empty-state` and the celebration dialog.
 
 ## Copy
@@ -84,7 +87,7 @@ Everything must work in both schemes without extra code. If you think you need a
 
 ## Before you finish
 
-- [ ] `npm run lint` passes. It includes `scripts/check-ui.mjs`; the Enforcement section of `docs/design_system.md` lists what it checks. To check only the files you touched, run `node scripts/check-ui.mjs <file...>`.
+- [ ] `npm run lint` passes. It includes `scripts/check-ui.mjs` and `scripts/check-contrast.mjs`; the Enforcement section of `docs/design_system.md` lists what it checks. To check only the files you touched, run `node scripts/check-ui.mjs <file...>`.
 - [ ] Never "fix" the UI check by editing `scripts/ui-baseline.json` by hand. The baseline may only shrink. Run `node scripts/check-ui.mjs --update-baseline` only after _removing_ violations.
 - [ ] `npm run e2e` passes. It includes the layout audit (`e2e/src/layout-audit.spec.ts`). Whatever you added that has its own layout or shows user data is registered in it, and its `KNOWN_GAPS` did not grow: "Verifying" in `docs/design_system.md` says what goes where.
 - [ ] You looked at the screen at 360px and at 1280px, in light and dark: `LAYOUT_AUDIT_SCREENSHOTS=1 npx playwright test layout-audit` writes the screenshots to `test-results/layout-audit/`. The audit cannot judge touch targets, hover-only behaviour or how well a wide screen is used.

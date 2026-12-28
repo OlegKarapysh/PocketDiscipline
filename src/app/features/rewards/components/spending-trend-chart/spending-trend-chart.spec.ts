@@ -1,142 +1,123 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { describe, it, expect, beforeEach } from 'vitest';
-import { By } from '@angular/platform-browser';
-import { ObserveWidth } from '../../../../shared/directives/observe-width';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { SpendingTrendChart } from './spending-trend-chart';
 import type { SpendingTrendPoint } from '../../models/spending-trend-point.model';
+import type { TrendGranularity } from '../../models/trend-granularity.type';
 
 describe('SpendingTrendChart', () => {
   let fixture: ComponentFixture<SpendingTrendChart>;
-  let mockPoints: SpendingTrendPoint[];
 
-  const element = () => fixture.nativeElement as HTMLElement;
-  const number = (target: Element, attribute: string) => Number(target.getAttribute(attribute));
-  const bars = () => Array.from(element().querySelectorAll('.trend-bar'));
-  const bottom = (bar: Element) => number(bar, 'y') + number(bar, 'height');
-  const gridLines = () => Array.from(element().querySelectorAll('.grid-line'));
-  const labels = (anchor: 'end' | 'middle') =>
-    Array.from(element().querySelectorAll(`.axis-label[text-anchor="${anchor}"]`));
-  const texts = (targets: Element[]) => targets.map((target) => target.textContent.replace(/\s+/g, ' ').trim());
-  const show = async (data: SpendingTrendPoint[], width = 600) => {
+  const DAYS: SpendingTrendPoint[] = [
+    { dateOrMonth: '2026-09-01', label: '1 Sep', amount: 50 },
+    { dateOrMonth: '2026-09-02', label: '2 Sep', amount: 0 },
+    { dateOrMonth: '2026-09-03', label: '3 Sep', amount: 1500 },
+  ];
+  const MONTHS: SpendingTrendPoint[] = [
+    { dateOrMonth: '2025-12', label: "Dec '25", amount: 700 },
+    { dateOrMonth: '2026-01', label: "Jan '26", amount: 300 },
+  ];
+
+  const money = (value: number) => value.toLocaleString('uk-UA');
+  const host = () => fixture.nativeElement as HTMLElement;
+  const bars = () => Array.from(host().querySelectorAll('.chart-bar-group'));
+  const texts = (selector: string) =>
+    Array.from(host().querySelectorAll(selector), (element) => element.textContent.trim());
+  const tickLabels = () => texts('.axis-label[text-anchor="end"]');
+
+  const render = async (data: SpendingTrendPoint[], granularity: TrendGranularity = 'daily') => {
     fixture.componentRef.setInput('data', data);
-    fixture.debugElement.query(By.directive(ObserveWidth)).triggerEventHandler('appObserveWidth', width);
+    fixture.componentRef.setInput('granularity', granularity);
     await fixture.whenStable();
   };
-  const days = (count: number): SpendingTrendPoint[] =>
-    Array.from({ length: count }, (_, i) => ({
-      dateOrMonth: `2026-09-${String(i + 1).padStart(2, '0')}`,
-      label: `${i + 1} Sep`,
-      amount: 100,
-    }));
+  const tap = async (index: number) => {
+    bars()[index].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await fixture.whenStable();
+  };
 
   beforeEach(async () => {
-    mockPoints = [
-      { dateOrMonth: '2026-09-01', label: '1 Sep', amount: 50 },
-      { dateOrMonth: '2026-09-02', label: '2 Sep', amount: 0 },
-      { dateOrMonth: '2026-09-03', label: '3 Sep', amount: 200 },
-    ];
-
     await TestBed.configureTestingModule({
       imports: [SpendingTrendChart],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SpendingTrendChart);
-    fixture.detectChanges();
   });
 
-  it('should show an axis without bars when there is no data', () => {
-    expect(bars()).toEqual([]);
-    expect(texts(labels('end'))).toEqual(['100 ₴', '50 ₴', '0 ₴']);
+  it('should draw a bar for each day, and the zero bar for a day without spending', async () => {
+    await render(DAYS);
+
+    expect(bars().map((bar) => bar.querySelector('.bar-segment') !== null)).toEqual([true, false, true]);
+    expect(bars().map((bar) => bar.querySelector('.zero-bar') !== null)).toEqual([false, true, false]);
   });
 
-  it('should draw bars in proportion to the amounts, standing on the zero line', async () => {
-    await show(mockPoints);
-    const [half, none, whole] = bars();
-    const zeroLine = number(gridLines()[2], 'y1');
+  it('should draw the bars in proportion to the amounts', async () => {
+    await render([
+      { dateOrMonth: '2026-09-01', label: '1 Sep', amount: 50 },
+      { dateOrMonth: '2026-09-02', label: '2 Sep', amount: 200 },
+    ]);
 
-    expect(number(whole, 'height') / number(half, 'height')).toBeCloseTo(4);
-    expect(bars().map(bottom)).toEqual([zeroLine, zeroLine, zeroLine].map((y) => expect.closeTo(y) as number));
-    expect(number(whole, 'y')).toBeGreaterThan(number(gridLines()[0], 'y1'));
-    expect(number(none, 'height')).toBeLessThan(number(half, 'height'));
-    expect(bars().map((bar) => bar.classList.contains('has-amount'))).toEqual([true, false, true]);
+    const [small, large] = Array.from(host().querySelectorAll('.bar-segment'), (b) => Number(b.getAttribute('height')));
+    expect(large / small).toBeCloseTo(4);
+  });
+
+  it('should not draw spending in the colour of earned money', async () => {
+    await render(DAYS);
+
+    const tones = Array.from(host().querySelectorAll('.bar-segment'), (bar) => bar.getAttribute('data-tone'));
+    expect(tones).toEqual(['primary', 'primary']);
   });
 
   it.each([
-    [1, 600],
-    [7, 280],
-    [30, 280],
-    [30, 1200],
-  ])('should fit %i bars into a chart %i px wide, without overlaps', async (count, width) => {
-    await show(days(count), width);
-    const left = number(gridLines()[0], 'x1');
-    const right = number(gridLines()[0], 'x2');
-    const edges = bars().flatMap((bar) => [number(bar, 'x'), number(bar, 'x') + number(bar, 'width')]);
+    ['daily', DAYS, 'Daily spending chart', ['1 Sep', '2 Sep', '3 Sep']],
+    ['monthly', MONTHS, 'Monthly spending chart', ["Dec '25", "Jan '26"]],
+  ] as const)('should name a %s chart and its bars', async (granularity, data, name, labels) => {
+    await render([...data], granularity);
 
-    expect(bars()).toHaveLength(count);
-    expect([...edges].sort((a, b) => a - b)).toEqual(edges);
-    expect(edges[0]).toBeGreaterThanOrEqual(left);
-    expect(edges.at(-1)).toBeLessThanOrEqual(right);
-    expect(right).toBeLessThanOrEqual(width);
+    expect(host().querySelector('svg')?.getAttribute('aria-label')).toBe(name);
+    expect(texts('.chart-bar-group .axis-label')).toEqual(labels);
   });
 
-  it('should label every bar of a short range', async () => {
-    await show(days(7));
+  it('should tell screen readers what was spent on each day', async () => {
+    await render(DAYS);
 
-    expect(texts(labels('middle'))).toEqual(['1 Sep', '2 Sep', '3 Sep', '4 Sep', '5 Sep', '6 Sep', '7 Sep']);
+    expect(bars().map((bar) => bar.getAttribute('aria-label'))).toEqual([
+      '1 Sep: 50 ₴',
+      '2 Sep: 0 ₴',
+      `3 Sep: ${money(1500)} ₴`,
+    ]);
   });
 
-  it('should label the first and the last day of a month, and keep the labels apart on a phone', async () => {
-    await show(days(30), 280);
-    const shown = texts(labels('middle'));
-    const centres = labels('middle').map((label) => number(label, 'x'));
-    const gaps = centres.slice(1).map((centre, i) => centre - centres[i]);
+  it('should show what was spent on a tapped day', async () => {
+    await render(DAYS);
+    expect(host().querySelector('.chart-tooltip')).toBeNull();
 
-    expect([shown[0], shown.at(-1)]).toEqual(['1 Sep', '30 Sep']);
-    // "30 Sep" is six 11px Geist Mono glyphs, about 38px wide.
-    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(39);
+    await tap(2);
+
+    expect(texts('.tooltip-title')).toEqual(['3 Sep']);
+    expect(texts('.tooltip-row .row-label')).toEqual(['Spent']);
+    expect(texts('.tooltip-row app-amount')).toEqual([`${money(1500)}₴`]);
+    expect(texts('.tooltip-note')).toEqual([]);
   });
 
-  it('should label about six days of a month even where more would fit', async () => {
-    await show(days(30), 1200);
-    const shown = texts(labels('middle'));
+  it('should say that nothing was spent on a tapped day without spending', async () => {
+    await render(DAYS);
 
-    expect([shown[0], shown.at(-1)]).toEqual(['1 Sep', '30 Sep']);
-    expect(shown.length).toBeGreaterThanOrEqual(5);
-    expect(shown.length).toBeLessThanOrEqual(7);
+    await tap(1);
+
+    expect(texts('.tooltip-title')).toEqual(['2 Sep']);
+    expect(texts('.tooltip-row app-amount')).toEqual(['0₴']);
+    expect(texts('.tooltip-note')).toEqual(['No spending recorded']);
   });
 
-  it('should label the y-axis in whole hryvnias', async () => {
-    // 13 ₴ with 15% headroom is 14.95 ₴: the axis tops out at 15 ₴ and halves to 8 ₴, not 7,5 ₴.
-    await show([{ dateOrMonth: '2026-09-01', label: '1 Sep', amount: 13 }]);
+  it.each([
+    [0, ['0', '25', '50', '75', '100']],
+    [13, ['0', '25', '50', '75', '100']],
+    [200, ['0', '50', '100', '150', '200']],
+    [201, ['0', '75', '150', '225', '300']],
+    [141_976, ['0', money(35_500), money(71_000), money(106_500), money(142_000)]],
+  ])('should fit the scale to the largest amount, %i ₴, in whole hryvnias', async (amount, ticks) => {
+    await render([{ dateOrMonth: '2026-09-01', label: '1 Sep', amount }]);
 
-    expect(texts(labels('end'))).toEqual(['15 ₴', '8 ₴', '0 ₴']);
-  });
-
-  it('should leave room for the widest y-axis amount before the first bar', async () => {
-    await show([{ dateOrMonth: '2026-09-01', label: '1 Sep', amount: 141_976 }]);
-    const [top] = labels('end');
-
-    // Nine 11px Geist Mono glyphs, about 57.4px wide, drawn right-aligned at x, so they need that
-    // much room to the left of it.
-    expect(texts([top])).toEqual(['163 273 ₴']);
-    expect(number(top, 'x')).toBeGreaterThanOrEqual(58);
-    expect(number(bars()[0], 'x')).toBeGreaterThan(number(top, 'x'));
-  });
-
-  it('should show the amount of the bar being pointed at', async () => {
-    await show(mockPoints);
-    const last = bars()[2];
-    expect(element().querySelector('.hover-placeholder')).not.toBeNull();
-
-    last.dispatchEvent(new MouseEvent('mouseenter'));
-    await fixture.whenStable();
-    expect(element().querySelector('.hover-info')?.textContent).toMatch(/3 Sep:\s*200\s*₴/);
-    expect(bars().map((bar) => bar.classList.contains('hovered'))).toEqual([false, false, true]);
-
-    last.dispatchEvent(new MouseEvent('mouseleave'));
-    await fixture.whenStable();
-    expect(element().querySelector('.hover-placeholder')).not.toBeNull();
-    expect(bars().some((bar) => bar.classList.contains('hovered'))).toBe(false);
+    expect(tickLabels()).toEqual(ticks);
   });
 });

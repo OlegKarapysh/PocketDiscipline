@@ -77,29 +77,41 @@
 
 .chart-bar-group {
   cursor: pointer;
-  outline: none;
+  @include t.svg-focus-ring('.bar-frame');
 
   &:hover,
   &:focus-visible {
-    .bar-hitbox {
+    .bar-frame {
       fill: var(--mat-sys-surface-container);
     }
+  }
+
+  &:hover .bar-segment {
+    opacity: 0.85;
+  }
+
+  // Only the hit box takes the pointer. A phone moves a tap onto the smallest target near the finger, so a
+  // short bar would take the taps meant for the taller one beside it.
+  > :not(.bar-hitbox) {
+    pointer-events: none;
   }
 }
 
 .bar-hitbox {
   fill: transparent;
-  transition: fill 0.15s ease-in-out;
+}
+
+.bar-frame {
+  fill: transparent;
+  rx: 4;
+  ry: 4;
+  @include t.transition(fast, fill);
 }
 
 .bar-segment {
   rx: 2;
   ry: 2;
-  transition: opacity 0.15s ease-in-out;
-
-  &:hover {
-    opacity: 0.85;
-  }
+  @include t.transition(fast, opacity);
 }
 
 .zero-bar {
@@ -151,5 +163,4 @@
 
 .tooltip-note {
   font-style: italic;
-  opacity: 0.8;
 }

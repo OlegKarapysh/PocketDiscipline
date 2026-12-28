@@ -34,17 +34,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease-in-out;
+  @include t.transition(fast, background-color, border-color, color, transform);
   padding: 0;
 
   &:hover {
     background: var(--mat-sys-surface-container-high);
     border-color: var(--mat-sys-outline);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: 2px;
   }
 
   &.selected {
@@ -183,7 +178,6 @@
 .readonly-score-max {
   font: var(--mat-sys-body-small);
   @include t.numeric;
-  opacity: 0.7;
 }
 
 .readonly-details {

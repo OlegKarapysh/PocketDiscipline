@@ -1,4 +1,3 @@
-import { isDevMode } from '@angular/core';
 import type { Routes } from '@angular/router';
 
 export const routes: Routes = [
@@ -58,7 +57,9 @@ export const routes: Routes = [
       },
     ],
   },
-  ...(isDevMode()
+  // A build-time constant, unlike isDevMode(): it keeps the gallery's code out of a production build. In other
+  // builds it exists only once @angular/core has loaded, so reading it unguarded could throw.
+  ...(typeof ngDevMode === 'undefined' || ngDevMode
     ? [
         {
           path: 'design-system',

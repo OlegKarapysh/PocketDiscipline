@@ -4,13 +4,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatRippleModule } from '@angular/material/core';
 import { Amount } from '../../../../shared/components/amount/amount';
+import { IconTile } from '../../../../shared/components/icon-tile/icon-tile';
 import { StreakBadge } from '../../../../shared/components/streak-badge/streak-badge';
 import type { DailyTask } from '../../../../core/models/daily-task.model';
 import type { DailyTaskDifficulty } from '../../../../core/models/daily-task-difficulty.model';
 import type { DifficultyReward } from '../../models/difficulty-reward.model';
 
 @Component({
-  imports: [MatCardModule, MatButtonModule, MatIconModule, MatRippleModule, Amount, StreakBadge],
+  imports: [MatCardModule, MatButtonModule, MatIconModule, MatRippleModule, Amount, IconTile, StreakBadge],
   selector: 'app-daily-task-item',
   styleUrl: './daily-task-item.scss',
   templateUrl: './daily-task-item.html',

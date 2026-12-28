@@ -2,9 +2,7 @@
   <div class="task-row">
     <div class="main">
       @if (task().isCompleted) {
-        <span class="done-icon">
-          <mat-icon class="pd-icon-filled" aria-hidden="false" aria-label="Completed">check_circle</mat-icon>
-        </span>
+        <app-icon-tile icon="check_circle" tone="success" label="Completed" />
       }
       <div class="titles">
         <span class="title">{{ task().title }}</span>
@@ -20,7 +18,7 @@
         <button
           mat-icon-button
           type="button"
-          class="delete"
+          class="delete pd-danger"
           (click)="delete.emit(task())"
           aria-label="Delete one-off task"
         >

@@ -1,0 +1,146 @@
+@use '../../../../../styles/tokens' as t;
+
+:host {
+  display: contents;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: t.space(3);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: t.space(3);
+}
+
+.raised {
+  gap: t.space(6);
+}
+
+.labelled {
+  display: inline-flex;
+  align-items: center;
+  gap: t.space(1);
+}
+
+.name {
+  min-width: 64px;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.labelled .name {
+  min-width: 0;
+}
+
+.hint {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+@each $role
+  in (
+    headline-small,
+    title-large,
+    title-medium,
+    title-small,
+    body-large,
+    body-medium,
+    body-small,
+    label-large,
+    label-medium,
+    label-small
+  )
+{
+  .type-#{$role} {
+    font: var(--mat-sys-#{$role});
+  }
+}
+
+.card-title {
+  @include t.card-title;
+}
+
+.number {
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+@each $size, $value in t.$numeric-size {
+  .number-#{$size} {
+    font-size: $value;
+  }
+}
+
+.bar {
+  height: 12px;
+  background: var(--mat-sys-primary);
+}
+
+@each $step, $value in t.$space {
+  .space-#{$step} {
+    width: $value;
+  }
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container-lowest);
+  font: var(--mat-sys-label-medium);
+}
+
+@each $size, $value in t.$radius {
+  .radius-#{$size} {
+    border-radius: $value;
+  }
+}
+
+@each $size, $value in t.$icon-size {
+  .icon-#{$size} {
+    @include t.icon-size($size);
+  }
+}
+
+.elevation-1 {
+  border-radius: t.radius(md);
+  box-shadow: var(--pd-sys-elevation-1);
+}
+
+.elevation-2 {
+  border-radius: t.radius(md);
+  box-shadow: var(--pd-sys-elevation-2);
+}
+
+.motion {
+  min-height: t.$touch-target;
+  padding: 0 t.space(4);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: t.radius(md);
+  background: var(--mat-sys-surface-container-lowest);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-label-large);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--mat-sys-primary-container);
+    transform: translateX(t.space(1));
+  }
+}
+
+.motion-fast {
+  @include t.transition(fast, background-color, transform);
+}
+
+.motion-slow {
+  @include t.transition(slow, background-color, transform);
+}

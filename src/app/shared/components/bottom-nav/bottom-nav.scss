@@ -45,7 +45,7 @@
   width: 56px;
   height: 30px;
   border-radius: t.radius(pill);
-  transition: background-color 150ms ease;
+  @include t.transition(fast, background-color);
 }
 
 .label {

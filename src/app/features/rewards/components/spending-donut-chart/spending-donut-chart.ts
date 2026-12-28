@@ -1,17 +1,20 @@
 import { Component, computed, input, signal } from '@angular/core';
 
-import { MatIconModule } from '@angular/material/icon';
 import { Amount } from '../../../../shared/components/amount/amount';
+import type { AmountSize } from '../../../../shared/components/amount/amount-size.type';
+import { IconTile } from '../../../../shared/components/icon-tile/icon-tile';
 import type { CategorySpendingBreakdown } from '../../models/category-spending-breakdown.model';
 import type { DonutSlice } from './donut-slice.model';
 
 const CIRCUMFERENCE = 2 * Math.PI * 70;
+// From seven digits on, an amount in the normal size runs over the ring around it.
+const MAX_NORMAL_SIZE_AMOUNT = 999_999;
 
 @Component({
   selector: 'app-spending-donut-chart',
   templateUrl: './spending-donut-chart.html',
   styleUrl: './spending-donut-chart.scss',
-  imports: [MatIconModule, Amount],
+  imports: [Amount, IconTile],
 })
 export class SpendingDonutChart {
   readonly data = input<CategorySpendingBreakdown[]>([]);
@@ -41,6 +44,9 @@ export class SpendingDonutChart {
       return slice;
     });
   });
+
+  // Taken from the total, so the amount keeps its size while the pointer moves between categories.
+  readonly centerSize = computed<AmountSize>(() => (this.totalSpent() > MAX_NORMAL_SIZE_AMOUNT ? 'sm' : 'md'));
 
   readonly activeCategory = computed<CategorySpendingBreakdown | null>(() => {
     const id = this.hoveredCategoryId();

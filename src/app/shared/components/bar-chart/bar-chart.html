@@ -46,16 +46,25 @@
         (pointerleave)="onBarPointerLeave($event)"
         (click)="onBarClick(bar.key, $event)"
         (focus)="onBarFocus(bar.key, $event)"
-        (blur)="onBarBlur(bar.key)"
+        (blur)="closeTooltip(bar.key)"
+        (keydown.enter)="onBarActivate(bar.key, $event)"
+        (keydown.space)="onBarActivate(bar.key, $event)"
         tabindex="0"
         [attr.aria-label]="bar.ariaLabel"
       >
         <rect
-          [attr.x]="bar.x"
+          [attr.x]="bar.slotX"
           [attr.y]="chartTopY"
-          [attr.width]="bar.width"
-          [attr.height]="chartHeight"
+          [attr.width]="bar.slotWidth"
+          [attr.height]="hitboxHeight"
           class="bar-hitbox"
+        />
+        <rect
+          [attr.x]="bar.frameX"
+          [attr.y]="frameTopY"
+          [attr.width]="bar.frameWidth"
+          [attr.height]="frameHeight"
+          class="bar-frame"
         />
 
         @for (segment of bar.segments; track $index) {

@@ -1,8 +1,6 @@
 <mat-card appearance="outlined" class="reward-card" [class.is-claimed]="reward().status === 'claimed'">
   <mat-card-header class="card-header">
-    <div mat-card-avatar class="category-avatar" [style.backgroundColor]="category()?.color">
-      <mat-icon>{{ category()?.icon || 'card_giftcard' }}</mat-icon>
-    </div>
+    <app-icon-tile mat-card-avatar [icon]="category()?.icon || 'card_giftcard'" [fill]="category()?.color" />
 
     <mat-card-title class="card-title">{{ reward().title }}</mat-card-title>
     <mat-card-subtitle class="card-subtitle">
@@ -18,7 +16,7 @@
           <mat-icon>edit</mat-icon>
           <span>Edit</span>
         </button>
-        <button mat-menu-item type="button" (click)="onDelete()" class="delete-item">
+        <button mat-menu-item type="button" (click)="onDelete()" class="pd-danger">
           <mat-icon>delete</mat-icon>
           <span>Delete</span>
         </button>

@@ -58,7 +58,7 @@ interface Screen {
   close?: (page: Page) => Promise<void>;
   // What to measure; the whole page unless the screen is an overlay on top of one.
   root?: string;
-  // Routed only in a dev build (isDevMode() in app.routes.ts), so not audited against the production one.
+  // Routed only in a dev build (ngDevMode in app.routes.ts), so not audited against the production one.
   devOnly?: boolean;
 }
 

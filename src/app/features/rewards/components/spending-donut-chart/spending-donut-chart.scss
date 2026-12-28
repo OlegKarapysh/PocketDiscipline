@@ -24,10 +24,7 @@
   }
 
   .donut-segment {
-    transition:
-      stroke-width 0.2s ease,
-      opacity 0.2s ease;
-    cursor: pointer;
+    @include t.transition(fast, stroke-width, opacity);
 
     &:hover,
     &.hovered {
@@ -80,27 +77,11 @@
     box-sizing: border-box;
     padding: t.space(2) t.space(3);
     border-radius: t.radius(sm);
-    cursor: pointer;
-    transition: background-color 0.15s ease;
+    @include t.transition(fast, background-color);
 
     &:hover,
     &.highlighted {
       background-color: var(--mat-sys-surface-container);
-    }
-
-    .legend-swatch {
-      width: 28px;
-      height: 28px;
-      border-radius: t.radius(xs);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--pd-sys-on-category);
-      flex-shrink: 0;
-
-      mat-icon {
-        @include t.icon-size(xs);
-      }
     }
 
     .legend-info {

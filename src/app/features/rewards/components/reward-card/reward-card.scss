@@ -5,14 +5,13 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  transition: box-shadow 0.2s ease;
+  @include t.transition(fast, box-shadow);
 
   &:hover {
     box-shadow: var(--pd-sys-elevation-1);
   }
 
   &.is-claimed {
-    opacity: 0.85;
     @include mat.card-overrides(
       (
         outlined-container-color: var(--mat-sys-surface-container-low),
@@ -30,24 +29,12 @@
   }
 }
 
-// The fill is the category's own colour (user data, bound in the template); outline shows when there is none.
-.category-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: t.radius(md);
-  background-color: var(--mat-sys-outline);
-  color: var(--pd-sys-on-category);
-
-  mat-icon {
-    @include t.icon-size(lg);
-  }
-}
-
 .card-title {
   @include t.card-title;
+}
+
+.is-claimed .card-title {
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .card-subtitle {
@@ -125,14 +112,6 @@
   mat-icon {
     @include t.icon-size(sm);
     color: var(--pd-sys-success);
-  }
-}
-
-.delete-item {
-  color: var(--mat-sys-error);
-
-  mat-icon {
-    color: var(--mat-sys-error);
   }
 }
 

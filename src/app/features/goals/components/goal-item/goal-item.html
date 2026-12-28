@@ -1,5 +1,8 @@
 <mat-card appearance="outlined" class="goal-card" [class.completed]="isCompleted()">
   <mat-card-header>
+    @if (isCompleted()) {
+      <app-icon-tile mat-card-avatar icon="check_circle" tone="success" label="Completed" />
+    }
     <mat-card-title class="title">{{ goal().title }}</mat-card-title>
     <mat-card-subtitle class="reward">
       Reward <app-amount [value]="goal().rewardValue" size="sm" tone="reward" [showSign]="true" />
@@ -10,7 +13,7 @@
       <button mat-icon-button type="button" (click)="edit.emit(goal())" aria-label="Edit">
         <mat-icon>edit</mat-icon>
       </button>
-      <button mat-icon-button type="button" class="delete" (click)="delete.emit(goal().id)" aria-label="Delete">
+      <button mat-icon-button type="button" class="pd-danger" (click)="delete.emit(goal().id)" aria-label="Delete">
         <mat-icon>delete</mat-icon>
       </button>
       <button mat-flat-button type="button" class="complete" (click)="complete.emit(goal().id)">

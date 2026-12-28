@@ -1,0 +1,35 @@
+@use '../../../../styles/tokens' as t;
+
+// The class outranks mat-card-avatar, so a tile keeps its shape in a card header.
+:host(.tile) {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: t.radius(md);
+}
+
+.mat-icon {
+  @include t.icon-size(lg);
+}
+
+:host(.tile.size-sm) {
+  width: 28px;
+  height: 28px;
+  border-radius: t.radius(xs);
+
+  .mat-icon {
+    @include t.icon-size(xs);
+  }
+}
+
+:host(.tone-neutral) {
+  background-color: var(--mat-sys-outline);
+  color: var(--pd-sys-on-category);
+}
+
+:host(.tone-success) {
+  background-color: var(--pd-sys-success-container);
+  color: var(--pd-sys-success);
+}

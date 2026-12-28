@@ -27,7 +27,7 @@
   background: var(--mat-sys-surface-container-lowest);
   border-radius: t.radius(md);
   border: 1px solid var(--mat-sys-outline-variant);
-  transition: box-shadow 0.15s ease;
+  @include t.transition(fast, box-shadow);
 
   @include t.up(expanded) {
     padding: t.space(3) t.space(5);
@@ -46,22 +46,6 @@
   min-width: 0;
 }
 
-// The fill is the category's own colour (user data, bound in the template).
-.category-icon-box {
-  width: 36px;
-  height: 36px;
-  border-radius: t.radius(sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--pd-sys-on-category);
-  flex-shrink: 0;
-
-  mat-icon {
-    @include t.icon-size(md);
-  }
-}
-
 .category-name {
   font: var(--mat-sys-body-large);
   font-weight: 600;
@@ -78,13 +62,5 @@
 
   .edit-button {
     color: var(--mat-sys-on-surface-variant);
-  }
-
-  .delete-button {
-    color: var(--mat-sys-error);
-
-    &:disabled {
-      color: var(--mat-sys-outline);
-    }
   }
 }

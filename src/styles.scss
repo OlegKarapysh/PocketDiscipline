@@ -41,7 +41,7 @@ html {
       on-tertiary: light-dark(#ffffff, #2b1d05),
       tertiary-container: light-dark(#fcefd9, #3a2d18),
       on-tertiary-container: light-dark(#9a5a06, #f4bf6f),
-      error: light-dark(#c94a40, #ee8378),
+      error: light-dark(#b83d33, #ee8378),
       on-error: light-dark(#ffffff, #3d0f0b),
       error-container: light-dark(#fbe5e2, #3d1f1c),
       on-error-container: light-dark(#8f2a22, #f7b2aa),
@@ -63,6 +63,10 @@ html {
       shadow: light-dark(#282a5a, #000000),
       scrim: #11121c,
 
+      // As faint as the hover tint: the focus ring is what marks the focus, and Material's 12% takes the
+      // text of a focused button below 4.5:1.
+      focus-state-layer-opacity: 0.08,
+
       corner-extra-small: t.radius(xs),
       corner-small: t.radius(sm),
       corner-medium: t.radius(md),
@@ -73,13 +77,35 @@ html {
 
   // App extension tokens: roles Material 3 has no slot for.
   --pd-sys-reward: light-dark(#e39526, #f0ad4e);
-  --pd-sys-success: light-dark(#2e8f64, #5ec797);
+  --pd-sys-success: light-dark(#267a55, #5ec797);
   --pd-sys-success-container: light-dark(#dff3e9, #1b3629);
   // Icons and marks drawn on a user-chosen category colour. Category colours are mid-tone in both modes.
   --pd-sys-on-category: #fff;
+  // The action of a toast and its focus ring. Not inverse-primary, which is too light for text on a hovered
+  // toast in dark mode, and which a chart series needs as light as it is.
+  --pd-sys-toast-action: light-dark(#b7baf7, #4448a8);
   --pd-sys-shadow-color: light-dark(rgb(40 42 90 / 10%), rgb(0 0 0 / 45%));
   --pd-sys-elevation-1: 0 1px 2px var(--pd-sys-shadow-color), 0 2px 8px var(--pd-sys-shadow-color);
   --pd-sys-elevation-2: 0 12px 32px -8px var(--pd-sys-shadow-color), 0 4px 10px var(--pd-sys-shadow-color);
+
+  // Material's own components honour reduced motion by themselves; these are for the app's transitions.
+  --pd-sys-motion-fast: 150ms;
+  --pd-sys-motion-slow: 250ms;
+  --pd-sys-motion-easing: cubic-bezier(0.2, 0, 0, 1);
+
+  @media (prefers-reduced-motion: reduce) {
+    --pd-sys-motion-fast: 0ms;
+    --pd-sys-motion-slow: 0ms;
+  }
+
+  // Material marks keyboard focus with a faint tint alone. This adds the ring the rest of the app uses.
+  @include mat.strong-focus-indicators(
+    (
+      border-color: var(--mat-sys-primary),
+      border-width: t.$focus-ring-width,
+      border-radius: t.radius(md),
+    )
+  );
 
   @include mat.button-overrides(
     (
@@ -175,7 +201,7 @@ html {
       container-shape: t.radius(md),
       container-color: var(--mat-sys-inverse-surface),
       supporting-text-color: var(--mat-sys-inverse-on-surface),
-      button-color: var(--mat-sys-inverse-primary),
+      button-color: var(--pd-sys-toast-action),
     )
   );
 
@@ -209,6 +235,11 @@ body {
   margin: 0;
   height: 100%;
   -webkit-font-smoothing: antialiased;
+}
+
+// No specificity, so a component that draws its own focus state (every Material one does) keeps it.
+:where(:focus-visible) {
+  @include t.focus-ring;
 }
 
 .pd-num {
@@ -250,6 +281,49 @@ body {
   }
 }
 
+// Material's tint for a state (hover, focus or pressed) in the given colour role.
+@function state-layer($role, $state) {
+  $opacity: var(--mat-sys-#{$state}-state-layer-opacity);
+  @return color-mix(in srgb, var(--mat-sys-#{$role}) calc(#{$opacity} * 100%), transparent);
+}
+
+// A destructive action, on a flat, outlined, text or icon button or a menu item:
+// <button mat-button class="pd-danger">
+.pd-danger {
+  $ripple: state-layer(error, pressed);
+
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--mat-sys-error),
+      text-state-layer-color: var(--mat-sys-error),
+      text-ripple-color: $ripple,
+      outlined-label-text-color: var(--mat-sys-error),
+      outlined-outline-color: var(--mat-sys-error),
+      outlined-state-layer-color: var(--mat-sys-error),
+      outlined-ripple-color: $ripple,
+      filled-container-color: var(--mat-sys-error),
+      filled-label-text-color: var(--mat-sys-on-error),
+      filled-state-layer-color: var(--mat-sys-on-error),
+      filled-ripple-color: state-layer(on-error, pressed),
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--mat-sys-error),
+      state-layer-color: var(--mat-sys-error),
+      ripple-color: $ripple,
+    )
+  );
+  @include mat.menu-overrides(
+    (
+      item-label-text-color: var(--mat-sys-error),
+      item-icon-color: var(--mat-sys-error),
+      item-hover-state-layer-color: state-layer(error, hover),
+      item-focus-state-layer-color: state-layer(error, focus),
+    )
+  );
+}
+
 // Two-line difficulty button:
 // <button mat-stroked-button class="pd-difficulty">Easy<app-amount [value]="100" size="sm" tone="reward" [showSign]="true" /></button>
 // A long difficulty name wraps on a phone, breaking inside a word if it has to, so the button grows
@@ -289,6 +363,37 @@ body {
 // Material hard-codes an M2 black shadow on the surface and has no token for it; toasts take elevation 2.
 .mat-mdc-snack-bar-container .mat-mdc-snackbar-surface {
   box-shadow: var(--pd-sys-elevation-2);
+}
+
+// The toast is dark on a light page and light on a dark one, where the primary ring is hard to see.
+.mat-mdc-snack-bar-container {
+  @include mat.strong-focus-indicators(
+    (
+      border-color: var(--pd-sys-toast-action),
+    )
+  );
+}
+
+// Material marks the active option of a select however the select was opened. Its ring is for the keyboard,
+// and for forced colours, which drop the tint that marks the option otherwise.
+@media (forced-colors: none) {
+  body:not(:has(.mat-mdc-select:focus-visible)) .mat-mdc-select-panel .mat-mdc-option {
+    @include mat.strong-focus-indicators(
+      (
+        display: none,
+      )
+    );
+  }
+}
+
+// A tab panel clips what falls outside it. This gives the focus ring room at its edges, and the negative
+// margin keeps the content in line with the tabs.
+.mat-mdc-tab-body-wrapper {
+  margin-inline: calc(-1 * #{t.space(1)});
+}
+
+.mat-mdc-tab-body-content {
+  padding: 0 t.space(1) t.space(1);
 }
 
 // Keep the tabs usable while a toast shows. The overlay pane outranks Material's own margin.

@@ -14,6 +14,7 @@ import {
   formatPeriodRange,
   groupByCalendarPeriod,
 } from '../../../../shared/charts/chart-periods';
+import { roundedScale } from '../../../../shared/charts/rounded-scale';
 import type { ChartGranularity } from '../../../../shared/models/chart-granularity.type';
 import type { ChartPeriod } from '../../../../shared/models/chart-period.model';
 
@@ -77,11 +78,7 @@ export class EarningsChart {
 
   readonly scale = computed<BarChartScale>(() => {
     const maxTotal = this.buckets().reduce((max, bucket) => Math.max(max, bucket.totalEarned), 0);
-    const max = Math.max(Y_SCALE_STEP, Math.ceil(maxTotal / Y_SCALE_STEP) * Y_SCALE_STEP);
-    const tickLabels = Array.from({ length: GRID_DIVISION_COUNT + 1 }, (_, i) =>
-      MONEY_FORMAT.format(Math.round((max / GRID_DIVISION_COUNT) * i)),
-    );
-    return { max, tickLabels };
+    return roundedScale(maxTotal, Y_SCALE_STEP, GRID_DIVISION_COUNT, (value) => MONEY_FORMAT.format(value));
   });
 
   readonly bars = computed<BarChartBar[]>(() => {

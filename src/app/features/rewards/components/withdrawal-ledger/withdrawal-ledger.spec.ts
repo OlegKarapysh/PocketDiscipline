@@ -144,8 +144,8 @@ describe('WithdrawalLedger', () => {
     f.detectChanges();
 
     const items = (f.nativeElement as HTMLElement).querySelectorAll('.ledger-item');
-    const known = items[0].querySelector<HTMLElement>('.category-indicator');
-    const unknown = items[1].querySelector<HTMLElement>('.category-indicator');
+    const known = items[0].querySelector<HTMLElement>('app-icon-tile');
+    const unknown = items[1].querySelector<HTMLElement>('app-icon-tile');
 
     expect(known?.style.backgroundColor).not.toBe('');
     expect(known?.textContent).toContain('local_cafe');

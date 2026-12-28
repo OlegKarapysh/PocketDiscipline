@@ -49,7 +49,7 @@ describe('TaskItem', () => {
     expect(rewardEl.textContent).toContain('₴');
 
     expect(fixture.debugElement.query(By.css('app-badge'))).toBeNull();
-    expect(fixture.debugElement.query(By.css('.done-icon'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('[aria-label="Completed"]'))).toBeNull();
     expect(fixture.debugElement.query(By.css('button.undo'))).toBeNull();
 
     let completed: DisciplineItem | null = null;
@@ -82,7 +82,7 @@ describe('TaskItem', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(fixture.debugElement.query(By.css('.done-icon'))).toBeTruthy();
+    expect(fixture.debugElement.query(By.css('[aria-label="Completed"]'))).toBeTruthy();
     expect(fixture.debugElement.query(By.css('button.complete'))).toBeNull();
     expect(fixture.debugElement.query(By.css('button.edit'))).toBeNull();
     expect(fixture.debugElement.query(By.css('button.delete'))).toBeNull();

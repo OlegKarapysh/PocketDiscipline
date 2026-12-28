@@ -1,5 +1,7 @@
+import { outputToObservable } from '@angular/core/rxjs-interop';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
+import { filter, firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbService } from '../../../../database/db.service';
 import { openEmptyDb } from '../../../../shared/testing/empty-db';
@@ -36,11 +38,17 @@ describe('BackupExportActions', () => {
     fixture.detectChanges();
     await fixture.whenStable();
   };
+  // Waits for the component to say so, not for a set time: locking a backup is slow on purpose, and on a
+  // busy machine it takes longer than the second vi.waitFor allows. Call it before the tap, or it could miss
+  // the end of that export.
   const exportFinished = async () => {
-    await vi.waitFor(() => {
-      expect(busy.at(-1)).toBe(false);
-    });
+    await firstValueFrom(outputToObservable(fixture.componentInstance.busy).pipe(filter((value) => !value)));
     fixture.detectChanges();
+  };
+  const exportWith = async (button: HTMLButtonElement) => {
+    const finished = exportFinished();
+    button.click();
+    await finished;
   };
 
   beforeEach(async () => {
@@ -93,10 +101,11 @@ describe('BackupExportActions', () => {
   });
 
   it('tells the host it is busy for the length of an export', async () => {
+    const finished = exportFinished();
     primary().click();
     expect(busy).toEqual([true]);
 
-    await exportFinished();
+    await finished;
 
     expect(busy).toEqual([true, false]);
     expect(sharing.download).toHaveBeenCalledWith(expect.any(File));
@@ -108,8 +117,7 @@ describe('BackupExportActions', () => {
       throw new Error('Blocked');
     });
 
-    download().click();
-    await exportFinished();
+    await exportWith(download());
 
     expect(busy).toEqual([true, false]);
     expect(primary().disabled).toBe(false);
@@ -119,8 +127,7 @@ describe('BackupExportActions', () => {
   it('is busy again, with progress, while the held file is shared on the second tap', async () => {
     sharing.canShare.mockReturnValue(true);
     sharing.share.mockResolvedValueOnce('needs-tap').mockReturnValueOnce(new Promise(() => undefined));
-    primary().click();
-    await exportFinished();
+    await exportWith(primary());
     busy = [];
 
     primary().click();
@@ -145,8 +152,7 @@ describe('BackupExportActions', () => {
       ['Download', () => download()],
     ])('%s asks for the passphrase first and locks the file with it', async (_action, button) => {
       const createBackup = vi.spyOn(TestBed.inject(BackupExportService), 'createBackup');
-      button().click();
-      await exportFinished();
+      await exportWith(button());
       expect(forBackup).toHaveBeenCalledTimes(1);
       expect(createBackup).toHaveBeenCalledWith(protection);
       expect(forBackup.mock.invocationCallOrder[0]).toBeLessThan(createBackup.mock.invocationCallOrder[0]);
@@ -159,8 +165,7 @@ describe('BackupExportActions', () => {
     ])('%s does nothing when the passphrase dialog is cancelled', async (_action, button) => {
       forBackup.mockResolvedValue(undefined);
       const createBackup = vi.spyOn(TestBed.inject(BackupExportService), 'createBackup');
-      button().click();
-      await exportFinished();
+      await exportWith(button());
       expect(createBackup).not.toHaveBeenCalled();
       expect(sharing.download).not.toHaveBeenCalled();
       expect(snackBar.show).not.toHaveBeenCalled();
@@ -172,12 +177,10 @@ describe('BackupExportActions', () => {
     it('shares the prepared encrypted file on the second tap without asking again', async () => {
       sharing.canShare.mockReturnValue(true);
       sharing.share.mockResolvedValueOnce('needs-tap').mockResolvedValueOnce('shared');
-      primary().click();
-      await exportFinished();
+      await exportWith(primary());
       expect(primary().textContent).toContain('Share');
       const prepared = sharing.share.mock.calls[0][0] as File;
-      primary().click();
-      await exportFinished();
+      await exportWith(primary());
       expect(forBackup).toHaveBeenCalledTimes(1);
       expect(sharing.share).toHaveBeenLastCalledWith(prepared);
       expect(JSON.parse(await prepared.text())).toMatchObject({ encrypted: true });
@@ -186,8 +189,7 @@ describe('BackupExportActions', () => {
 
     it('says the backup could not be locked when Web Crypto refuses', async () => {
       vi.spyOn(globalThis.crypto.subtle, 'deriveKey').mockRejectedValue(new DOMException('Refused', 'OperationError'));
-      download().click();
-      await exportFinished();
+      await exportWith(download());
       expect(snackBar.show).toHaveBeenCalledWith("Couldn't lock the backup. Try again, or turn off Encrypt backups.");
       expect(snackBar.error).not.toHaveBeenCalled();
       expect(sharing.download).not.toHaveBeenCalled();
@@ -197,8 +199,7 @@ describe('BackupExportActions', () => {
     it('does not blame encryption when reading the data fails', async () => {
       const failure = new Error('Transaction aborted');
       vi.spyOn(db, 'transaction').mockRejectedValue(failure);
-      download().click();
-      await exportFinished();
+      await exportWith(download());
       expect(snackBar.error).toHaveBeenCalledWith(failure, "Couldn't prepare the backup.");
       expect(snackBar.show).not.toHaveBeenCalled();
       expect(sharing.download).not.toHaveBeenCalled();
@@ -210,8 +211,7 @@ describe('BackupExportActions', () => {
       vi.spyOn(TestBed.inject(BackupExportService), 'createBackup').mockRejectedValue(
         new BackupExportError('too-large', message),
       );
-      primary().click();
-      await exportFinished();
+      await exportWith(primary());
       expect(snackBar.show).toHaveBeenCalledWith(message);
       expect(sharing.download).not.toHaveBeenCalled();
       expect(await lastExportedAt()).toBeUndefined();
@@ -258,8 +258,7 @@ describe('BackupExportActions', () => {
       forBackup.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
       sharing.canShare.mockReturnValue(true);
       sharing.share.mockResolvedValueOnce('needs-tap').mockResolvedValueOnce('shared');
-      primary().click();
-      await exportFinished();
+      await exportWith(primary());
       expect(primary().textContent).toContain('Share');
 
       setting.setEnabled(!before);
@@ -268,8 +267,7 @@ describe('BackupExportActions', () => {
 
       expect(primary().textContent).toContain('Export data');
       expect(primary().textContent).not.toContain('Share');
-      primary().click();
-      await exportFinished();
+      await exportWith(primary());
       expect(forBackup).toHaveBeenCalledTimes(2);
       expect(await isEncrypted(sharing.share.mock.lastCall?.[0])).toBe(!before);
     });
@@ -278,14 +276,12 @@ describe('BackupExportActions', () => {
       forBackup.mockResolvedValueOnce(plain).mockResolvedValueOnce(locked);
       sharing.canShare.mockReturnValue(true);
       sharing.share.mockResolvedValueOnce('needs-tap');
-      primary().click();
-      await exportFinished();
+      await exportWith(primary());
 
       TestBed.inject(BackupEncryptionSettingService).setEnabled(true);
       fixture.detectChanges();
       await fixture.whenStable();
-      download().click();
-      await exportFinished();
+      await exportWith(download());
 
       expect(forBackup).toHaveBeenCalledTimes(2);
       expect(await isEncrypted(sharing.download.mock.lastCall?.[0])).toBe(true);

@@ -1,0 +1,59 @@
+<app-section-card heading="Type">
+  <div class="stack">
+    @for (role of typeRoles; track role) {
+      <span [class]="'type-' + role">{{ role }}</span>
+    }
+    <span class="card-title">t.card-title</span>
+  </div>
+</app-section-card>
+
+<app-section-card heading="Numbers">
+  <div class="stack">
+    @for (size of numericSizes; track size) {
+      <div class="row">
+        <span class="name">{{ size }}</span>
+        <span class="pd-num number" [class]="'number-' + size">25:00</span>
+      </div>
+    }
+  </div>
+</app-section-card>
+
+<app-section-card heading="Spacing">
+  <div class="stack">
+    @for (step of spaceSteps; track step) {
+      <div class="row">
+        <span class="name">space({{ step }})</span>
+        <span class="bar" [class]="'space-' + step"></span>
+      </div>
+    }
+  </div>
+</app-section-card>
+
+<app-section-card heading="Radius, icons and elevation">
+  <div class="row">
+    @for (radius of radii; track radius) {
+      <span class="box" [class]="'radius-' + radius">{{ radius }}</span>
+    }
+  </div>
+  <div class="row">
+    @for (size of iconSizes; track size) {
+      <span class="labelled"
+        ><mat-icon [class]="'icon-' + size">timer</mat-icon><span class="name">{{ size }}</span></span
+      >
+    }
+  </div>
+  <div class="row raised">
+    @for (level of elevations; track level) {
+      <span class="box" [class]="'elevation-' + level">{{ level }}</span>
+    }
+  </div>
+</app-section-card>
+
+<app-section-card heading="Motion and focus">
+  <p class="hint">Point at a button, or press Tab to reach it. With reduced motion on, the change is instant.</p>
+  <div class="row">
+    @for (speed of motionSpeeds; track speed) {
+      <button type="button" class="motion" [class]="'motion-' + speed">{{ speed }}</button>
+    }
+  </div>
+</app-section-card>

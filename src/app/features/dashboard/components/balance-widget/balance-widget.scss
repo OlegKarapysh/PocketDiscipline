@@ -9,6 +9,12 @@
       elevated-container-elevation: none,
     )
   );
+  // The ring is primary everywhere else, which is this card's own colour.
+  @include mat.strong-focus-indicators(
+    (
+      border-color: var(--mat-sys-on-primary),
+    )
+  );
   display: flex;
   flex-direction: column;
   gap: t.space(4);
@@ -24,7 +30,6 @@
 
 .label {
   font: var(--mat-sys-label-large);
-  opacity: 0.85;
 }
 
 .quick-spend-btn {

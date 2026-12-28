@@ -8,9 +8,7 @@
     (click)="expandedChange.emit(!expanded())"
   >
     @if (completed()) {
-      <span class="done-icon">
-        <mat-icon class="pd-icon-filled" aria-hidden="false" aria-label="Completed today">check_circle</mat-icon>
-      </span>
+      <app-icon-tile icon="check_circle" tone="success" label="Completed today" />
     }
     <span class="titles">
       <span class="title">{{ task().title }}</span>

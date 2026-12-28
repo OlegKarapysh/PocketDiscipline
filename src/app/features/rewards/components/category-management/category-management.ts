@@ -13,12 +13,13 @@ import { ConfirmService } from '../../../../shared/services/confirm.service';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { Badge } from '../../../../shared/components/badge/badge';
+import { IconTile } from '../../../../shared/components/icon-tile/icon-tile';
 
 @Component({
   selector: 'app-category-management',
   templateUrl: './category-management.html',
   styleUrl: './category-management.scss',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule, PageHeader, Badge],
+  imports: [MatButtonModule, MatIconModule, MatTooltipModule, PageHeader, Badge, IconTile],
 })
 export class CategoryManagement {
   private readonly categoryService = inject(CategoryService);
