@@ -5,7 +5,14 @@
   </button>
 </app-page-header>
 
+<div class="themes">
+  <app-theme-preview scheme="light" />
+  <app-theme-preview scheme="dark" />
+</div>
+
 <div class="grid">
+  <app-scale-samples />
+
   <app-section-card heading="Buttons">
     <div class="row">
       <button mat-flat-button type="button"><mat-icon>add</mat-icon>Add goal</button>
@@ -13,7 +20,12 @@
       <button mat-stroked-button type="button">Outline</button>
       <button mat-button type="button">Text</button>
       <button mat-flat-button type="button" disabled>Disabled</button>
-      <button mat-stroked-button type="button" (click)="askDelete()">Confirm (destructive)</button>
+    </div>
+    <div class="row">
+      <button mat-button type="button" class="pd-danger"><mat-icon>delete</mat-icon>Delete task</button>
+      <button mat-stroked-button type="button" class="pd-danger" (click)="askDelete()">Ask to delete</button>
+      <button mat-flat-button type="button" class="pd-danger"><mat-icon>stop</mat-icon>Stop</button>
+      <button mat-icon-button type="button" class="pd-danger" aria-label="Delete"><mat-icon>delete</mat-icon></button>
     </div>
     <div class="row">
       <button mat-stroked-button class="pd-difficulty" type="button">
@@ -63,14 +75,17 @@
     <mat-slide-toggle [checked]="true">Daily score reminder</mat-slide-toggle>
   </app-section-card>
 
-  <app-section-card heading="Progress" actionLabel="All tasks">
+  <app-section-card heading="Icon tiles &amp; progress" actionLabel="All tasks">
     <div class="row">
+      <app-icon-tile icon="check_circle" tone="success" label="Completed" />
+      <app-icon-tile [icon]="category.icon" [fill]="category.color" />
+      <app-icon-tile icon="category" />
       <div class="stack">
         <span class="strong">Today’s habits</span>
         <app-streak-badge [days]="21" />
       </div>
     </div>
-    <mat-progress-bar mode="determinate" [value]="60" />
+    <mat-progress-bar mode="determinate" [value]="60" aria-label="Today’s habits done" />
   </app-section-card>
 
   <app-section-card heading="Bar chart">

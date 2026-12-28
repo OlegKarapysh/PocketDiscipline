@@ -1,0 +1,31 @@
+<h2 class="heading">{{ heading() }}</h2>
+
+<ul class="swatches">
+  @for (role of roles; track role.name) {
+    <li class="swatch" [style.background-color]="role.background" [style.color]="role.ink">{{ role.name }}</li>
+  }
+</ul>
+
+<div class="row">
+  <button mat-flat-button type="button">Primary</button>
+  <button matButton="tonal" type="button">Tonal</button>
+  <button mat-stroked-button type="button">Outline</button>
+  <button mat-button type="button" class="pd-danger">Delete</button>
+</div>
+
+<div class="row">
+  <app-badge tone="reward"><app-amount [value]="200" size="sm" tone="inherit" [showSign]="true" /></app-badge>
+  <app-badge tone="success" icon="check_circle">Completed</app-badge>
+  <app-badge tone="primary">Active</app-badge>
+  <app-badge>Paused</app-badge>
+  <app-badge tone="danger">Overdue</app-badge>
+</div>
+
+<div class="row">
+  <app-icon-tile icon="check_circle" tone="success" />
+  <app-icon-tile icon="category" />
+  <app-amount [value]="4820" size="lg" />
+  <app-streak-badge [days]="12" />
+</div>
+
+<mat-progress-bar mode="determinate" [value]="60" aria-label="Sample progress" />

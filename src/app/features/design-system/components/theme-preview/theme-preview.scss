@@ -1,0 +1,55 @@
+@use '../../../../../styles/tokens' as t;
+
+// The tokens hold light-dark() pairs, which the browser resolves where they are used, so forcing the
+// scheme here repaints this panel alone.
+:host {
+  @include t.card-padding;
+  display: flex;
+  flex-direction: column;
+  gap: t.space(4);
+  min-width: 0;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: t.radius(lg);
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+:host(.scheme-light) {
+  color-scheme: light;
+}
+
+:host(.scheme-dark) {
+  color-scheme: dark;
+}
+
+.heading {
+  @include t.card-title;
+  margin: 0;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 1fr));
+  gap: t.space(2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swatch {
+  display: flex;
+  align-items: flex-end;
+  min-height: 64px;
+  padding: t.space(2) t.space(3);
+  box-sizing: border-box;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: t.radius(md);
+  font: var(--mat-sys-label-large);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: t.space(2);
+}

@@ -41,7 +41,7 @@ Text needs 4.5:1 against what it sits on, and a meaningful graphic 3:1, in both 
 
 ## Dark mode
 
-The theme uses `color-scheme: light dark`, so it follows the OS. To force a mode, set `document.documentElement.dataset['theme'] = 'light' | 'dark'`; remove the attribute to follow the system again.
+The theme uses `color-scheme: light dark`, so it follows the OS. To force a mode, set `document.documentElement.dataset['theme'] = 'light' | 'dark'`; remove the attribute to follow the system again. `color-scheme` on any element repaints just that element, which is how the gallery shows both schemes side by side.
 
 ## Type
 
@@ -144,7 +144,7 @@ If Sass reports an unknown token name, check the component's Styling tab on mate
 
 ## Core components (`src/app/shared/components`)
 
-Use these before reaching for raw Material in a feature. A live gallery is at `/design-system`, registered in dev builds only (`app.routes.ts`).
+Use these before reaching for raw Material in a feature. A live gallery is at `/design-system`, registered in dev builds only (`app.routes.ts`). It also shows the colour roles in both schemes side by side, and the type, spacing, radius, icon, elevation and motion scales.
 
 | Component         | Selector                            | Inputs / outputs                                                        | Use                                               |
 | ----------------- | ----------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------- |
