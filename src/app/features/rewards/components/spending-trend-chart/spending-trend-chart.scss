@@ -56,9 +56,7 @@
 
 .trend-bar {
   fill: var(--mat-sys-surface-container-high);
-  transition:
-    fill 0.15s ease,
-    opacity 0.15s ease;
+  @include t.transition(fast, fill, opacity);
   cursor: pointer;
 
   &.has-amount {

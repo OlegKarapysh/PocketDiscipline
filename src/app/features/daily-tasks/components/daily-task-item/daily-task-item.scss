@@ -61,7 +61,7 @@
 .chevron {
   flex-shrink: 0;
   color: var(--mat-sys-on-surface-variant);
-  transition: transform 150ms ease;
+  @include t.transition(fast, transform);
 }
 
 .expanded .chevron {

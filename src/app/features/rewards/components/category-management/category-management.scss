@@ -27,7 +27,7 @@
   background: var(--mat-sys-surface-container-lowest);
   border-radius: t.radius(md);
   border: 1px solid var(--mat-sys-outline-variant);
-  transition: box-shadow 0.15s ease;
+  @include t.transition(fast, box-shadow);
 
   @include t.up(expanded) {
     padding: t.space(3) t.space(5);

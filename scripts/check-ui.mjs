@@ -44,6 +44,11 @@ const SCSS_RULES = [
     /box-shadow\s*:(?!\s*(?:none\b|var\(--pd-sys-elevation-\d\)\s*(?:[;}]|$)))/g,
     'Use var(--pd-sys-elevation-1) or var(--pd-sys-elevation-2)',
   ],
+  [
+    'raw-motion',
+    /(?:^|[\s;{])(?:transition|animation)(?:-[a-z]+)*\s*:(?!\s*none\b)/g,
+    'Use @include t.transition(fast|slow, <property>...)',
+  ],
   ['raw-font-family', /font-family\s*:/g, 'Use Material type roles or t.numeric'],
   [
     'raw-font-size',

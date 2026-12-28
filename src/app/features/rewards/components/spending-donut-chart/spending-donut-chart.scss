@@ -24,9 +24,7 @@
   }
 
   .donut-segment {
-    transition:
-      stroke-width 0.2s ease,
-      opacity 0.2s ease;
+    @include t.transition(fast, stroke-width, opacity);
     cursor: pointer;
 
     &:hover,
@@ -81,7 +79,7 @@
     padding: t.space(2) t.space(3);
     border-radius: t.radius(sm);
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    @include t.transition(fast, background-color);
 
     &:hover,
     &.highlighted {

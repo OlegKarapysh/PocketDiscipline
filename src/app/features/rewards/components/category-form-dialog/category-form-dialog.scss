@@ -39,9 +39,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition:
-      transform 0.15s ease,
-      border-color 0.15s ease;
+    @include t.transition(fast, transform, border-color);
     padding: 0;
 
     &:hover {
@@ -76,10 +74,7 @@
     align-items: center;
     justify-content: center;
     color: var(--mat-sys-on-surface);
-    transition:
-      color 0.15s ease,
-      background-color 0.15s ease,
-      border-color 0.15s ease;
+    @include t.transition(fast, color, background-color, border-color);
     padding: 0;
 
     &:hover {

@@ -34,7 +34,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease-in-out;
+  @include t.transition(fast, background-color, border-color, color, transform);
   padding: 0;
 
   &:hover {
