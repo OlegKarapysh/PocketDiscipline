@@ -3,6 +3,7 @@ import { liveQuery } from 'dexie';
 import type { Observable } from 'rxjs';
 import { from } from 'rxjs';
 import { DbService } from '../../../database/db.service';
+import { oneOffTaskOrigin } from '../../../core/ledger/ledger-origin';
 import type { DisciplineItem } from '../../../core/models/discipline-item.model';
 import { DisciplineItemType } from '../../../core/models/discipline-item-type.enum';
 import { UserService } from '../../../core/services/user.service';
@@ -75,21 +76,19 @@ export class TaskService {
   }
 
   async completeTask(id: string): Promise<number | null> {
-    return this.db.transaction('rw', this.db.tasks, this.db.users, async () => {
+    return this.db.transaction('rw', this.db.tasks, this.db.users, this.db.ledger, async () => {
       const task = await this.db.tasks.get(id);
       if (!task || task.isCompleted) return null;
 
-      await this.db.tasks.update(id, {
-        isCompleted: true,
-        lastCompletedAt: Date.now(),
-      });
-      await this.userService.addBalance(task.rewardValue);
+      const completedAt = Date.now();
+      await this.db.tasks.update(id, { isCompleted: true, lastCompletedAt: completedAt });
+      await this.userService.addBalance(task.rewardValue, oneOffTaskOrigin(task, completedAt));
       return task.rewardValue;
     });
   }
 
   async undoCompleteTask(id: string): Promise<boolean> {
-    return this.db.transaction('rw', this.db.tasks, this.db.users, async () => {
+    return this.db.transaction('rw', this.db.tasks, this.db.users, this.db.ledger, async () => {
       const task = await this.db.tasks.get(id);
       if (!task?.isCompleted) return false;
 
@@ -97,7 +96,7 @@ export class TaskService {
         isCompleted: false,
         lastCompletedAt: null,
       });
-      await this.userService.addBalance(-task.rewardValue);
+      await this.userService.addBalance(-task.rewardValue, oneOffTaskOrigin(task, task.lastCompletedAt ?? Date.now()));
       return true;
     });
   }

@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import { from } from 'rxjs';
 import { DbService } from '../../../database/db.service';
 import { UserService } from '../../../core/services/user.service';
+import { withdrawalOrigin } from '../../../core/ledger/ledger-origin';
 import { CategoryService } from './category.service';
 import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
 import type { CreateWithdrawalDto } from '../models/create-withdrawal.dto';
@@ -34,9 +35,8 @@ export class WithdrawalService {
       throw new Error(`Notes must not exceed ${NOTES_MAX_LENGTH} characters`);
     }
 
-    return await this.db.transaction('rw', this.db.users, this.db.withdrawals, this.db.rewardCategories, async () => {
-      await this.userService.spend(dto.amount);
-
+    const tables = [this.db.users, this.db.ledger, this.db.withdrawals, this.db.rewardCategories];
+    return await this.db.transaction('rw', tables, async () => {
       const createdRecord: WithdrawalRecord = {
         id: crypto.randomUUID(),
         amount: dto.amount,
@@ -48,19 +48,21 @@ export class WithdrawalService {
         rewardId: dto.rewardId ?? null,
       };
 
+      await this.userService.spend(dto.amount, withdrawalOrigin(createdRecord));
       await this.db.withdrawals.add(createdRecord);
       return createdRecord;
     });
   }
 
   async revertWithdrawal(id: string): Promise<void> {
-    await this.db.transaction('rw', this.db.users, this.db.withdrawals, this.db.rewards, async () => {
+    const tables = [this.db.users, this.db.ledger, this.db.withdrawals, this.db.rewards];
+    await this.db.transaction('rw', tables, async () => {
       const withdrawal = await this.db.withdrawals.get(id);
       if (!withdrawal) {
         throw new Error('Withdrawal record not found');
       }
 
-      await this.userService.addBalance(withdrawal.amount);
+      await this.userService.addBalance(withdrawal.amount, withdrawalOrigin(withdrawal));
 
       if (withdrawal.rewardId) {
         const reward = await this.db.rewards.get(withdrawal.rewardId);

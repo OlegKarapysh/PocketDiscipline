@@ -122,8 +122,13 @@ test.describe('One-Off Tasks Flow', () => {
       await expect(snackBar(page, 'Completion undone')).toBeVisible();
       await expect(taskItem(page, 'Pay internet bill').getByRole('button', { name: 'Complete' })).toBeVisible();
 
-      const afterUndoStores = await readStores(page, ['users']);
+      const afterUndoStores = await readStores(page, ['users', 'ledger']);
       expect(afterUndoStores['users'][0]?.['balance']).toBe(initialBalance);
+      const traced = { source: 'oneOffTask', title: 'Pay internet bill' };
+      expect(afterUndoStores['ledger']).toEqual([
+        expect.objectContaining({ ...traced, amount: 150, balanceAfter: initialBalance + 150 }),
+        expect.objectContaining({ ...traced, amount: -150, balanceAfter: initialBalance }),
+      ]);
     },
   );
 

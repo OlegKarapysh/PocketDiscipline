@@ -1,5 +1,6 @@
 import { Service, inject } from '@angular/core';
 import { DbService } from '../../../database/db.service';
+import { goalOrigin } from '../../../core/ledger/ledger-origin';
 import { UserService } from '../../../core/services/user.service';
 import type { Goal } from '../../../core/models/goal.model';
 import { GOAL_STATUS } from '../../../core/models/goal.model';
@@ -32,21 +33,19 @@ export class GoalService {
   }
 
   async completeGoal(id: string): Promise<boolean> {
-    return this.db.transaction('rw', this.db.goals, this.db.users, async () => {
+    return this.db.transaction('rw', this.db.goals, this.db.users, this.db.ledger, async () => {
       const goal = await this.db.goals.get(id);
       if (goal?.status !== GOAL_STATUS.ACTIVE) return false;
 
-      await this.db.goals.update(id, {
-        status: GOAL_STATUS.COMPLETED,
-        completedAt: Date.now(),
-      });
-      await this.userService.addBalance(goal.rewardValue);
+      const completedAt = Date.now();
+      await this.db.goals.update(id, { status: GOAL_STATUS.COMPLETED, completedAt });
+      await this.userService.addBalance(goal.rewardValue, goalOrigin(goal, completedAt));
       return true;
     });
   }
 
   async undoCompleteGoal(id: string): Promise<boolean> {
-    return this.db.transaction('rw', this.db.goals, this.db.users, async () => {
+    return this.db.transaction('rw', this.db.goals, this.db.users, this.db.ledger, async () => {
       const goal = await this.db.goals.get(id);
       if (goal?.status !== GOAL_STATUS.COMPLETED) return false;
       if (await this.isTitleActive(goal.title)) {
@@ -57,7 +56,7 @@ export class GoalService {
         status: GOAL_STATUS.ACTIVE,
         completedAt: null,
       });
-      await this.userService.addBalance(-goal.rewardValue);
+      await this.userService.addBalance(-goal.rewardValue, goalOrigin(goal, goal.completedAt ?? Date.now()));
       return true;
     });
   }
