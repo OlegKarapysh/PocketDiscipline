@@ -15,7 +15,7 @@ sources: [research.md](../research.md) §2–§5 and §10.
   A trashed one is not.
 - Any device signed in to the same Google account with this app sees the same backups.
 - A backup file the user adds by hand is invisible to the app (`drive.file`). The user imports it through
-  "Import data".
+  "Restore a backup".
 
 ## Requests
 

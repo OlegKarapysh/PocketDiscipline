@@ -2,7 +2,7 @@
 
 ## Entry and layout
 
-Settings link: **Import data** → `/settings/data-import`, lazy-loaded DataImportPage under the existing Settings children. Use one PageHeader, SectionCard sections, Material buttons/spinner and Amount for money. Counts use pd-num. Actions wrap; comparison rows reflow rather than requiring a horizontally scrolling table.
+Settings link, last in the Backup card: **Restore a backup** → `/settings/data-import`, lazy-loaded DataImportPage under the existing Settings children. Use one PageHeader with a link back to Settings, SectionCard sections, Material buttons/spinner and Amount for money. Counts use pd-num. Actions wrap; comparison rows reflow rather than requiring a horizontally scrolling table.
 
 Use signal/computed view state and safe Angular text bindings. Long filenames and error text wrap with min-width:0 and overflow-wrap:anywhere. Do not show a zero current balance/count while the current snapshot is loading or failed.
 

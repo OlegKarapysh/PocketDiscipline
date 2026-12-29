@@ -56,7 +56,7 @@ async function purge(page: Page): Promise<void> {
 
 async function openImport(page: Page): Promise<void> {
   await openSettings(page);
-  await page.getByRole('link', { name: 'Import data', exact: true }).click();
+  await page.getByRole('link', { name: 'Restore a backup' }).click();
   await expect(page.locator('app-data-import-page .choose-button')).toBeVisible();
 }
 

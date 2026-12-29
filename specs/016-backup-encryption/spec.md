@@ -42,11 +42,11 @@ The user opens Settings and turns on "Encrypt backups" in the Backup section. Th
 
 ### User Story 2 - Restore an Encrypted Backup (Priority: P1)
 
-On another device, or the same one after a reset, the user chooses "Import data" and picks an encrypted file, or picks an encrypted backup from "Restore from Drive". The app recognises it, shows its export time and app version, and asks for the passphrase that file was made with. With the right passphrase, the user reaches the same review as for a plain file (spec 015): counts and balance beside this device's, the optional safety export and the destructive confirmation. A wrong passphrase gets a clear message and another try.
+On another device, or the same one after a reset, the user chooses "Restore a backup" and picks an encrypted file, or an encrypted backup from the Drive list. The app recognises it, shows its export time and app version, and asks for the passphrase that file was made with. With the right passphrase, the user reaches the same review as for a plain file (spec 015): counts and balance beside this device's, the optional safety export and the destructive confirmation. A wrong passphrase gets a clear message and another try.
 
 **Why this priority**: An encrypted backup that cannot be restored is a lost backup. This story is the other half of Story 1 and must ship with it.
 
-**Independent Test**: Populate every kind of data, make an encrypted export, purge the device, import the file with the right passphrase through the review and confirmation, and compare every table with the backed-up state, allowing only spec 015's last-backup override. Repeat through "Restore from Drive".
+**Independent Test**: Populate every kind of data, make an encrypted export, purge the device, import the file with the right passphrase through the review and confirmation, and compare every table with the backed-up state, allowing only spec 015's last-backup override. Repeat through the Drive list.
 
 **Acceptance Scenarios**:
 
@@ -55,7 +55,7 @@ On another device, or the same one after a reset, the user chooses "Import data"
 3. **Given** the passphrase prompt, **When** the user enters a wrong passphrase, **Then** the app says the passphrase is wrong or the file is damaged, keeps the file selected, and lets the user try again; nothing on the device changes.
 4. **Given** the review of a decrypted backup, **When** the user restores, **Then** spec 015's safety export, confirmation, atomic replacement, timer stop and outcome apply unchanged.
 5. **Given** an encrypted file made by a newer app, **When** it is selected, **Then** the app refuses it with "Update the app first" before asking for any passphrase.
-6. **Given** the user picks an encrypted backup from "Restore from Drive", **When** it has been fetched, **Then** the same passphrase prompt appears, and from there the restore behaves exactly as for an encrypted file picked from the device.
+6. **Given** the user picks an encrypted backup from the Drive list, **When** it has been fetched, **Then** the same passphrase prompt appears, and from there the restore behaves exactly as for an encrypted file picked from the device.
 7. **Given** a plain backup, from spec 014 or made with encryption off, **When** it is imported, **Then** no passphrase is asked and spec 015 applies unchanged, whatever this device's encryption setting is.
 8. **Given** the device is offline, **When** an encrypted file from the device is imported, **Then** decryption, review and restore all work without network access.
 
@@ -131,7 +131,7 @@ The user can see at a glance whether the backups this device makes are encrypted
 
 **Restoring an encrypted backup**
 
-- **FR-013**: The import page (spec 015) and "Restore from Drive" (spec 017) MUST accept encrypted backups: after the header checks of spec 015, including the newer-version refusal, they MUST ask for the passphrase, decrypt, and then apply spec 015's validation, upgrades, review, safety export, confirmation and atomic replacement unchanged. Spec 015's "Encrypted backups are not supported yet" refusal MUST be removed.
+- **FR-013**: The import page (spec 015) and its Drive list (spec 017) MUST accept encrypted backups: after the header checks of spec 015, including the newer-version refusal, they MUST ask for the passphrase, decrypt, and then apply spec 015's validation, upgrades, review, safety export, confirmation and atomic replacement unchanged. Spec 015's "Encrypted backups are not supported yet" refusal MUST be removed.
 - **FR-014**: Before the passphrase is entered, the page MUST show the file's export time and app version from its readable header; counts and balance appear only after decryption.
 - **FR-015**: A wrong passphrase and a damaged or altered file MUST produce one message that names both possibilities, MUST keep the file selected, MUST allow unlimited retries and MUST NOT change device data. An encryption block that is missing or malformed MUST be refused as an invalid file; one that names an unknown method or version MUST be refused with "Update the app first". Neither asks for a passphrase.
 - **FR-016**: Plain backups MUST import exactly as in spec 015, without a passphrase, whatever this device's setting is.

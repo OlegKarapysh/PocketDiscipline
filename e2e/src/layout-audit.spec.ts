@@ -590,7 +590,7 @@ const SCREENS: Screen[] = [
         Object.defineProperty(Notification, 'permission', { configurable: true, value: 'default' });
       });
       // Settings reads the permission whenever it opens: leave it in-app and come back.
-      await page.locator('.settings-link').first().click();
+      await page.getByRole('link', { name: 'Restore a backup' }).click();
       await expect(page.locator('app-data-import-page')).toBeVisible();
       await page.goBack();
       await expect(page.getByRole('switch', { name: 'Daily score reminder' })).toBeEnabled();
@@ -646,7 +646,7 @@ const SCREENS: Screen[] = [
         });
       }, persisted);
       // The Backup card reads the state whenever it opens: leave Settings in-app and come back.
-      await page.locator('.settings-link').first().click();
+      await page.getByRole('link', { name: 'Restore a backup' }).click();
       await expect(page.locator('app-data-import-page')).toBeVisible();
       await page.goBack();
       await expect(page.locator('app-backup-card')).toBeVisible();

@@ -6,7 +6,7 @@ import { backupFixture } from '../../src/app/features/backup/testing/backup.fixt
 test('invalid content and missing category references preserve every store', async ({ page }) => {
   await page.goto('settings');
   await expect(page.locator('.last-backup')).toBeVisible();
-  await page.getByRole('link', { name: 'Import data', exact: true }).click();
+  await page.getByRole('link', { name: 'Restore a backup' }).click();
   const before = canonicalStores(await readStores(page, BACKUP_STORES));
   for (const value of [
     { wrong: true },
@@ -27,7 +27,7 @@ test('native abort after a successful clear and insert restores every store imme
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
   await expect(page.locator('.last-backup')).toBeVisible();
-  await page.getByRole('link', { name: 'Import data', exact: true }).click();
+  await page.getByRole('link', { name: 'Restore a backup' }).click();
   await page.locator('app-data-import-page input[type="file"]').setInputFiles(importFile());
   await expect(page.getByRole('heading', { name: 'Review backup' })).toBeVisible();
   const downloading = page.waitForEvent('download');

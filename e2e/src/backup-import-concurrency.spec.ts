@@ -5,7 +5,7 @@ import { readStores, putRows } from './indexed-db';
 test('same-count title edit from another tab requires renewed consent', async ({ page, context }) => {
   await page.goto('settings');
   await expect(page.locator('.last-backup')).toBeVisible();
-  await page.getByRole('link', { name: 'Import data', exact: true }).click();
+  await page.getByRole('link', { name: 'Restore a backup' }).click();
   const baseline = await readStores(page, BACKUP_STORES);
   await page.locator('app-data-import-page input[type="file"]').setInputFiles(importFile());
   await page.getByRole('button', { name: 'Replace data', exact: true }).click();
@@ -28,7 +28,7 @@ test('drains a queued timer completion before replacement and requires fresh con
   await page.getByRole('button', { name: /^Start/ }).click();
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
-  await page.getByRole('link', { name: 'Import data', exact: true }).click();
+  await page.getByRole('link', { name: 'Restore a backup' }).click();
   await page.locator('app-data-import-page input[type="file"]').setInputFiles(importFile());
   await page.getByRole('button', { name: 'Replace data', exact: true }).click();
   await page.evaluate(async () => {

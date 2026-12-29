@@ -65,7 +65,7 @@ describe('Settings', () => {
   });
 
   it.each([
-    ['Import data', '/settings/data-import'],
+    ['Restore a backup', '/settings/data-import'],
     ['Manage reward categories', '/rewards/categories'],
     ['Import jar statement', '/settings/jar-import'],
     ['Import Telegram scores', '/settings/telegram-import'],
