@@ -100,7 +100,7 @@ The rows that are not daily tasks are imported too, so the dashboard's past earn
 
 ### Functional Requirements
 
-- **FR-001**: System MUST offer the import from Settings, linked the same way as "Manage reward categories".
+- **FR-001**: System MUST offer the import from Settings, linked the same way as "Reward categories".
 - **FR-002**: System MUST read the file on the device only; the statement MUST NOT leave the device.
 - **FR-003**: System MUST reject any file whose header is not exactly the monobank jar header, and any row it cannot read, naming the line.
 - **FR-004**: System MUST read each row's date and time as local time from its parts.

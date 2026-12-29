@@ -580,11 +580,11 @@ const SCREENS: Screen[] = [
       await expect(page.locator('.readonly-container')).toBeVisible();
     },
   },
-  { name: 'settings', path: 'settings', ready: '.settings-link' },
+  { name: 'settings', path: 'settings', ready: 'app-settings app-list-row' },
   {
     name: 'settings: daily reminder can be turned on',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await page.evaluate(() => {
         Object.defineProperty(Notification, 'permission', { configurable: true, value: 'default' });
@@ -599,7 +599,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: preparing backup',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
@@ -612,7 +612,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: backup ready to share',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
@@ -634,7 +634,7 @@ const SCREENS: Screen[] = [
   ).map(([state, persisted]): Screen => ({
     name: `settings: storage ${state}`,
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await page.evaluate((value) => {
         Object.defineProperty(navigator, 'storage', {
@@ -665,7 +665,7 @@ const SCREENS: Screen[] = [
   ).map(([state, shown]): Screen => ({
     name: `settings: google drive ${state}`,
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await connectDrive(page, 'app-drive-backup-actions', (fake) => {
         if (state === 'popup blocked') fake.nextTokens('popup_failed_to_open');
@@ -681,7 +681,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: google drive encrypted',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await encryptBackups(page);
       await connectDrive(page, 'app-drive-backup-actions');
@@ -695,7 +695,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: encryption on',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await encryptBackups(page);
       await page.reload();
@@ -706,7 +706,7 @@ const SCREENS: Screen[] = [
   ...(['empty', 'errors'] as const).map((state): Screen => ({
     name: state === 'empty' ? 'settings: passphrase dialog' : 'settings: passphrase dialog errors',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     root: OVERLAY,
     open: async (page) => {
       await encryptBackups(page);
@@ -728,7 +728,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: invalid pomodoro rewards',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     root: OVERLAY,
     open: async (page) => {
       const dialog = page.locator('app-pomodoro-rewards-dialog');
@@ -742,7 +742,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: balance setup dialog',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     root: OVERLAY,
     open: async (page) => {
       await openDialog(
@@ -757,7 +757,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: balance setup confirmation',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     root: OVERLAY,
     open: async (page) => {
       await openDialog(
@@ -772,7 +772,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: purge confirmation',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     root: OVERLAY,
     open: async (page) => {
       await page.getByRole('button', { name: 'Purge database' }).click();

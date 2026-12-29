@@ -26,7 +26,7 @@ test.describe('Jar import', () => {
     await expect(page.locator('app-balance-widget')).toBeVisible();
     await putRows(page, { users: [userRow(7_000)] });
     await page.goto('settings');
-    await page.getByRole('link', { name: 'Import jar statement' }).click();
+    await page.getByRole('link', { name: 'Jar statement' }).click();
     await expect(page).toHaveURL(/\/settings\/jar-import$/);
   });
 

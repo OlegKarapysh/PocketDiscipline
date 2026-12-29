@@ -66,9 +66,9 @@ describe('Settings', () => {
 
   it.each([
     ['Restore a backup', '/settings/data-import'],
-    ['Manage reward categories', '/rewards/categories'],
-    ['Import jar statement', '/settings/jar-import'],
-    ['Import Telegram scores', '/settings/telegram-import'],
+    ['Reward categories', '/rewards/categories'],
+    ['Jar statement', '/settings/jar-import'],
+    ['Telegram scores', '/settings/telegram-import'],
   ])('should link "%s" to %s', (text, href) => {
     const link = Array.from(element().querySelectorAll('a')).find((candidate) => candidate.textContent.includes(text));
 

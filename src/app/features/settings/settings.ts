@@ -1,9 +1,7 @@
 import { Component, DestroyRef, computed, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
+import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import type { Observable } from 'rxjs';
 import { EMPTY, catchError, filter, from, map, switchMap } from 'rxjs';
 import { Amount } from '../../shared/components/amount/amount';
@@ -27,17 +25,7 @@ import { BackupCard } from '../backup/components/backup-card/backup-card';
 const LOAD_REWARDS_FAILED = 'Could not load your pomodoro rewards.';
 
 @Component({
-  imports: [
-    Amount,
-    BackupCard,
-    DailyScoreReminderToggle,
-    ListRow,
-    MatButtonModule,
-    MatIconModule,
-    PageHeader,
-    RouterLink,
-    SectionCard,
-  ],
+  imports: [Amount, BackupCard, DailyScoreReminderToggle, ListRow, PageHeader, SectionCard],
   selector: 'app-settings',
   styleUrl: './settings.scss',
   templateUrl: './settings.html',
