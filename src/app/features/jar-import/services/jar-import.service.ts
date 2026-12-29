@@ -6,7 +6,9 @@ import { GOAL_STATUS } from '../../../core/models/goal.model';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
 import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
+import { LEDGER_ADJUSTMENT_TITLE } from '../../../core/ledger/ledger-adjustment-title.const';
 import { DbService } from '../../../database/db.service';
+import { LedgerReconciliationService } from '../../../database/ledger-reconciliation.service';
 import { TITLE_MAX_LENGTH } from '../../../shared/constants/text-length.const';
 import type { JarDeposit } from '../models/jar-deposit.model';
 import type { JarImportAction } from '../models/jar-import-action.type';
@@ -37,6 +39,7 @@ interface ImportPlan {
 @Service()
 export class JarImportService {
   private readonly db = inject(DbService);
+  private readonly ledgerReconciliation = inject(LedgerReconciliationService);
   private readonly parser = inject(JarStatementParserService);
   private readonly taskImport = inject(JarTaskImportService);
   private readonly scoreImport = inject(JarScoreImportService);
@@ -55,16 +58,7 @@ export class JarImportService {
       ...skippedRows,
     ];
 
-    const db = this.db;
-    const tables = [
-      db.dailyTasks,
-      db.dailyTaskCompletions,
-      db.dailyScores,
-      db.pomodoroSessions,
-      db.goals,
-      db.withdrawals,
-    ];
-    return db.transaction('rw', tables, async () => {
+    return this.db.transaction('rw', this.db.tables, async (tx) => {
       const present = await this.findImported(candidates.map((row) => row.id));
       const isNew = (row: JarStatementRow) => !present.has(row.id);
 
@@ -73,6 +67,7 @@ export class JarImportService {
       const sessions = await this.writeSessions(rowsByAction.get('pomodoro') ?? [], isNew);
       const goals = await this.writeGoals(rowsByAction.get('goal') ?? [], isNew);
       const withdrawals = await this.writeWithdrawals(rowsByAction.get('withdrawal') ?? [], isNew);
+      await this.ledgerReconciliation.reconcile(tx, LEDGER_ADJUSTMENT_TITLE.IMPORT);
 
       return {
         completions: tasks.completions,

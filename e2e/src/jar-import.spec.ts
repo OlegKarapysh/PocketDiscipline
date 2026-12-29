@@ -61,6 +61,10 @@ test.describe('Jar import', () => {
     ]);
 
     expect(await readBalance(page)).toBe(7_000);
+    // The ledger holds the history and cancels it out, so it still adds up to the balance.
+    const { ledger } = await readStores(page, ['ledger']);
+    expect(ledger.filter((entry) => entry['source'] === 'dailyTask')).toHaveLength(41);
+    expect(ledger.reduce((sum, entry) => sum + Number(entry['amount']), 0)).toBe(7_000);
     await page.goto('dashboard');
     await expect(page.locator('app-stat-card', { hasText: 'Total earned' }).locator('app-amount')).toHaveText(
       /^11\s493\s*₴$/,
@@ -82,7 +86,8 @@ test.describe('Jar import', () => {
         );
       })
       .toBe(true);
-    const before = await readStores(page, ['dailyTasks', 'dailyTaskCompletions', 'goals', 'withdrawals']);
+    const tables = ['dailyTasks', 'dailyTaskCompletions', 'goals', 'withdrawals', 'ledger'];
+    const before = await readStores(page, tables);
 
     await page.goto('settings/jar-import');
     await pickStatement(page, JAR_STATEMENT_FIXTURE);
@@ -91,7 +96,7 @@ test.describe('Jar import', () => {
     await expect(page.locator('simple-snack-bar')).toContainText(
       'Nothing new to import · 54 already imported · 2 skipped',
     );
-    expect(await readStores(page, ['dailyTasks', 'dailyTaskCompletions', 'goals', 'withdrawals'])).toEqual(before);
+    expect(await readStores(page, tables)).toEqual(before);
     expect(await readBalance(page)).toBe(7_000);
   });
 });

@@ -4,6 +4,7 @@ import type { DailyScore } from '../../../core/models/daily-score.model';
 import { CURRENT_USER_ID } from '../../../core/models/user.model';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
+import { LedgerSource } from '../../../core/models/ledger-source.enum';
 import { TelegramScoresImportService } from './telegram-scores-import.service';
 import { TelegramScoresParserService } from './telegram-scores-parser.service';
 
@@ -174,5 +175,16 @@ describe('TelegramScoresImportService', () => {
     await expect(service.import(parsed)).rejects.toThrow('QuotaExceededError');
     expect(await storedScores()).toEqual([initialScore]);
     expect(await balance()).toBe(2500);
+  });
+
+  it('traces what each imported day earned, and cancels it out because the balance stays', async () => {
+    await db.dailyScores.add({ date: '2026-09-01', score: 9, rewardEarned: 100, streakAtThisDay: 1, createdAt: 10 });
+
+    await service.import(parser.parse(exportJson([['2026-09-01T22:00:00', '10/10']])));
+
+    const [day, adjustment] = await db.ledger.toArray();
+    expect(day).toMatchObject({ source: LedgerSource.DAILY_SCORE, sourceId: '2026-09-01', amount: 500 });
+    expect(adjustment).toMatchObject({ source: LedgerSource.ADJUSTMENT, amount: 2000, balanceAfter: 2500 });
+    expect(await db.ledger.count()).toBe(2);
   });
 });
