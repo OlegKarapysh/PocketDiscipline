@@ -770,12 +770,12 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    name: 'settings: purge confirmation',
+    name: 'settings: delete all data confirmation',
     path: 'settings',
     ready: 'app-settings app-list-row',
     root: OVERLAY,
     open: async (page) => {
-      await page.getByRole('button', { name: 'Purge database' }).click();
+      await page.getByRole('button', { name: 'Delete all data' }).click();
       await expect(page.locator('app-confirm-dialog')).toBeVisible();
     },
   },

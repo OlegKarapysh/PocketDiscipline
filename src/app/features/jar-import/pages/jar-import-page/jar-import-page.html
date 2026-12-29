@@ -4,7 +4,7 @@
   <app-section-card heading="Statement file">
     <p class="intro">
       Export the jar's statement from monobank as CSV and pick it here. It is read on this device and never uploaded.
-      The balance is not changed, and "Purge database" in Settings is the only way to undo an import.
+      The balance is not changed, and "Delete all data" in Settings is the only way to undo an import.
     </p>
 
     <input #picker type="file" accept=".csv,text/csv" class="picker" (change)="readFile(picker)" />

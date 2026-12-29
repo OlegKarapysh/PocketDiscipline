@@ -143,14 +143,14 @@ test.describe('Backup export', () => {
     await expect(page.getByText('Last backup: 3 days ago')).toBeVisible();
   });
 
-  test('resets the backup age after a purge', async ({ page }) => {
+  test('resets the backup age after all data is deleted', async ({ page }) => {
     await page.goto('settings');
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download', exact: true }).click();
     await downloading;
     await expect(page.getByText('Last backup: today')).toBeVisible();
-    await page.getByRole('button', { name: 'Purge database' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Purge', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete all data' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await page.goto('settings');
     await expect(page.getByText('Last backup: Never')).toBeVisible();

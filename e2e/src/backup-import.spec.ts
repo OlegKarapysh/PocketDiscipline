@@ -6,7 +6,7 @@ import type { Rows } from './indexed-db';
 import { backupFixture, largeBackupFixture } from '../../src/app/features/backup/testing/backup.fixture';
 import type { BackupEnvelope } from '../../src/app/features/backup/models/backup-envelope.model';
 
-test('real export → purge → reviewed replacement preserves every row @smoke', async ({ page }) => {
+test('real export → deletion → reviewed replacement preserves every row @smoke', async ({ page }) => {
   await page.goto('settings');
   await expect(page.locator('.last-backup')).toBeVisible();
   const incoming = backupFixture();
@@ -17,8 +17,8 @@ test('real export → purge → reviewed replacement preserves every row @smoke'
   const download = await downloading;
   const path = await download.path();
   const envelope = JSON.parse(readFileSync(path!, 'utf8')) as BackupEnvelope;
-  await page.getByRole('button', { name: 'Purge database', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Purge', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete all data' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(/dashboard/);
   await putRows(page, {
     tasks: [

@@ -49,8 +49,8 @@ async function encryptedDownload(page: Page, passphrase = PASSPHRASE): Promise<s
 }
 
 async function purge(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Purge database', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Purge', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete all data' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(/dashboard/);
 }
 

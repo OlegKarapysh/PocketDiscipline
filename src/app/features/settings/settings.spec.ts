@@ -199,48 +199,48 @@ describe('Settings', () => {
     });
   });
 
-  describe('purge database', () => {
-    const clickPurge = async () => {
-      button('Purge database')!.click();
+  describe('delete all data', () => {
+    const clickDelete = async () => {
+      button('Delete all data')!.click();
       await fixture.whenStable();
     };
 
-    it('should ask for confirmation before purging', async () => {
+    it('should ask for confirmation before deleting', async () => {
       askMock.mockReturnValue(NEVER);
 
-      await clickPurge();
+      await clickDelete();
 
       expect(askMock).toHaveBeenCalledWith(expect.objectContaining({ isDestructive: true }));
       expect(purgeMock).not.toHaveBeenCalled();
     });
 
-    it('should not purge when the user cancels', async () => {
+    it('should not delete when the user cancels', async () => {
       askMock.mockReturnValue(EMPTY);
 
-      await clickPurge();
+      await clickDelete();
 
       expect(purgeMock).not.toHaveBeenCalled();
       expect(snackBarMock.show).not.toHaveBeenCalled();
     });
 
-    it('should purge, confirm with a snackbar and go home when the user agrees', async () => {
+    it('should delete, confirm with a snackbar and go home when the user agrees', async () => {
       askMock.mockReturnValue(of(true));
 
-      await clickPurge();
+      await clickDelete();
 
       expect(purgeMock).toHaveBeenCalled();
-      expect(snackBarMock.show).toHaveBeenCalledWith('Database purged.');
+      expect(snackBarMock.show).toHaveBeenCalledWith('All data deleted.');
       expect(navigateSpy).toHaveBeenCalledWith(['/']);
     });
 
-    it('should report a failed purge and stay on the page', async () => {
+    it('should report a failed deletion and stay on the page', async () => {
       const failure = new Error('boom');
       askMock.mockReturnValue(of(true));
       purgeMock.mockRejectedValue(failure);
 
-      await clickPurge();
+      await clickDelete();
 
-      expect(snackBarMock.error).toHaveBeenCalledWith(failure, 'Failed to purge database.');
+      expect(snackBarMock.error).toHaveBeenCalledWith(failure, 'Failed to delete the data.');
       expect(snackBarMock.show).not.toHaveBeenCalled();
       expect(navigateSpy).not.toHaveBeenCalled();
     });

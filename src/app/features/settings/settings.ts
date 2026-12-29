@@ -91,7 +91,7 @@ export class Settings {
               title: 'Set up balance',
               message:
                 `Your balance changes from ${MONEY_FORMAT.format(current)} ₴ to ${MONEY_FORMAT.format(amount)} ₴. ` +
-                'You can set up the balance only once, until the database is purged.',
+                'You can set up the balance only once, until you delete all data.',
               confirmText: 'Set balance',
               cancelText: 'Cancel',
             })
@@ -113,9 +113,9 @@ export class Settings {
   confirmPurge(): void {
     this.confirmService
       .ask({
-        title: 'Purge database',
+        title: 'Delete all data',
         message: 'This permanently deletes all your data and restores the defaults. It cannot be undone.',
-        confirmText: 'Purge',
+        confirmText: 'Delete',
         cancelText: 'Cancel',
         isDestructive: true,
       })
@@ -125,11 +125,11 @@ export class Settings {
       )
       .subscribe({
         next: () => {
-          this.snackBar.show('Database purged.');
+          this.snackBar.show('All data deleted.');
           void this.router.navigate(['/']);
         },
         error: (e: unknown) => {
-          this.snackBar.error(e, 'Failed to purge database.');
+          this.snackBar.error(e, 'Failed to delete the data.');
         },
       });
   }

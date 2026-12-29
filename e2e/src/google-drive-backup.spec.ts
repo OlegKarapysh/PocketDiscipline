@@ -250,8 +250,8 @@ test.describe('Google Drive backup', () => {
       const envelope = JSON.parse(content) as BackupEnvelope;
       fake.seedBackup('older.txt', JSON.stringify(backupFixture()), { exportedAt: '2020-01-01T00:00:00.000Z' });
       fake.seedBackup('pocket-discipline-newest.txt', content, { exportedAt: envelope.exportedAt });
-      await page.getByRole('button', { name: 'Purge database', exact: true }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Purge', exact: true }).click();
+      await page.getByRole('button', { name: 'Delete all data' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
       await expect(page).toHaveURL(/dashboard/);
 
       await showDriveBackups(page);
