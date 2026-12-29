@@ -1,5 +1,4 @@
 import { Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -24,7 +23,7 @@ const MESSAGES: Record<Exclude<DriveErrorKind, 'cancelled' | 'blocked'>, string>
 };
 
 @Component({
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
   selector: 'app-drive-backup-actions',
   styleUrl: './drive-backup-actions.scss',
   templateUrl: './drive-backup-actions.html',

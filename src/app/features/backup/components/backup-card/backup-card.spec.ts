@@ -100,6 +100,17 @@ describe('BackupCard', () => {
     Reflect.deleteProperty(navigator, 'storage');
   });
 
+  it('links to the restore page and says where a backup can come from', () => {
+    const restore = () =>
+      Array.from(element().querySelectorAll('a')).find((link) => link.textContent.includes('Restore a backup'));
+
+    expect(restore()?.getAttribute('href')).toBe('/settings/data-import');
+    expect(restore()?.textContent).not.toContain('Google Drive');
+
+    driveConnection.set({ email: 'ada@example.com', displayName: 'Ada', connectedAt: 1 });
+    fixture.detectChanges();
+    expect(restore()?.textContent).toContain('From a file or Google Drive');
+  });
   it('shares the backup and returns to Export data', async () => {
     primary().click();
     await settle();
@@ -255,6 +266,7 @@ describe('BackupCard', () => {
     TestBed.configureTestingModule({
       imports: [BackupCard],
       providers: [
+        provideRouter([]),
         { provide: UserService, useValue: { user$ } },
         { provide: SnackBarService, useValue: snackBar },
         { provide: ClockService, useValue: { today } },

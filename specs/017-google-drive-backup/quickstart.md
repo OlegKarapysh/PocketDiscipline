@@ -121,7 +121,7 @@ On the deployed app (with the `GOOGLE_CLIENT_ID` GitHub Actions repository varia
 1. Settings → "Connect Google Drive" → the consent screen names only access to files the app creates (SC-005).
 2. "Back up to Drive" → the "PocketDiscipline Backups" folder appears in My Drive with the file; open it in Drive
    and see the plain JSON.
-3. On a phone signed in to the same account: Settings → Connect → "Restore from Drive" → "Show Drive backups" →
+3. On a phone signed in to the same account: Settings → Connect → "Restore a backup" → "Show Drive backups" →
    the desktop's backup is listed → restore it through the review (Story 2).
 4. Rename the file in Drive → still listed. Trash it → gone from the list.
 5. Disconnect → the app disappears from the Google Account's third-party connections; the files stay in Drive.

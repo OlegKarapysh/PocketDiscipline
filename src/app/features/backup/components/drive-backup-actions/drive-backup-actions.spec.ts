@@ -245,13 +245,6 @@ describe('DriveBackupActions', () => {
       expect(driveBackup.load).toHaveBeenCalled();
     });
 
-    it('links to the restore list', () => {
-      const link = Array.from(element().querySelectorAll('a')).find((anchor) =>
-        anchor.textContent.includes('Restore from Drive'),
-      );
-      expect(link?.getAttribute('href')).toBe('/settings/data-import');
-    });
-
     it('backs up from the tap and confirms', async () => {
       const stored = deferred<undefined>();
       driveBackup.backUp.mockReturnValue(stored.promise);
@@ -328,13 +321,7 @@ describe('DriveBackupActions', () => {
     it('disables the Drive actions offline and says why', () => {
       online.set(false);
       fixture.detectChanges();
-      const restoreLink = Array.from(element().querySelectorAll('a')).find((anchor) =>
-        anchor.textContent.includes('Restore from Drive'),
-      );
       expect(button('Back up to Drive')?.disabled).toBe(true);
-      expect(restoreLink?.getAttribute('aria-disabled')).toBe('true');
-      expect(restoreLink?.getAttribute('href')).toBeNull();
-      expect(restoreLink?.getAttribute('role')).toBe('link');
       expect(button('Disconnect')?.disabled).toBe(true);
       expect(text()).toContain('Connect to the internet to use Google Drive.');
       button('Back up to Drive')?.click();

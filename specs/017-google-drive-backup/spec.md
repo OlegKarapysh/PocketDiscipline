@@ -46,7 +46,7 @@ The user opens Settings and, in the Backup section, chooses "Connect Google Driv
 
 ### User Story 2 - Restore from Google Drive (Priority: P2)
 
-On a new or reset device, the user connects the same Google account, chooses "Restore from Drive" and then "Show Drive backups" on the import page. The app lists the PocketDiscipline backups in their Drive, newest first, with each one's export date and time. The user picks one and lands on the same review page as importing a file (spec 015): counts and balance beside this device's, the optional safety export, and the destructive confirmation. Everything after the pick behaves exactly as importing that file from the device.
+On a new or reset device, the user connects the same Google account, chooses "Restore a backup" and then "Show Drive backups" on the import page. The app lists the PocketDiscipline backups in their Drive, newest first, with each one's export date and time. The user picks one and lands on the same review page as importing a file (spec 015): counts and balance beside this device's, the optional safety export, and the destructive confirmation. Everything after the pick behaves exactly as importing that file from the device.
 
 **Why this priority**: A backup is only worth as much as the restore. The user could download a file from Drive and import it through spec 015, but restoring from inside the app removes the steps where a phone user gets lost. The upload (P1) is useful without it.
 
@@ -54,10 +54,10 @@ On a new or reset device, the user connects the same Google account, chooses "Re
 
 **Acceptance Scenarios**:
 
-1. **Given** Drive is connected, **When** the user chooses "Restore from Drive" and then "Show Drive backups" on the import page, **Then** a list of the app's backups in Drive appears, newest first, each showing its export date and time; the list holds nothing but files this app stored.
+1. **Given** Drive is connected, **When** the user chooses "Restore a backup" and then "Show Drive backups" on the import page, **Then** a list of the app's backups in Drive appears, newest first, each showing its export date and time; the list holds nothing but files this app stored.
 2. **Given** the list, **When** the user picks a backup, **Then** the app fetches it and opens spec 015's review for it; fetching and reviewing change nothing on the device.
 3. **Given** the review of a Drive backup, **When** the user restores, **Then** spec 015's safety export, confirmation, validation, refusals (newer app, invalid), passphrase step (spec 016) and atomic replacement apply unchanged.
-4. **Given** Drive holds no backups from this app, **When** the user opens "Restore from Drive", **Then** the app says so, explains that files it did not store itself can be imported as a file, and points to "Back up to Drive" and to "Import data".
+4. **Given** Drive holds no backups from this app, **When** the user asks for the Drive list, **Then** the app says so, explains that files it did not store itself can be imported as a file, and points to "Back up to Drive" and to "Choose backup".
 5. **Given** the fetch fails part-way, **When** control returns, **Then** a clear error is shown, nothing on the device has changed, and the user can retry or choose another backup.
 
 ---
@@ -81,7 +81,7 @@ The user can disconnect Google Drive from Settings. The app forgets the connecte
 
 ### Edge Cases
 
-- **Offline**: "Back up to Drive", "Restore from Drive" and "Connect" are unavailable while offline, with a short explanation; "Export data", "Download" and importing a file keep working as in specs 014 and 015.
+- **Offline**: "Back up to Drive", the Drive list and "Connect" are unavailable while offline, with a short explanation; "Export data", "Download" and importing a file keep working as in specs 014 and 015.
 - **Connection drops mid-upload**: The app reports the backup as failed, "Last backup" is unchanged, and Drive never ends up holding a partial file that looks like a complete backup.
 - **Drive storage full**: The app says the Drive is full and offers "Download" instead; "Last backup" changes only if that download happens.
 - **Consent popup blocked**: The browser may block Google's window unless it opens straight from a tap. The app opens it from the user's tap; if it is blocked anyway, the app says so and the user can try again.
@@ -130,7 +130,7 @@ The user can disconnect Google Drive from Settings. The app forgets the connecte
 
 **Restoring**
 
-- **FR-014**: "Restore from Drive" MUST list only backups this app stored in the connected account, newest first, each with its export date and time.
+- **FR-014**: The Drive list on the import page MUST list only backups this app stored in the connected account, newest first, each with its export date and time.
 - **FR-015**: Picking a backup MUST fetch it and open spec 015's review for it. From that point every rule of spec 015 applies unchanged; fetching and reviewing MUST NOT write device data.
 
 **Disconnecting and failures**

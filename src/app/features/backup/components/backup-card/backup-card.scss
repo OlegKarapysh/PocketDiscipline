@@ -29,8 +29,8 @@
 }
 
 .last-backup {
-  font: var(--mat-sys-label-large);
-  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface);
   margin: 0;
 }
 
@@ -65,4 +65,9 @@
   @include t.icon-size(sm);
   flex: none;
   color: var(--pd-sys-success);
+}
+
+// A row brings its own padding, which would otherwise add to the card's.
+app-list-row {
+  margin-block-end: calc(-1 * t.space(2));
 }

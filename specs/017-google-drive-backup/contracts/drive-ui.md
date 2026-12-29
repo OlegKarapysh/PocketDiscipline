@@ -25,13 +25,12 @@ With "Encrypt backups" (spec 016) on, the note says that the files are encrypted
 | -------------- | --------------------------------------------------------------------------------------------- |
 | Account line   | "Connected as {email}". The email wraps anywhere at 360px; it is never cut off.               |
 | Primary button | `matButton="tonal"`, icon `cloud_upload`, "Back up to Drive"                                  |
-| Link           | `matButton` (text) with `routerLink="/settings/data-import"`, icon `cloud_download`, "Restore from Drive" |
 | Button         | `matButton` (text), "Disconnect"                                                              |
 
 No confirmation dialog for Disconnect: it deletes nothing and is undone by connecting again.
 
-The "Restore from Drive" link ships with Story 2, together with the list it leads to. Until then the connected
-state has no restore link.
+There is no restore control here: "Restore a backup" at the end of the Backup card (spec 015) leads to the page
+with the Drive list, and says "From a file or Google Drive" while Drive is connected.
 
 ### Transient states
 
