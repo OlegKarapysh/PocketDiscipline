@@ -7,6 +7,7 @@ import { encryptedBackupFixture } from '../testing/encrypted-backup.fixture';
 import type { LockedBackup } from '../models/locked-backup.model';
 import type { ValidatedBackup } from '../models/validated-backup.model';
 import { BACKUP_TABLES } from '../validation/backup-schema.const';
+import { BackupExportService } from './backup-export.service';
 import { BackupImportService } from './backup-import.service';
 
 describe('BackupImportService', () => {
@@ -62,6 +63,22 @@ describe('BackupImportService', () => {
     for (const table of db.tables) expect(await table.toArray(), table.name).toEqual(expected[table.name]);
     expect(original.data['tasks'].length).toBe(1);
     expect(prepared.envelope.data).toEqual(incoming.data);
+  });
+
+  it('restores a version 11 backup with rows that version could store, and the result can be backed up again', async () => {
+    await seed();
+    const service = TestBed.inject(BackupImportService);
+    const incoming = backupFixture(11);
+    Object.assign(incoming.data['withdrawals'][0] as object, { categoryId: 'deleted' });
+    Object.assign(incoming.data['dailyTasks'][0] as object, {
+      difficulties: [{ id: 'easy', name: 'Easy', baseReward: null }],
+    });
+
+    await service.replace(await preparePlain(file(incoming)), await service.snapshot());
+
+    expect((await db.withdrawals.toArray())[0].categoryId).toBe('cat-general');
+    expect((await db.dailyTasks.toArray())[0].difficulties).toEqual([{ id: 'easy', name: 'Easy', baseReward: 0 }]);
+    await expect(TestBed.inject(BackupExportService).createBackup({ encrypted: false })).resolves.toBeInstanceOf(File);
   });
 
   it('refuses a changed title even when counts and balance are unchanged', async () => {

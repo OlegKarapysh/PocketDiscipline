@@ -32,7 +32,7 @@ folders, so this one file is allowed to know every slice. The row interfaces bel
 **The database name and every existing `version(N).stores({...})` block are load-bearing.** Changing
 either discards existing users' IndexedDB data. Add a new version; never edit an old one.
 
-The current version is **11**. IndexedDB itself reports ten times that, 110: Dexie multiplies its
+The current version is **12**. IndexedDB itself reports ten times that, 120: Dexie multiplies its
 version numbers by 10.
 
 ### Backup-import compatibility
@@ -42,6 +42,15 @@ transformation from the previous version, including an explicit identity transfo
 stored backup shape is unchanged. Restore applies these transformations in order and validates the
 complete current-schema result before writing any device data. Keep them consistent with the
 database upgrade rules; see spec 015 in `specs/015-data-import/spec.md`.
+
+The version 12 upgrade (`database/row-repair-migration.service.ts`) repairs what older versions could
+store and a restore refuses:
+
+- A reward or withdrawal whose category is gone moves to `cat-general`, as deleting the category does. It
+  took a second tab: one deleted the category while the other still had it picked in an open form.
+- A `dailyTasks.difficulties[].baseReward` or `dailyTaskCompletions.rewardEarned` that is negative or not a
+  number becomes 0. The daily task form accepted such rewards until October 2026. The balance is not changed,
+  and a level that pays 0 stays impossible to complete until the task is edited.
 
 ### Money
 

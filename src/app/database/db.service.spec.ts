@@ -11,7 +11,7 @@ import type { PomodoroSession } from '../core/models/pomodoro-session.model';
 import { EngagementType } from '../core/models/engagement-type.enum';
 import { PomodoroSessionStatus } from '../core/models/pomodoro-session-status.enum';
 import { getInitialGoals } from '../core/constants/initial-goals.const';
-import { INITIAL_REWARD_CATEGORIES } from '../core/constants/initial-reward-categories.const';
+import { FALLBACK_CATEGORY_ID, INITIAL_REWARD_CATEGORIES } from '../core/constants/initial-reward-categories.const';
 
 describe('DbService', () => {
   let service: DbService;
@@ -41,9 +41,9 @@ describe('DbService', () => {
     createdAt: 0,
   });
 
-  const stageVersion8 = async (seed: (db: Dexie) => Promise<unknown>) => {
+  const stageVersion = async (version: 8 | 11, seed: (db: Dexie) => Promise<unknown>) => {
     const db = new Dexie('pocket-discipline-db');
-    db.version(8).stores({
+    db.version(version).stores({
       users: 'id',
       tasks: 'id, type, isCompleted',
       goals: 'id, status, completedAt',
@@ -54,11 +54,13 @@ describe('DbService', () => {
       withdrawals: 'id, date, categoryId, timestamp, rewardId',
       rewards: 'id, categoryId, type, status, createdAt',
       rewardCategories: 'id, name, isProtected',
+      ...(version === 11 ? { pomodoroRewardRates: 'engagementType' } : {}),
     });
     await db.open();
     await seed(db);
     db.close();
   };
+  const stageVersion8 = (seed: (db: Dexie) => Promise<unknown>) => stageVersion(8, seed);
 
   beforeEach(() => {
     service = TestBed.inject(DbService);
@@ -221,6 +223,40 @@ describe('DbService', () => {
       await service.open();
 
       expect(await service.pomodoroRewardRates.count()).toBe(0);
+    });
+  });
+
+  describe('upgrading from version 11', () => {
+    it('should repair the rows that a restore would refuse and leave the others alone', async () => {
+      const withdrawal = { id: 'kept', amount: 5, title: 'Tea', categoryId: 'cat-food', date: '', timestamp: 0 };
+      const difficulties = [
+        { id: 'easy', name: 'Easy', baseReward: 100 },
+        { id: 'cleared', name: 'Cleared', baseReward: null },
+        { id: 'negative', name: 'Negative', baseReward: -5 },
+      ];
+      await stageVersion(11, (db) =>
+        Promise.all([
+          db.table('users').add(existingUser),
+          db.table('rewardCategories').bulkAdd([...INITIAL_REWARD_CATEGORIES]),
+          db.table('withdrawals').bulkAdd([withdrawal, { ...withdrawal, id: 'orphan', categoryId: 'deleted' }]),
+          db.table('dailyTasks').add({ id: 'task', title: 'Run', sortOrder: 4, streak: 2, difficulties }),
+        ]),
+      );
+
+      await service.open();
+
+      expect(await service.withdrawals.toArray()).toEqual([
+        withdrawal,
+        { ...withdrawal, id: 'orphan', categoryId: FALLBACK_CATEGORY_ID },
+      ]);
+      expect(await service.dailyTasks.get('task')).toEqual({
+        id: 'task',
+        title: 'Run',
+        sortOrder: 4,
+        streak: 2,
+        difficulties: [difficulties[0], { ...difficulties[1], baseReward: 0 }, { ...difficulties[2], baseReward: 0 }],
+      });
+      expect(await service.users.toArray()).toEqual([existingUser]);
     });
   });
 

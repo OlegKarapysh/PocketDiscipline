@@ -3,7 +3,7 @@ import { BACKUP_FORMAT } from '../constants/backup-format.const';
 import { BACKUP_TABLES } from '../validation/backup-schema.const';
 import { ONE_DAY_MS } from '../../../core/constants/one-day-ms.const';
 
-export function backupFixture(schemaVersion = 11): BackupEnvelope {
+export function backupFixture(schemaVersion = 12): BackupEnvelope {
   const rows: Record<string, unknown[]> = {
     users: [{ id: 1, name: 'Synthetic profile', balance: -12, createdAt: 0, updatedAt: 1 }],
     tasks: [
