@@ -1,6 +1,13 @@
 <div class="titles">
   @if (eyebrow(); as text) {
-    <span class="eyebrow">{{ text }}</span>
+    @if (eyebrowLink(); as path) {
+      <a class="eyebrow back" [routerLink]="path" [attr.aria-label]="'Back to ' + text">
+        <mat-icon class="back-icon">arrow_back</mat-icon>
+        {{ text }}
+      </a>
+    } @else {
+      <span class="eyebrow">{{ text }}</span>
+    }
   }
   <h1 class="title">{{ title() }}</h1>
 </div>

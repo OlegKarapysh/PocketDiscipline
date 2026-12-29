@@ -25,6 +25,24 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: t.space(1);
+  min-height: t.$touch-target;
+  color: var(--mat-sys-primary);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.back-icon {
+  @include t.icon-size(sm);
+}
+
 .title {
   margin: 0;
   font: var(--mat-sys-headline-small);

@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { EMPTY, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackupExportActions } from '../../components/backup-export-actions/backup-export-actions';
@@ -112,7 +112,7 @@ describe('DataImportPage', () => {
       providers: [
         { provide: BackupImportService, useValue: importer },
         { provide: ConfirmService, useValue: { ask } },
-        { provide: Router, useValue: { navigate } },
+        provideRouter([]),
         { provide: SnackBarService, useValue: { show: toast } },
         {
           provide: DriveBackupService,
@@ -130,6 +130,7 @@ describe('DataImportPage', () => {
         { provide: OnlineStatusService, useValue: { online: signal(true) } },
       ],
     });
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(navigate);
     fixture = TestBed.createComponent(DataImportPage);
     await fixture.whenStable();
   });

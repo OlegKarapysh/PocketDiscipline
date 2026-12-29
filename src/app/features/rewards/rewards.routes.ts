@@ -8,7 +8,7 @@ export const REWARDS_ROUTES: Routes = [
   },
   {
     path: 'categories',
-    title: 'Categories',
+    title: 'Reward categories',
     loadComponent: () =>
       import('./components/category-management/category-management').then((m) => m.CategoryManagement),
   },

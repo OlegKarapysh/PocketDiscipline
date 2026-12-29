@@ -25,9 +25,9 @@ const PAGES: [url: string, page: Type<unknown>, title: string][] = [
   ['/pomodoro', PomodoroContainer, 'Pomodoro'],
   ['/daily-scores', DailyScoresPage, 'Daily scores'],
   ['/rewards', RewardsHub, 'Rewards'],
-  ['/rewards/categories', CategoryManagement, 'Categories'],
+  ['/rewards/categories', CategoryManagement, 'Reward categories'],
   ['/settings', Settings, 'Settings'],
-  ['/settings/data-import', DataImportPage, 'Import data'],
+  ['/settings/data-import', DataImportPage, 'Restore a backup'],
   ['/settings/jar-import', JarImportPage, 'Import jar statement'],
   ['/settings/telegram-import', TelegramImportPage, 'Import Telegram scores'],
 ];

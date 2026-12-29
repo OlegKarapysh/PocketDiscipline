@@ -37,7 +37,7 @@ export const routes: Routes = [
       },
       {
         path: 'data-import',
-        title: 'Import data',
+        title: 'Restore a backup',
         loadComponent: () =>
           import('./features/backup/pages/data-import-page/data-import-page').then((m) => m.DataImportPage),
       },
