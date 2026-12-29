@@ -9,6 +9,15 @@
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
+// A row pads itself. At the ends of a list that would add to the padding of the card around it.
+:host(:first-child) {
+  margin-block-start: calc(-1 * t.space(2));
+}
+
+:host(:last-child) {
+  margin-block-end: calc(-1 * t.space(2));
+}
+
 .row {
   display: flex;
   align-items: center;

@@ -2,7 +2,7 @@
   <app-page-header title="Settings" />
   <div class="settings-content">
     <app-section-card heading="Rewards and balance">
-      <div class="rows">
+      <div>
         <app-list-row icon="timer" label="Pomodoro rewards" (action)="editPomodoroRewards()">
           @if (pomodoroRewards(); as rewards) {
             {{ engagementLabels.work }} <app-amount [value]="rewards.work" size="sm" tone="inherit" /> ·
@@ -22,7 +22,7 @@
     </app-section-card>
     <app-backup-card />
     <app-section-card heading="Bring in history">
-      <div class="rows">
+      <div>
         <app-list-row icon="upload_file" label="Jar statement" link="/settings/jar-import">
           CSV from monobank
         </app-list-row>
@@ -32,7 +32,7 @@
       </div>
     </app-section-card>
     <app-section-card>
-      <div class="rows">
+      <div>
         <app-list-row icon="delete_forever" label="Delete all data" [danger]="true" (action)="confirmPurge()" />
       </div>
     </app-section-card>

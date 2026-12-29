@@ -178,6 +178,7 @@ Rules:
 - Use `CelebrationService` for earning moments, and `SnackBarService` for everything else ("Morning run done · +200 ₴").
 - A completed task or goal looks the same everywhere: an `app-icon-tile` with `check_circle` and the `success` tone, and its title in `on-surface-variant`. A claimed reward has the same quiet title, but keeps its category tile and says "Claimed" in a badge. Nothing is faded.
 - A page reached only from another page links back to it with `eyebrowLink`. An installed app has no browser back button.
+- Put the rows of a list in one plain element of their own: `app-list-row` places its dividers and trims its padding by position.
 - One `app-page-header` per routed page. The route's `title` has the same text; `AppTitleStrategy` adds the app name for the browser tab.
 - An empty state, a zero or a "None" appears only once the data has been read. Until then the frame (header, filters, card headings) stays and the data's place is blank. How to wire it: [code_style.md, Not loaded is not empty](./code_style.md#not-loaded-is-not-empty).
 

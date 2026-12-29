@@ -10,8 +10,3 @@
   grid-template-columns: minmax(0, 1fr);
   gap: t.space(4);
 }
-
-// A row brings its own padding, which would otherwise add to the card's.
-.rows {
-  margin-block: calc(-1 * t.space(2));
-}

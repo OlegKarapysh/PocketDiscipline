@@ -66,8 +66,3 @@
   flex: none;
   color: var(--pd-sys-success);
 }
-
-// A row brings its own padding, which would otherwise add to the card's.
-app-list-row {
-  margin-block-end: calc(-1 * t.space(2));
-}
