@@ -21,7 +21,7 @@ Answered by Oleh in the brief, before any work started.
 - Q: How are labels grouped into tasks? → A: A review screen shows a suggested grouping, and every row of it can be edited.
 - Q: How are measured exercises (pull-ups by reps, Sally up and plank by time) turned into difficulties? → A: One difficulty per reward tier, named by the observed range ("11–19", "20–29", "30+").
 - Q: What about the same task twice on one day (16 cases after the yesterday shift)? → A: Keep both rows, because the money was paid. The streak counts distinct days.
-- Q: Is there an undo? → A: Not now. "Purge database" is the only reset.
+- Q: Is there an undo? → A: Not now. "Delete all data" is the only reset.
 
 ## User Scenarios & Testing *(mandatory)*
 

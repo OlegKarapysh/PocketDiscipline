@@ -36,4 +36,4 @@ npm run lint && npm run typecheck && npm test -- --watch=false && npm run e2e
 2. **Expected**: "Nothing new to import", with every row counted as already imported or skipped. Tasks, history and balance are unchanged.
 
 ### 5. Reset
-"Purge database" in Settings is the only way back: there is no undo.
+"Delete all data" in Settings is the only way back: there is no undo.
