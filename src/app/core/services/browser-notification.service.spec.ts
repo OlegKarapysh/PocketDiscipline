@@ -42,6 +42,46 @@ describe('BrowserNotificationService', () => {
     });
   });
 
+  describe('permissionChanges$', () => {
+    const stubPermissions = (permissions: unknown) => {
+      Object.defineProperty(navigator, 'permissions', { configurable: true, value: permissions });
+    };
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'permissions');
+    });
+
+    it('should emit each time the browser reports a change', async () => {
+      const status = new EventTarget();
+      const query = vi.fn().mockResolvedValue(status);
+      stubPermissions({ query });
+      const changed = vi.fn();
+      service.permissionChanges$.subscribe(changed);
+      await Promise.resolve();
+      expect(query).toHaveBeenCalledWith({ name: 'notifications' });
+      expect(changed).not.toHaveBeenCalled();
+
+      status.dispatchEvent(new Event('change'));
+      status.dispatchEvent(new Event('change'));
+
+      expect(changed).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['has no Permissions API', undefined],
+      ['does not know this permission', { query: () => Promise.reject(new TypeError('Unknown permission')) }],
+    ])('should stay silent in a browser that %s', async (_case, permissions) => {
+      stubPermissions(permissions);
+      const failed = vi.fn();
+
+      await new Promise<void>((resolve) => {
+        service.permissionChanges$.subscribe({ error: failed, complete: resolve });
+      });
+
+      expect(failed).not.toHaveBeenCalled();
+    });
+  });
+
   describe('requestPermission', () => {
     it('should return false if Notification API is not supported in window', async () => {
       Reflect.deleteProperty(window, 'Notification');

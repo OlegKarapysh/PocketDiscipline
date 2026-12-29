@@ -1,5 +1,6 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserNotificationService } from '../../../../core/services/browser-notification.service';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
@@ -11,6 +12,7 @@ describe('DailyScoreReminderToggle', () => {
   let fixture: ComponentFixture<DailyScoreReminderToggle>;
   let notifications: {
     permission: NotificationPermission | undefined;
+    permissionChanges$: Subject<void>;
     requestPermission: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
   };
   let snackBar: { show: ReturnType<typeof vi.fn> };
@@ -37,7 +39,11 @@ describe('DailyScoreReminderToggle', () => {
   };
 
   beforeEach(() => {
-    notifications = { permission: 'default', requestPermission: vi.fn<() => Promise<boolean>>() };
+    notifications = {
+      permission: 'default',
+      permissionChanges$: new Subject<void>(),
+      requestPermission: vi.fn<() => Promise<boolean>>(),
+    };
     snackBar = { show: vi.fn() };
     TestBed.configureTestingModule({
       imports: [DailyScoreReminderToggle],
@@ -90,7 +96,33 @@ describe('DailyScoreReminderToggle', () => {
     expect(setting()).toBe(true);
   });
 
-  it('should go back to off when the prompt is closed without an answer', async () => {
+  it('should stay off while the prompt waits for an answer', async () => {
+    await create('default');
+    notifications.requestPermission.mockReturnValue(new Promise<boolean>(() => undefined));
+
+    await tap();
+
+    expect(isOn()).toBe(false);
+  });
+
+  it('should follow a permission changed in the browser settings while the page is open', async () => {
+    await create('denied');
+    const changeTo = async (permission: NotificationPermission) => {
+      notifications.permission = permission;
+      notifications.permissionChanges$.next();
+      await fixture.whenStable();
+    };
+
+    await changeTo('granted');
+    expect(toggle().disabled).toBe(false);
+    expect(isOn()).toBe(true);
+
+    await changeTo('denied');
+    expect(toggle().disabled).toBe(true);
+    expect(isOn()).toBe(false);
+  });
+
+  it('should stay off when the prompt is closed without an answer', async () => {
     await create('default');
     answerWith('default');
 
@@ -101,7 +133,7 @@ describe('DailyScoreReminderToggle', () => {
     expect(snackBar.show).toHaveBeenCalledWith('Reminder not turned on.');
   });
 
-  it('should go back to off and say where to allow notifications once they are refused', async () => {
+  it('should stay off and say where to allow notifications once they are refused', async () => {
     await create('default');
     answerWith('denied');
 

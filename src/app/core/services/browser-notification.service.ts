@@ -1,8 +1,15 @@
 import { Service } from '@angular/core';
+import { EMPTY, catchError, defer, fromEvent, switchMap } from 'rxjs';
 import type { NotificationContent } from '../models/notification-content.model';
 
 @Service()
 export class BrowserNotificationService {
+  /** Emits when the permission changes, also from the browser's own settings. Silent in browsers that can't tell. */
+  readonly permissionChanges$ = defer(() => navigator.permissions.query({ name: 'notifications' })).pipe(
+    switchMap((status) => fromEvent(status, 'change')),
+    catchError(() => EMPTY),
+  );
+
   get isSupported(): boolean {
     return typeof Notification !== 'undefined';
   }
