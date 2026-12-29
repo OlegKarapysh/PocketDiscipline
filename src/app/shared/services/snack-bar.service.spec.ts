@@ -84,6 +84,16 @@ describe('SnackBarService', () => {
     expect(matSnackBarMock.open).toHaveBeenCalledWith('Goal added', 'Close', { duration: 3000 });
   });
 
+  it('should keep a message that explains something open longer than a plain toast', () => {
+    service.explain('No backup was made, because it could not be restored.');
+
+    expect(matSnackBarMock.open).toHaveBeenCalledWith(
+      'No backup was made, because it could not be restored.',
+      'Close',
+      { duration: 15_000 },
+    );
+  });
+
   it('should surface the message of an Error', () => {
     service.error(new Error('A goal with this title already exists.'));
 

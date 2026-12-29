@@ -124,7 +124,7 @@ Keyboard focus is a 2px primary ring, and `styles.scss` draws it everywhere: aro
 | Progress ring      | `app-progress-ring` (wraps `mat-progress-spinner` and adds a track)                                                  |
 | Fields             | `mat-form-field appearance="outline"`                                                                                |
 | Dialog / confirm   | `MatDialog`                                                                                                          |
-| Toast              | `MatSnackBar` via `SnackBarService`; elevation 2, swipe sideways to dismiss; `offer` for one with an action          |
+| Toast              | `MatSnackBar` via `SnackBarService`; elevation 2, swipe to dismiss; `offer` adds an action, `explain` stays longer   |
 | Switch             | `mat-slide-toggle`                                                                                                   |
 | Icons              | `mat-icon` with Material Symbols Rounded (registered in `app.config.ts`); add `.pd-icon-filled` for active/filled    |
 | Charts             | `app-bar-chart`; `primary`, `secondary`, `inverse-primary`, `success` and `reward` tones, axes `.pd-num`             |

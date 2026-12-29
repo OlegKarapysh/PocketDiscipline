@@ -103,7 +103,7 @@ export class BackupExportActions {
     } catch (error) {
       if (this.destroyed()) return undefined;
       // These messages already say what to do or which value is damaged.
-      if (error instanceof BackupExportError) this.snackBar.show(error.message);
+      if (error instanceof BackupExportError) this.snackBar.explain(error.message);
       else this.snackBar.error(error, "Couldn't prepare the backup.");
       this.reset();
       return undefined;
