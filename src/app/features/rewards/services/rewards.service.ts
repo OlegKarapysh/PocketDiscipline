@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import { from } from 'rxjs';
 import { DbService } from '../../../database/db.service';
 import { UserService } from '../../../core/services/user.service';
+import { CategoryService } from './category.service';
 import { InsufficientBalanceError } from '../../../core/models/insufficient-balance-error.model';
 import type { RewardItem } from '../../../core/models/reward.model';
 import type { RewardStatus } from '../../../core/models/reward-status.type';
@@ -18,6 +19,7 @@ export const ERROR_TYPE_LOCKED = 'The type of a reward cannot change once it has
 export class RewardsService {
   private readonly db = inject(DbService);
   private readonly userService = inject(UserService);
+  private readonly categories = inject(CategoryService);
 
   getRewards(status?: RewardStatus): Observable<RewardItem[]> {
     return from(
@@ -44,25 +46,27 @@ export class RewardsService {
       throw new Error('Reward title cannot be empty');
     }
 
-    const newReward: RewardItem = {
-      id: crypto.randomUUID(),
-      title: trimmedTitle,
-      cost: dto.cost,
-      categoryId: dto.categoryId,
-      type: dto.type,
-      status: 'active',
-      claimCount: 0,
-      claimedAt: null,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
+    return this.db.transaction('rw', this.db.rewards, this.db.rewardCategories, async () => {
+      const newReward: RewardItem = {
+        id: crypto.randomUUID(),
+        title: trimmedTitle,
+        cost: dto.cost,
+        categoryId: await this.categories.storableCategoryId(dto.categoryId),
+        type: dto.type,
+        status: 'active',
+        claimCount: 0,
+        claimedAt: null,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
 
-    await this.db.rewards.add(newReward);
-    return newReward;
+      await this.db.rewards.add(newReward);
+      return newReward;
+    });
   }
 
   async updateReward(id: string, dto: UpdateRewardDto): Promise<RewardItem> {
-    return this.db.transaction('rw', this.db.rewards, async () => {
+    return this.db.transaction('rw', this.db.rewards, this.db.rewardCategories, async () => {
       const existing = await this.db.rewards.get(id);
       if (!existing) {
         throw new Error('Reward not found');
@@ -91,7 +95,7 @@ export class RewardsService {
       }
 
       if (dto.categoryId !== undefined) {
-        updates.categoryId = dto.categoryId;
+        updates.categoryId = await this.categories.storableCategoryId(dto.categoryId);
       }
 
       if (dto.type !== undefined) {

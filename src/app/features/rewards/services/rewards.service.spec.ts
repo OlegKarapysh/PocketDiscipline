@@ -6,6 +6,10 @@ import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
 import { CURRENT_USER_ID } from '../../../core/models/user.model';
 import type { RewardItem } from '../../../core/models/reward.model';
+import {
+  FALLBACK_CATEGORY_ID,
+  INITIAL_REWARD_CATEGORIES,
+} from '../../../core/constants/initial-reward-categories.const';
 
 describe('RewardsService', () => {
   let service: RewardsService;
@@ -43,6 +47,7 @@ describe('RewardsService', () => {
     vi.setSystemTime(now);
     db = await openEmptyDb();
     await db.users.add({ id: CURRENT_USER_ID, name: 'Current', balance: 3000, createdAt: 0, updatedAt: 0 });
+    await db.rewardCategories.bulkAdd([...INITIAL_REWARD_CATEGORIES]);
     await db.rewards.bulkAdd([mockReward, mockRepeatableReward]);
     service = TestBed.inject(RewardsService);
   });
@@ -85,6 +90,29 @@ describe('RewardsService', () => {
       updatedAt: now.getTime(),
     });
     expect(await db.rewards.get(created.id)).toEqual(created);
+  });
+
+  it('should file a new reward under General when its category was deleted after it was picked', async () => {
+    await db.rewardCategories.delete('cat-tech');
+
+    const created = await service.createReward({
+      title: 'Headphones',
+      cost: 1500,
+      categoryId: 'cat-tech',
+      type: 'one-time',
+    });
+
+    expect(created.categoryId).toBe(FALLBACK_CATEGORY_ID);
+    expect(await db.rewards.get(created.id)).toEqual(created);
+  });
+
+  it('should move an edited reward to General when its new category was deleted after it was picked', async () => {
+    await db.rewardCategories.delete('cat-books');
+
+    const updated = await service.updateReward('rew-1', { categoryId: 'cat-books' });
+
+    expect(updated.categoryId).toBe(FALLBACK_CATEGORY_ID);
+    expect(await db.rewards.get('rew-1')).toEqual(updated);
   });
 
   it('should reject creating reward with non-positive or non-finite cost', async () => {
@@ -142,13 +170,13 @@ describe('RewardsService', () => {
 
   it('should partially update categoryId and type without altering title or cost', async () => {
     const updated = await service.updateReward('rew-1', {
-      categoryId: 'cat-new',
+      categoryId: 'cat-health',
       type: 'repeatable',
     });
 
     expect(updated).toEqual({
       ...mockReward,
-      categoryId: 'cat-new',
+      categoryId: 'cat-health',
       type: 'repeatable',
       updatedAt: now.getTime(),
     });

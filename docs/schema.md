@@ -253,7 +253,7 @@ export interface WithdrawalRecord {
   id: string; // UUID
   amount: number; // Whole hryvnias deducted (1 or more)
   title: string; // Name/title of withdrawal or snapshot of reward title
-  categoryId: string; // Foreign key to RewardCategory id
+  categoryId: string; // Foreign key to RewardCategory id. Always an existing category, see `rewardCategories`
   notes?: string; // Optional user notes/description
   date: string; // Format: YYYY-MM-DD
   timestamp: number; // Epoch timestamp (ms)
@@ -280,7 +280,7 @@ export interface RewardItem {
   id: string; // UUID
   title: string; // Reward title/name
   cost: number; // Whole hryvnias (1 or more)
-  categoryId: string; // Foreign key to RewardCategory id
+  categoryId: string; // Foreign key to RewardCategory id. Always an existing category, see `rewardCategories`
   type: RewardType; // 'repeatable' or 'one-time'
   status: RewardStatus; // 'active' | 'claimed'
   claimCount: number; // Number of times claimed (for repeatable)
@@ -295,6 +295,11 @@ export interface RewardItem {
 **Primary Key**: `id`  
 **Indexed Properties**: `id`, `name`, `isProtected`  
 **Description**: Categories for organizing rewards and withdrawals. Includes the protected default fallback category `cat-general` (`General`).
+
+Every reward and withdrawal must name an existing category. Deleting one moves its rows to `cat-general`,
+and a service that stores a category picked in a form passes it through
+`CategoryService.storableCategoryId()` inside the write transaction, because another tab may have deleted
+it since.
 
 ```typescript
 export interface RewardCategory {

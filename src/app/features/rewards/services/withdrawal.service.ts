@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import { from } from 'rxjs';
 import { DbService } from '../../../database/db.service';
 import { UserService } from '../../../core/services/user.service';
+import { CategoryService } from './category.service';
 import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
 import type { CreateWithdrawalDto } from '../models/create-withdrawal.dto';
 import type { WithdrawalFilter } from '../models/withdrawal-filter.model';
@@ -14,6 +15,7 @@ import { toDateKey } from '../../../core/dates/date-key';
 export class WithdrawalService {
   private readonly db = inject(DbService);
   private readonly userService = inject(UserService);
+  private readonly categories = inject(CategoryService);
 
   async withdraw(dto: CreateWithdrawalDto): Promise<WithdrawalRecord> {
     if (dto.amount <= 0 || !Number.isFinite(dto.amount)) {
@@ -32,14 +34,14 @@ export class WithdrawalService {
       throw new Error(`Notes must not exceed ${NOTES_MAX_LENGTH} characters`);
     }
 
-    return await this.db.transaction('rw', this.db.users, this.db.withdrawals, async () => {
+    return await this.db.transaction('rw', this.db.users, this.db.withdrawals, this.db.rewardCategories, async () => {
       await this.userService.spend(dto.amount);
 
       const createdRecord: WithdrawalRecord = {
         id: crypto.randomUUID(),
         amount: dto.amount,
         title: trimmedTitle,
-        categoryId: dto.categoryId,
+        categoryId: await this.categories.storableCategoryId(dto.categoryId),
         notes: dto.notes?.trim() ? dto.notes.trim() : undefined,
         date: toDateKey(new Date()),
         timestamp: Date.now(),
