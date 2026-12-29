@@ -220,7 +220,8 @@ test.describe('Money in whole hryvnias: the version 9 upgrade', () => {
     expect(rows['dailyTasks'][0]['difficulties']).toEqual([
       { id: 'easy', name: 'Easy', baseReward: 100 },
       { id: 'odd', name: 'Odd', baseReward: 13 },
-      { id: 'unset', name: 'Unset', baseReward: null },
+      // Left alone by version 9, made zero by version 12.
+      { id: 'unset', name: 'Unset', baseReward: 0 },
     ]);
     expect(rows['dailyTaskCompletions'][0]['rewardEarned']).toBe(150);
     expect(rows['dailyScores'][0]['rewardEarned']).toBe(750);

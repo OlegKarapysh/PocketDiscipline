@@ -37,7 +37,16 @@ test.describe('Backup export', () => {
     await expect(page.getByText('Last backup: Never')).toBeVisible();
     await putRows(page, {
       users: [userRow(4321)],
-      goals: [{ id: 'jar-202609081930-123450', title: 'Learn', rewardValue: 20, status: 'ACTIVE', createdAt: 1 }],
+      goals: [
+        {
+          id: 'jar-202609081930-123450',
+          title: 'Learn',
+          rewardValue: 20,
+          status: 'ACTIVE',
+          completedAt: null,
+          createdAt: 1,
+        },
+      ],
       dailyScores: [{ date: '2025-01-01', score: 8, rewardEarned: 30, streakAtThisDay: 1, createdAt: 1 }],
       pomodoroRewardRates: [{ engagementType: 'study', baseReward: 175 }],
     });
@@ -62,7 +71,7 @@ test.describe('Backup export', () => {
     expect(envelope).toMatchObject({
       format: 'pocket-discipline-backup',
       formatVersion: 1,
-      schemaVersion: 11,
+      schemaVersion: 12,
       encrypted: false,
     });
     expect(Object.keys(envelope.data).sort()).toEqual(names.sort());

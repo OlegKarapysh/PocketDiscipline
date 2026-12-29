@@ -9,6 +9,10 @@ import type { User } from '../../../core/models/user.model';
 import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
 import type { RewardItem } from '../../../core/models/reward.model';
 import { NOTES_MAX_LENGTH } from '../../../shared/constants/text-length.const';
+import {
+  FALLBACK_CATEGORY_ID,
+  INITIAL_REWARD_CATEGORIES,
+} from '../../../core/constants/initial-reward-categories.const';
 
 describe('WithdrawalService', () => {
   let service: WithdrawalService;
@@ -41,6 +45,7 @@ describe('WithdrawalService', () => {
     vi.setSystemTime(now);
     db = await openEmptyDb();
     await db.users.add(mockUser);
+    await db.rewardCategories.bulkAdd([...INITIAL_REWARD_CATEGORIES]);
     await db.withdrawals.add(mockWithdrawal);
     service = TestBed.inject(WithdrawalService);
   });
@@ -70,6 +75,16 @@ describe('WithdrawalService', () => {
 
     expect(await balance()).toBe(380);
     expect(await db.withdrawals.get(record.id)).toEqual(record);
+  });
+
+  it('should file a withdrawal under General when its category was deleted after it was picked', async () => {
+    await db.rewardCategories.delete('cat-food');
+
+    const record = await service.withdraw({ amount: 120, title: 'Protein Bar', categoryId: 'cat-food' });
+
+    expect(record.categoryId).toBe(FALLBACK_CATEGORY_ID);
+    expect(await db.withdrawals.get(record.id)).toEqual(record);
+    expect(await balance()).toBe(380);
   });
 
   it('should accept notes up to the limit and reject longer ones', async () => {

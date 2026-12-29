@@ -109,7 +109,8 @@ export class BackupValidationService {
         throw new BackupImportError('duplicate-key', 'Exactly one profile with id 1 is required.', table);
       result[table] = rows;
     }
-    if (schema >= 8) {
+    // An older backup may name a category that is gone: the version 12 upgrade moves such rows to General.
+    if (schema >= 12) {
       const categories = new Set(result['rewardCategories'].filter((row) => isRow(row)).map((row) => row['id']));
       for (const table of ['rewards', 'withdrawals'])
         result[table].forEach((row, index) => {
@@ -149,7 +150,7 @@ export class BackupValidationService {
         field.forEach((difficulty: unknown, index) => {
           this.validateRow(
             difficulty,
-            { id: 'id', name: 'string', baseReward: 'money' },
+            { id: 'id', name: 'string', baseReward: 'task-reward' },
             schema,
             `${path}.difficulties[${index}]`,
           );
@@ -179,6 +180,12 @@ export class BackupValidationService {
         return typeof value === 'number' && Number.isFinite(value) && value > 0;
       case 'score':
         return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 10;
+      // Before version 12 a daily task could store a negative or cleared reward, which that upgrade makes zero.
+      case 'task-reward':
+        return (
+          (schema < 12 && (value === null || (typeof value === 'number' && value < 0))) ||
+          this.validField(value, 'money', schema)
+        );
       case 'money':
       case 'balance':
       case 'rate':

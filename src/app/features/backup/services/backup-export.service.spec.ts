@@ -3,6 +3,10 @@ import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
+import { FALLBACK_CATEGORY_ID } from '../../../core/constants/initial-reward-categories.const';
+import type { Goal } from '../../../core/models/goal.model';
+import type { RewardCategory } from '../../../core/models/reward-category.model';
+import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
 import { BACKUP_FORMAT } from '../constants/backup-format.const';
 import type { BackupEnvelope } from '../models/backup-envelope.model';
 import type { EncryptedBackupEnvelope } from '../models/encrypted-backup-envelope.model';
@@ -13,8 +17,10 @@ describe('BackupExportService', () => {
   let db: DbService;
   let service: BackupExportService;
   const now = new Date(2026, 0, 2, 9, 5);
+  // A backup without its one profile cannot be restored, so none is ever made from a database without it.
+  const profile = { id: 1, name: 'Current', balance: 1234, createdAt: 1, updatedAt: 2 };
   const fixtures: Record<string, object> = {
-    users: { id: 1, name: 'Current', balance: 1234, createdAt: 1, updatedAt: 2 },
+    users: profile,
     tasks: {
       id: 'task',
       title: 'Read',
@@ -24,7 +30,14 @@ describe('BackupExportService', () => {
       lastCompletedAt: null,
       createdAt: 1,
     },
-    goals: { id: 'jar-202609081930-123450', title: 'Learn', rewardValue: 20, status: 'ACTIVE', createdAt: 1 },
+    goals: {
+      id: 'jar-202609081930-123450',
+      title: 'Learn',
+      rewardValue: 20,
+      status: 'ACTIVE',
+      completedAt: null,
+      createdAt: 1,
+    },
     dailyTasks: {
       id: 'daily',
       title: 'Walk',
@@ -101,6 +114,7 @@ describe('BackupExportService', () => {
 
   beforeEach(async () => {
     db = await openEmptyDb();
+    await db.users.add(profile);
     service = TestBed.inject(BackupExportService);
     vi.setSystemTime(now);
   });
@@ -117,7 +131,7 @@ describe('BackupExportService', () => {
     for (const table of db.tables) {
       expect(envelope.data[table.name], table.name).toEqual(await table.toArray());
     }
-    expect(envelope.data['goals'][0]).not.toHaveProperty('completedAt');
+    expect(envelope.data['withdrawals'][0]).not.toHaveProperty('notes');
     expect(envelope.data['goals'][0]).toHaveProperty('id', 'jar-202609081930-123450');
     expect(envelope.data['dailyScores'][0]).toHaveProperty('date', '2026-01-01');
     expect(envelope.data['pomodoroRewardRates'][0]).toHaveProperty('engagementType', 'study');
@@ -133,7 +147,10 @@ describe('BackupExportService', () => {
       encrypted: false,
     });
     expect(envelope.appVersion).not.toBe('');
-    expect(envelope.data).toEqual(Object.fromEntries(db.tables.map((table) => [table.name, []])));
+    expect(envelope.data).toEqual({
+      ...Object.fromEntries(db.tables.map((table) => [table.name, []])),
+      users: [profile],
+    });
     expect(file.name).toBe('pocket-discipline-2026-01-02-0905.txt');
     expect(file.type).toBe('text/plain');
   });
@@ -161,7 +178,7 @@ describe('BackupExportService', () => {
       const result = readUsers();
       writing = Dexie.ignoreTransaction(() =>
         db.transaction('rw', db.users, db.dailyScores, async () => {
-          await db.users.put({ id: 1, name: 'Current', balance: 100, createdAt: 1, updatedAt: 1 });
+          await db.users.put({ ...profile, balance: 100 });
           await db.dailyScores.put({
             date: '2026-01-01',
             score: 8,
@@ -175,8 +192,57 @@ describe('BackupExportService', () => {
     });
     const { envelope } = await contents();
     await writing;
-    expect(envelope.data['users'].length).toBe(0);
+    expect(envelope.data['users']).toEqual([profile]);
     expect(envelope.data['dailyScores'].length).toBe(0);
+  });
+
+  describe('a backup that a restore would refuse', () => {
+    const passphrase = 'synthetic passphrase 7';
+
+    it.each([
+      ['a plain', { encrypted: false } as const],
+      ['an encrypted', { encrypted: true, passphrase } as const],
+    ])('is not made as %s file, and the message names the damaged value', async (_kind, protection) => {
+      await db.goals.put({ ...(fixtures['goals'] as Goal), rewardValue: NaN });
+
+      const failure = service.createBackup(protection);
+
+      await expect(failure).rejects.toMatchObject({
+        name: 'BackupExportError',
+        code: 'not-restorable',
+        message: expect.stringContaining('goals[0].rewardValue') as string,
+      });
+    });
+
+    // A tab still running the version before the upgrade goes on writing to the upgraded database.
+    it('is repaired first when an older version of the app stored the row after the upgrade', async () => {
+      await db.rewardCategories.put(fixtures['rewardCategories'] as RewardCategory);
+      await db.withdrawals.put({ ...(fixtures['withdrawals'] as WithdrawalRecord), categoryId: 'deleted' });
+
+      const { envelope } = await contents();
+
+      expect(envelope.data['withdrawals'][0]).toHaveProperty('categoryId', FALLBACK_CATEGORY_ID);
+      expect(envelope.data['withdrawals']).toEqual(await db.withdrawals.toArray());
+      expect(envelope.data['users']).toEqual([profile]);
+    });
+
+    it('is repaired first when the General category itself is missing', async () => {
+      await db.withdrawals.put({ ...(fixtures['withdrawals'] as WithdrawalRecord), categoryId: FALLBACK_CATEGORY_ID });
+
+      const { envelope } = await contents();
+
+      expect(envelope.data['rewardCategories']).toEqual([expect.objectContaining({ id: FALLBACK_CATEGORY_ID })]);
+      expect(envelope.data['rewardCategories']).toEqual(await db.rewardCategories.toArray());
+    });
+
+    it('is told by the file, not the stored row: an undefined field is left out of the file', async () => {
+      await db.rewardCategories.put(fixtures['rewardCategories'] as RewardCategory);
+      await db.withdrawals.put({ ...(fixtures['withdrawals'] as WithdrawalRecord), notes: undefined });
+
+      const { envelope } = await contents();
+
+      expect(envelope.data['withdrawals'][0]).not.toHaveProperty('notes');
+    });
   });
 
   it('records only the export timestamp without changing other stored values', async () => {

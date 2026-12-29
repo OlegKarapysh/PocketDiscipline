@@ -18,6 +18,15 @@ export class CategoryService {
     return from(liveQuery(() => this.db.rewardCategories.toArray()));
   }
 
+  /**
+   * The category to store on a reward or withdrawal: the given one, or General when it is gone, for
+   * example because another tab deleted it while the form was open. Call it inside the transaction that
+   * stores the row, with rewardCategories in its scope, so the category cannot be deleted in between.
+   */
+  async storableCategoryId(id: string): Promise<string> {
+    return (await this.db.rewardCategories.get(id)) ? id : FALLBACK_CATEGORY_ID;
+  }
+
   async createCategory(dto: CreateCategoryDto): Promise<RewardCategory> {
     const trimmedName = dto.name.trim();
     if (!trimmedName) {

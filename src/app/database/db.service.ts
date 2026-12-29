@@ -19,6 +19,7 @@ import { getInitialGoals } from '../core/constants/initial-goals.const';
 import { LegacyPomodoroMigrationService } from './legacy-pomodoro-migration.service';
 import { MoneyRoundingMigrationService } from './money-rounding-migration.service';
 import { DailyTaskOrderMigrationService } from './daily-task-order-migration.service';
+import { RowRepairMigrationService } from './row-repair-migration.service';
 
 /**
  * The persistence composition root.
@@ -38,6 +39,7 @@ export class DbService extends Dexie {
   private readonly legacyPomodoroMigration = inject(LegacyPomodoroMigrationService);
   private readonly moneyRoundingMigration = inject(MoneyRoundingMigrationService);
   private readonly dailyTaskOrderMigration = inject(DailyTaskOrderMigrationService);
+  private readonly rowRepairMigration = inject(RowRepairMigrationService);
 
   users!: Table<User, number>;
   tasks!: Table<DisciplineItem, string>;
@@ -112,6 +114,8 @@ export class DbService extends Dexie {
     this.version(11).stores({
       pomodoroRewardRates: 'engagementType',
     });
+
+    this.version(12).upgrade((tx) => this.rowRepairMigration.migrate(tx));
 
     this.on('populate', () => this.seedDefaults());
 

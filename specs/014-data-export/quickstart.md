@@ -97,7 +97,7 @@ variant, OS and Chrome versions, production build revision, battery/power-saving
 condition. Use the production build over HTTPS on a dedicated test origin with synthetic data; keep personal
 data out of the fixture. Other devices provide supplemental results only.
 
-Seed exactly 29,533 rows across the eleven schema-v11 tables:
+Seed exactly 29,533 rows across the eleven schema-v12 tables:
 
 | Table | Rows |
 |-------|-----:|
@@ -115,7 +115,7 @@ Seed exactly 29,533 rows across the eleven schema-v11 tables:
 
 Use 1,825 consecutive calendar days starting 2021-01-01: one score, four completed 25-minute pomodoros,
 ten distinct daily-task completions and one withdrawal per day. Use deterministic unique ids, valid foreign
-keys and schema-v11 row shapes. Each daily task has three difficulties. Populate titles/names with 32 ASCII
+keys and schema-v12 row shapes. Each daily task has three difficulties. Populate titles/names with 32 ASCII
 characters (difficulty names: 8); set optional description/notes fields, where supported, to 64 ASCII
 characters, numeric amounts to 100 and user balance to 100,000. Use sequential dates/timestamps and valid
 status/enum values. Keep the fixture or seed recipe with the recorded results outside the repository; record

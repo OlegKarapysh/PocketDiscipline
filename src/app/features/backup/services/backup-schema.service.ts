@@ -3,6 +3,7 @@ import { getInitialGoals } from '../../../core/constants/initial-goals.const';
 import { INITIAL_REWARD_CATEGORIES } from '../../../core/constants/initial-reward-categories.const';
 import { DailyTaskOrderMigrationService } from '../../../database/daily-task-order-migration.service';
 import { MoneyRoundingMigrationService } from '../../../database/money-rounding-migration.service';
+import { RowRepairMigrationService } from '../../../database/row-repair-migration.service';
 import type { BackupData } from '../models/backup-data.type';
 import { BackupImportError } from '../models/backup-import-error.model';
 import { isRow } from '../validation/is-row';
@@ -11,6 +12,7 @@ import { isRow } from '../validation/is-row';
 export class BackupSchemaService {
   private readonly moneyRounding = inject(MoneyRoundingMigrationService);
   private readonly taskOrder = inject(DailyTaskOrderMigrationService);
+  private readonly rowRepair = inject(RowRepairMigrationService);
 
   upgrade(source: BackupData, from: number, to: number): BackupData {
     const data = structuredClone(source);
@@ -48,6 +50,9 @@ export class BackupSchemaService {
       },
       10: () => {
         data['pomodoroRewardRates'] = [];
+      },
+      11: () => {
+        this.rowRepair.repairTables(data);
       },
     };
     if (!Number.isInteger(from) || from < 1 || from > to)

@@ -25,7 +25,7 @@ describe('BackupExportActions', () => {
     download: ReturnType<typeof vi.fn>;
     share: ReturnType<typeof vi.fn>;
   };
-  let snackBar: { show: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let snackBar: Record<'show' | 'explain' | 'error', ReturnType<typeof vi.fn>>;
   let forBackup: ReturnType<typeof vi.fn<() => Promise<BackupProtection | undefined>>>;
   let busy: boolean[];
 
@@ -54,7 +54,7 @@ describe('BackupExportActions', () => {
   beforeEach(async () => {
     vi.setSystemTime(new Date(2026, 0, 4, 12));
     sharing = { canShare: vi.fn().mockReturnValue(false), download: vi.fn(), share: vi.fn() };
-    snackBar = { show: vi.fn(), error: vi.fn() };
+    snackBar = { show: vi.fn(), explain: vi.fn(), error: vi.fn() };
     forBackup = vi.fn(() => Promise.resolve<BackupProtection | undefined>({ encrypted: false }));
     TestBed.configureTestingModule({
       imports: [BackupExportActions],
@@ -190,7 +190,9 @@ describe('BackupExportActions', () => {
     it('says the backup could not be locked when Web Crypto refuses', async () => {
       vi.spyOn(globalThis.crypto.subtle, 'deriveKey').mockRejectedValue(new DOMException('Refused', 'OperationError'));
       await exportWith(download());
-      expect(snackBar.show).toHaveBeenCalledWith("Couldn't lock the backup. Try again, or turn off Encrypt backups.");
+      expect(snackBar.explain).toHaveBeenCalledWith(
+        "Couldn't lock the backup. Try again, or turn off Encrypt backups.",
+      );
       expect(snackBar.error).not.toHaveBeenCalled();
       expect(sharing.download).not.toHaveBeenCalled();
       expect(await lastExportedAt()).toBeUndefined();
@@ -212,7 +214,7 @@ describe('BackupExportActions', () => {
         new BackupExportError('too-large', message),
       );
       await exportWith(primary());
-      expect(snackBar.show).toHaveBeenCalledWith(message);
+      expect(snackBar.explain).toHaveBeenCalledWith(message);
       expect(sharing.download).not.toHaveBeenCalled();
       expect(await lastExportedAt()).toBeUndefined();
     });

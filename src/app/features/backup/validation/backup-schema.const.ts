@@ -69,7 +69,7 @@ export const BACKUP_FIELDS: Readonly<Record<string, Readonly<Record<string, stri
     taskId: 'id',
     date: 'date',
     difficultyId: 'id',
-    rewardEarned: 'money',
+    rewardEarned: 'task-reward',
     completedAt: 'timestamp',
   },
   withdrawals: {

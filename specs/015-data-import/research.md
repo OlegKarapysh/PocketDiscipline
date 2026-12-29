@@ -34,7 +34,7 @@
 
 ## 4. Older schema transformations
 
-**Decision**: Support positive schema versions 1–11 in format 1 using detached data transformations and version-specific validators. Existing upgrade blocks are the source of behaviour:
+**Decision**: Support positive schema versions 1–12 in format 1 using detached data transformations and version-specific validators. Existing upgrade blocks are the source of behaviour:
 
 | Transition | Action |
 | --- | --- |
@@ -48,6 +48,7 @@
 | 8 → 9 | Round all present money fields, nested difficulty rewards included, using Math.round(value) or 0 to normalize negative zero. |
 | 9 → 10 | Assign sortOrder in IndexedDB primary-key order, independent of file order. |
 | 10 → 11 | Add pomodoroRewardRates = []; missing rates use defaults. |
+| 11 → 12 | Move rewards and withdrawals of a missing category to cat-general; add cat-general if a row needs it and it is missing; make negative or null difficulty baseReward and completion rewardEarned zero. |
 
 Validate source rows before transforming and current rows afterwards. A missing transform is an unsupported-version error. Generate seeded ids/timestamps once during preparation, retain that exact prepared snapshot through review and retries, and regenerate only on new file selection. These old-schema upgrade additions are disclosed in preview; same-schema restore never seeds.
 
@@ -55,7 +56,7 @@ Validate source rows before transforming and current rows afterwards. A missing 
 
 **Alternatives**: Running migrations on the live database violates no-writes-before-review. Temporary persistent databases add cleanup and ready-hook hazards. Refusing all old schemas contradicts the request.
 
-**Sources**: `src/app/database/db.service.ts`, `money-rounding-migration.service.ts`, `daily-task-order-migration.service.ts`, `core/constants/initial-goals.const.ts`.
+**Sources**: `src/app/database/db.service.ts`, `money-rounding-migration.service.ts`, `daily-task-order-migration.service.ts`, `row-repair-migration.service.ts`, `core/constants/initial-goals.const.ts`.
 
 ## 5. Atomicity and current-state consent
 

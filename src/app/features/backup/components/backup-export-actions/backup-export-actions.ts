@@ -102,8 +102,8 @@ export class BackupExportActions {
       return this.destroyed() ? undefined : file;
     } catch (error) {
       if (this.destroyed()) return undefined;
-      // Too large to lock, or Web Crypto refused: both messages suggest turning encryption off.
-      if (error instanceof BackupExportError) this.snackBar.show(error.message);
+      // These messages already say what to do or which value is damaged.
+      if (error instanceof BackupExportError) this.snackBar.explain(error.message);
       else this.snackBar.error(error, "Couldn't prepare the backup.");
       this.reset();
       return undefined;

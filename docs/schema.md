@@ -32,7 +32,7 @@ folders, so this one file is allowed to know every slice. The row interfaces bel
 **The database name and every existing `version(N).stores({...})` block are load-bearing.** Changing
 either discards existing users' IndexedDB data. Add a new version; never edit an old one.
 
-The current version is **11**. IndexedDB itself reports ten times that, 110: Dexie multiplies its
+The current version is **12**. IndexedDB itself reports ten times that, 120: Dexie multiplies its
 version numbers by 10.
 
 ### Backup-import compatibility
@@ -42,6 +42,24 @@ transformation from the previous version, including an explicit identity transfo
 stored backup shape is unchanged. Restore applies these transformations in order and validates the
 complete current-schema result before writing any device data. Keep them consistent with the
 database upgrade rules; see spec 015 in `specs/015-data-import/spec.md`.
+
+An export runs the same validation on the file it is about to make. When a restore would refuse it, the
+export repairs the stored rows as the version 12 upgrade below does and tries once more, and if that is not
+enough it makes no file (spec 014, FR-021). So whatever a service can store must pass
+`BackupValidationService`, or the user can no longer back up at all.
+
+The version 12 upgrade (`database/row-repair-migration.service.ts`) repairs what older versions could
+store and a restore refuses:
+
+- A reward or withdrawal whose category is gone moves to `cat-general`, as deleting the category does. It
+  took a second tab: one deleted the category while the other still had it picked in an open form.
+- A `dailyTasks.difficulties[].baseReward` or `dailyTaskCompletions.rewardEarned` that is negative or not a
+  number becomes 0. The daily task form accepted such rewards until October 2026. The balance is not changed,
+  and a level that pays 0 stays impossible to complete until the task is edited.
+
+The upgrade alone is not enough, which is why an export repairs too: a tab still running the previous version
+is closed by the upgrade, but Dexie reopens the upgraded database for it, and it goes on writing by its old
+rules until it is reloaded.
 
 ### Money
 
@@ -253,7 +271,7 @@ export interface WithdrawalRecord {
   id: string; // UUID
   amount: number; // Whole hryvnias deducted (1 or more)
   title: string; // Name/title of withdrawal or snapshot of reward title
-  categoryId: string; // Foreign key to RewardCategory id
+  categoryId: string; // Foreign key to RewardCategory id. Always an existing category, see `rewardCategories`
   notes?: string; // Optional user notes/description
   date: string; // Format: YYYY-MM-DD
   timestamp: number; // Epoch timestamp (ms)
@@ -280,7 +298,7 @@ export interface RewardItem {
   id: string; // UUID
   title: string; // Reward title/name
   cost: number; // Whole hryvnias (1 or more)
-  categoryId: string; // Foreign key to RewardCategory id
+  categoryId: string; // Foreign key to RewardCategory id. Always an existing category, see `rewardCategories`
   type: RewardType; // 'repeatable' or 'one-time'
   status: RewardStatus; // 'active' | 'claimed'
   claimCount: number; // Number of times claimed (for repeatable)
@@ -295,6 +313,11 @@ export interface RewardItem {
 **Primary Key**: `id`  
 **Indexed Properties**: `id`, `name`, `isProtected`  
 **Description**: Categories for organizing rewards and withdrawals. Includes the protected default fallback category `cat-general` (`General`).
+
+Every reward and withdrawal must name an existing category. Deleting one moves its rows to `cat-general`,
+and a service that stores a category picked in a form passes it through
+`CategoryService.storableCategoryId()` inside the write transaction, because another tab may have deleted
+it since.
 
 ```typescript
 export interface RewardCategory {
