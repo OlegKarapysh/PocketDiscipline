@@ -20,7 +20,7 @@ One JSON object, pretty-printed with two-space indentation so a person can read 
 {
   "format": "pocket-discipline-backup",
   "formatVersion": 1,
-  "schemaVersion": 11,
+  "schemaVersion": 12,
   "appVersion": "0.0.0",
   "exportedAt": "2026-11-01T17:30:12.345Z",
   "encrypted": false,
@@ -36,7 +36,7 @@ One JSON object, pretty-printed with two-space indentation so a person can read 
 | --------------- | --------- | -------------------------------------------------------------------------------------------------------- |
 | `format`        | string    | Always `pocket-discipline-backup`. A reader rejects any other value: it is not a backup of this app.     |
 | `formatVersion` | integer   | Version of this envelope contract. `1` here. Bumped only for a change an existing reader would misread. |
-| `schemaVersion` | integer   | Dexie schema version of the exporting app (`db.verno`, 11 today). Describes the shape of `data`'s rows. |
+| `schemaVersion` | integer   | Dexie schema version of the exporting app (`db.verno`, 12 today). Describes the shape of `data`'s rows. |
 | `appVersion`    | string    | SemVer from `package.json`; readers refuse a higher-precedence version (spec 015).                                                     |
 | `exportedAt`    | string    | ISO 8601 UTC time the snapshot was taken.                                                                |
 | `encrypted`     | boolean   | `false` in this spec. When `true` (spec 016), `data` is absent and an encryption block replaces it.      |

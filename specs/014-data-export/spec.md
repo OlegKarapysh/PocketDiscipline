@@ -119,7 +119,7 @@ Next to the export button, Settings tells the user when they last backed up: "La
 
 - **Backup file**: One document per export. Header: format marker, format version, database schema version, app version, exported-at time, encrypted flag. Body: every table's rows, grouped by table name.
 - **User profile (existing `users` row)**: Gains an optional "last exported at" time, absent until the first successful export and cleared by a purge (which reseeds the row without it). Like the existing balance-setup time, it is not indexed.
-- **App tables (existing)**: All eleven tables listed in `docs/schema.md` (version 11) are exported as they are; this feature does not change them.
+- **App tables (existing)**: All eleven tables listed in `docs/schema.md` (version 12) are exported as they are; this feature does not change them.
 
 ## Success Criteria _(mandatory)_
 

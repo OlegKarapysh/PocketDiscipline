@@ -2,7 +2,7 @@
 
 ## Persistence
 
-Use the existing eleven tables at schema 11. No table/index/version changes. Accepted rows are restored with their original keys, values, optional-field absence and nullability. The sole same-schema override is `users[1].lastExportedAt = Date.parse(envelope.exportedAt)`. Do not rewrite updatedAt or add an import marker.
+Use the existing eleven tables at schema 12. No table or index changes; version 12 only repairs rows. Accepted rows are restored with their original keys, values, optional-field absence and nullability. The sole same-schema override is `users[1].lastExportedAt = Date.parse(envelope.exportedAt)`. Do not rewrite updatedAt or add an import marker.
 
 A successful safety export may update the current profile before restore. This becomes the baseline for a later failed attempt. Normal timer recovery after reload is explicitly allowed.
 
@@ -22,7 +22,7 @@ Use existing BackupEnvelope/BackupData/BackupFile models for export. A plaintext
 
 ## Envelope
 
-Exact marker: `pocket-discipline-backup`. Format version: positive integer, only 1 supported. Schema version: positive integer 1–11 supported by explicit source descriptors/transforms. App version: valid SemVer; compare numeric components and prerelease precedence, ignoring build metadata. Export time: valid UTC ISO instant compatible with exporter output, not Date.parse alone accepting an impossible calendar date. Encryption flag: actual boolean.
+Exact marker: `pocket-discipline-backup`. Format version: positive integer, only 1 supported. Schema version: positive integer 1–12 supported by explicit source descriptors/transforms. App version: valid SemVer; compare numeric components and prerelease precedence, ignoring build metadata. Export time: valid UTC ISO instant compatible with exporter output, not Date.parse alone accepting an impossible calendar date. Encryption flag: actual boolean.
 
 Newer format/schema/app → update-required. Recognised encrypted header → the encryption block is checked and the file stays locked until its passphrase is given, before requiring data, as reader rules 5–9 of [spec 016's encrypted file contract](../016-backup-encryption/contracts/encrypted-backup-file.md) say; the decrypted data then goes through the table validation below. Unknown envelope keys are not evidence of support: plaintext keys follow format 1; encrypted files allow only the keys that contract names.
 
@@ -46,12 +46,12 @@ Table set must exactly match DbService.tables. Explicit descriptor coverage test
 
 All required timestamp numbers must be finite and representable valid dates; preserve supported historical epoch values and future dates. Do not invent chronology constraints or form-length maxima that existing imports/exports do not require. Duplicate row keys and duplicate nested difficulty ids are invalid. Disallow unknown fields once the persisted allowlist audit is complete; preserve every allowed legacy optional field instead of stripping it.
 
-Money validation includes every schema money field and every nested difficulty reward. Version-9 rounding can legitimately produce zero from an older positive fractional amount, so those nominal fields accept stored zero even though today's creation forms require at least one. Rates introduced in version 11 remain positive. Old schemas may contain finite fractional money; only the version-9 transform normalizes them. Reject non-money/type corruption before transformation rather than relying on permissive old migration code to repair it.
+Money validation includes every schema money field and every nested difficulty reward. Version-9 rounding can legitimately produce zero from an older positive fractional amount, so those nominal fields accept stored zero even though today's creation forms require at least one. Rates introduced in version 11 remain positive. Old schemas may contain finite fractional money; only the version-9 transform normalizes them. Before schema 12 a difficulty baseReward or a completion rewardEarned may be negative or null, and only the version-12 transform makes it zero. Reject non-money/type corruption before transformation rather than relying on permissive old migration code to repair it.
 
 ## Relationships
 
-- rewards.categoryId → incoming rewardCategories.id, required.
-- withdrawals.categoryId → incoming rewardCategories.id, required.
+- rewards.categoryId → incoming rewardCategories.id, required from schema 12; an older missing target becomes cat-general.
+- withdrawals.categoryId → incoming rewardCategories.id, required from schema 12; an older missing target becomes cat-general.
 - dailyTaskCompletions.taskId/difficultyId → historical references allowed even when task or difficulty is absent. If a difficulty exists on an unrelated task, that does not repair/change the stored reference.
 - withdrawals.rewardId → optional/null or historical reward reference; missing target allowed.
 - No incoming reference is satisfied by destination-only rows.
@@ -59,7 +59,7 @@ Money validation includes every schema money field and every nested difficulty r
 
 ## Source schemas and transforms
 
-The table-introduction map and complete 1→11 chain are in [research.md](./research.md#4-older-schema-transformations). Pre-v10 dailyTasks lack required sortOrder; pre-v9 money can be fractional; pre-v11 rate table is absent. Other optional fields remain optional when historically absent. Schema-specific descriptors distinguish a legitimately absent future table from a missing required table.
+The table-introduction map and complete 1→12 chain are in [research.md](./research.md#4-older-schema-transformations). Pre-v10 dailyTasks lack required sortOrder; pre-v9 money can be fractional; pre-v11 rate table is absent; pre-v12 category references can dangle and daily-task rewards can be negative or null. Other optional fields remain optional when historically absent. Schema-specific descriptors distinguish a legitimately absent future table from a missing required table.
 
 Prepare a detached copy; validate source, execute adjacent transformations, validate the full result. New ids/default timestamps generated by the historical v2/v8 upgrade semantics are fixed once for the reviewed snapshot. No ready/populate hook runs against the device during preparation.
 
