@@ -75,6 +75,24 @@ describe('RowRepairMigrationService', () => {
     ]);
   });
 
+  it('should bring back the General category when a row needs it', async () => {
+    await db.rewardCategories.delete(FALLBACK_CATEGORY_ID);
+
+    await migrate('withdrawals', [{ id: 'a', categoryId: 'deleted' }]);
+
+    expect(await db.rewardCategories.get(FALLBACK_CATEGORY_ID)).toEqual(
+      INITIAL_REWARD_CATEGORIES.find(({ id }) => id === FALLBACK_CATEGORY_ID),
+    );
+  });
+
+  it('should not add the General category when no row needs it', async () => {
+    await db.rewardCategories.delete(FALLBACK_CATEGORY_ID);
+
+    await migrate('withdrawals', [{ id: 'a', categoryId: 'cat-food' }]);
+
+    expect(await db.rewardCategories.get(FALLBACK_CATEGORY_ID)).toBeUndefined();
+  });
+
   it('should write back only the rows it repairs', async () => {
     const written = vi.fn();
     db.withdrawals.hook('updating', (_changes, id) => {

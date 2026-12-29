@@ -52,9 +52,7 @@ export class BackupSchemaService {
         data['pomodoroRewardRates'] = [];
       },
       11: () => {
-        const categoryIds = new Set(data['rewardCategories'].filter(isRow).map((category) => category['id']));
-        for (const [table, rows] of Object.entries(data))
-          for (const row of rows) if (isRow(row)) this.rowRepair.repairRow(table, row, categoryIds);
+        this.rowRepair.repairTables(data);
       },
     };
     if (!Number.isInteger(from) || from < 1 || from > to)

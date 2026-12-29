@@ -43,9 +43,10 @@ stored backup shape is unchanged. Restore applies these transformations in order
 complete current-schema result before writing any device data. Keep them consistent with the
 database upgrade rules; see spec 015 in `specs/015-data-import/spec.md`.
 
-An export runs the same validation on the file it is about to make, and makes none when a restore would
-refuse it (spec 014, FR-021). So whatever a service can store must pass `BackupValidationService`, or the
-user can no longer back up at all.
+An export runs the same validation on the file it is about to make. When a restore would refuse it, the
+export repairs the stored rows as the version 12 upgrade below does and tries once more, and if that is not
+enough it makes no file (spec 014, FR-021). So whatever a service can store must pass
+`BackupValidationService`, or the user can no longer back up at all.
 
 The version 12 upgrade (`database/row-repair-migration.service.ts`) repairs what older versions could
 store and a restore refuses:
@@ -55,6 +56,10 @@ store and a restore refuses:
 - A `dailyTasks.difficulties[].baseReward` or `dailyTaskCompletions.rewardEarned` that is negative or not a
   number becomes 0. The daily task form accepted such rewards until October 2026. The balance is not changed,
   and a level that pays 0 stays impossible to complete until the task is edited.
+
+The upgrade alone is not enough, which is why an export repairs too: a tab still running the previous version
+is closed by the upgrade, but Dexie reopens the upgraded database for it, and it goes on writing by its old
+rules until it is reloaded.
 
 ### Money
 

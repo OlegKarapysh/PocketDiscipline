@@ -66,6 +66,16 @@ describe('BackupSchemaService', () => {
     expect(source).toEqual(before);
   });
 
+  it('adds the General category to an older backup that has none, once a row is moved to it', () => {
+    const source = backupFixture(11);
+    source.data['rewardCategories'] = [];
+
+    const result = TestBed.inject(BackupSchemaService).upgrade(source.data, 11, 12);
+
+    TestBed.inject(BackupValidationService).validateData(result, 12);
+    expect(result['rewardCategories']).toEqual([expect.objectContaining({ id: 'cat-general', isProtected: true })]);
+  });
+
   it('preserves identity transitions and refuses missing transformations', () => {
     const service = TestBed.inject(BackupSchemaService);
     expect(service.upgrade(backupFixture(6).data, 6, 7)).toEqual(backupFixture(6).data);

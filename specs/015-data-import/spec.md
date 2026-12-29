@@ -54,7 +54,7 @@ After reviewing the incoming file, the user can export the current device's data
 
 1. **Given** a valid selected file, **When** the review is shown, **Then** the page offers "Export current data" and a separate "Download" option before replacement and explains that the resulting file can undo the replacement.
 2. **Given** file sharing is supported, **When** the user takes the safety export, **Then** the existing export behaviour applies, including preparation followed by "Share" when necessary; Download is always available and unsupported sharing falls back to download.
-3. **Given** the share sheet is cancelled or the safety export fails, **When** control returns to the import page, **Then** no replacement starts automatically; cancellation is not an error, other failures are explained, and retry, download or proceeding without a safety backup remains possible.
+3. **Given** the share sheet is cancelled or the safety export fails, **When** control returns to the import page, **Then** no replacement starts automatically; cancellation is not an error, other failures are explained, and retry, download or proceeding without a safety backup remains possible. When the export is refused because this device's own data could not be restored (spec 014, FR-021), only proceeding remains.
 4. **Given** a safety export completes, **When** the import page is shown again, **Then** the selected incoming file is retained and restore still requires its own destructive confirmation.
 5. **Given** a safety export updated the current last-backup time, **When** the subsequent restore fails, **Then** device data remains as it was immediately before replacement, including that successful safety-export timestamp.
 

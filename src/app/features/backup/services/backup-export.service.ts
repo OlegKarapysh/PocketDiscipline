@@ -1,6 +1,7 @@
 import { Service, inject } from '@angular/core';
 import { version } from '../../../../../package.json';
 import { DbService } from '../../../database/db.service';
+import { RowRepairMigrationService } from '../../../database/row-repair-migration.service';
 import { CURRENT_USER_ID } from '../../../core/models/user.model';
 import { toDateKey } from '../../../core/dates/date-key';
 import { BACKUP_FORMAT, BACKUP_FORMAT_VERSION } from '../constants/backup-format.const';
@@ -20,6 +21,7 @@ export class BackupExportService {
   private readonly db = inject(DbService);
   private readonly encryption = inject(BackupEncryptionService);
   private readonly validation = inject(BackupValidationService);
+  private readonly rowRepair = inject(RowRepairMigrationService);
 
   async recordExport(): Promise<void> {
     await this.db.users.update(CURRENT_USER_ID, { lastExportedAt: Date.now() });
@@ -32,8 +34,7 @@ export class BackupExportService {
    */
   async createBackup(protection: BackupProtection): Promise<BackupFile> {
     const now = new Date();
-    const tables = this.db.tables;
-    const rows = await this.db.transaction('r', tables, () => Promise.all(tables.map((table) => table.toArray())));
+    const data = await this.restorableData();
     const header: BackupHeader = {
       format: BACKUP_FORMAT,
       formatVersion: BACKUP_FORMAT_VERSION,
@@ -41,8 +42,6 @@ export class BackupExportService {
       appVersion: version,
       exportedAt: now.toISOString(),
     };
-    const data: BackupData = Object.fromEntries(tables.map((table, index) => [table.name, rows[index]]));
-    this.assertRestorable(data);
     const envelope: BackupEnvelope | EncryptedBackupEnvelope = protection.encrypted
       ? {
           ...header,
@@ -60,18 +59,41 @@ export class BackupExportService {
     });
   }
 
-  // Checks the rows as a restore will read them back, not as they are stored: JSON drops an undefined
-  // field, which is fine, and turns NaN into null, which is not.
-  private assertRestorable(data: BackupData): void {
+  /**
+   * The rows of every table, checked as a restore will check them. When it would refuse them, the damage an
+   * older version of the app can cause is repaired in the database first, and only what is left is refused.
+   */
+  private async restorableData(): Promise<BackupData> {
+    const data = await this.db.transaction('r', this.db.tables, () => this.readTables());
+    if (!this.refusal(data)) return data;
+    const repaired = await this.db.transaction('rw', this.db.tables, async (tx) => {
+      await this.rowRepair.migrate(tx);
+      return this.readTables();
+    });
+    const refusal = this.refusal(repaired);
+    if (!refusal) return repaired;
+    throw new BackupExportError(
+      'not-restorable',
+      `No backup was made, because it could not be restored. ${refusal.message}`,
+    );
+  }
+
+  private async readTables(): Promise<BackupData> {
+    const tables = this.db.tables;
+    const rows = await Promise.all(tables.map((table) => table.toArray()));
+    return Object.fromEntries(tables.map((table, index) => [table.name, rows[index]]));
+  }
+
+  // Why a restore would refuse the data, if it would. Checks the rows as they will be read back, not as they
+  // are stored: JSON drops an undefined field, which is fine, and turns NaN into null, which is not.
+  private refusal(data: BackupData): BackupImportError | undefined {
     const written: unknown = JSON.parse(JSON.stringify(data));
     try {
       this.validation.validateData(written, this.db.verno);
+      return undefined;
     } catch (error) {
-      if (!(error instanceof BackupImportError)) throw error;
-      throw new BackupExportError(
-        'not-restorable',
-        `No backup was made, because it could not be restored. ${error.message}`,
-      );
+      if (error instanceof BackupImportError) return error;
+      throw error;
     }
   }
 }

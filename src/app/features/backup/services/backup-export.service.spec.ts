@@ -3,6 +3,8 @@ import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
+import { FALLBACK_CATEGORY_ID } from '../../../core/constants/initial-reward-categories.const';
+import type { Goal } from '../../../core/models/goal.model';
 import type { RewardCategory } from '../../../core/models/reward-category.model';
 import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
 import { BACKUP_FORMAT } from '../constants/backup-format.const';
@@ -201,23 +203,36 @@ describe('BackupExportService', () => {
       ['a plain', { encrypted: false } as const],
       ['an encrypted', { encrypted: true, passphrase } as const],
     ])('is not made as %s file, and the message names the damaged value', async (_kind, protection) => {
-      await db.withdrawals.add({
-        id: 'withdrawal',
-        amount: 10,
-        title: 'Tea',
-        categoryId: 'deleted',
-        date: '2026-01-01',
-        timestamp: 2,
-      });
+      await db.goals.put({ ...(fixtures['goals'] as Goal), rewardValue: NaN });
 
       const failure = service.createBackup(protection);
 
       await expect(failure).rejects.toMatchObject({
         name: 'BackupExportError',
         code: 'not-restorable',
-        message: expect.stringContaining('withdrawals[0].categoryId') as string,
+        message: expect.stringContaining('goals[0].rewardValue') as string,
       });
-      expect(await db.users.get(1)).toEqual(profile);
+    });
+
+    // A tab still running the version before the upgrade goes on writing to the upgraded database.
+    it('is repaired first when an older version of the app stored the row after the upgrade', async () => {
+      await db.rewardCategories.put(fixtures['rewardCategories'] as RewardCategory);
+      await db.withdrawals.put({ ...(fixtures['withdrawals'] as WithdrawalRecord), categoryId: 'deleted' });
+
+      const { envelope } = await contents();
+
+      expect(envelope.data['withdrawals'][0]).toHaveProperty('categoryId', FALLBACK_CATEGORY_ID);
+      expect(envelope.data['withdrawals']).toEqual(await db.withdrawals.toArray());
+      expect(envelope.data['users']).toEqual([profile]);
+    });
+
+    it('is repaired first when the General category itself is missing', async () => {
+      await db.withdrawals.put({ ...(fixtures['withdrawals'] as WithdrawalRecord), categoryId: FALLBACK_CATEGORY_ID });
+
+      const { envelope } = await contents();
+
+      expect(envelope.data['rewardCategories']).toEqual([expect.objectContaining({ id: FALLBACK_CATEGORY_ID })]);
+      expect(envelope.data['rewardCategories']).toEqual(await db.rewardCategories.toArray());
     });
 
     it('is told by the file, not the stored row: an undefined field is left out of the file', async () => {

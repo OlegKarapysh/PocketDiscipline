@@ -67,7 +67,7 @@ Next to the export button, Settings tells the user when they last backed up: "La
 - **Empty or freshly purged database**: Export still works and produces a valid file containing every table, empty ones as empty lists.
 - **Large history**: Years of history (tens of thousands of rows) still export without the app freezing; a progress state is shown while the file is prepared.
 - **Two exports in the same minute**: Both files get the same name; the receiving app or the browser decides how to handle the clash. Nothing is lost on the device.
-- **Stored data a restore would refuse**: No file is made. A backup that looks fine and fails on the day it is needed is worse than an error today (FR-021).
+- **Stored data a restore would refuse**: What an older app version could have caused is repaired and the export goes on. For anything else no file is made. A backup that looks fine and fails on the day it is needed is worse than an error today (FR-021).
 - **Imported and non-UUID ids**: Rows written by the jar import or the Telegram scores import keep their ids exactly as stored.
 - **Clock set wrongly**: The file name and the last-backup line use the device clock as it is; a backup "in the future" shows as "today".
 - **Previous backup time inside the file**: The file is taken before the new backup time is recorded, so the profile row inside it carries the time of the backup before it. What import does with that value is spec 015's concern.
@@ -94,7 +94,7 @@ Next to the export button, Settings tells the user when they last backed up: "La
 - **FR-006**: While an export is in progress, the action MUST show that it is working and MUST NOT start a second export.
 - **FR-007**: Export MUST work with no network connection.
 - **FR-008**: An automated check MUST fail when the database has a table that the export does not include.
-- **FR-021**: Before a file is made, the export MUST check its data with the validation a restore applies (spec 015), encrypted or not. When a restore would refuse it, the export MUST make no file, MUST NOT record a backup, and MUST say which stored value is damaged (added 2026-12-29).
+- **FR-021**: Before a file is made, the export MUST check its data with the validation a restore applies (spec 015), encrypted or not. When a restore would refuse it, the export MUST first repair in the database the damage that older app versions could cause (`docs/schema.md`, version 12) and check again. When a restore would still refuse it, the export MUST make no file, MUST NOT record a backup, and MUST say which stored value is damaged (added 2026-12-29).
 
 **File format**
 

@@ -48,7 +48,7 @@
 | 8 → 9 | Round all present money fields, nested difficulty rewards included, using Math.round(value) or 0 to normalize negative zero. |
 | 9 → 10 | Assign sortOrder in IndexedDB primary-key order, independent of file order. |
 | 10 → 11 | Add pomodoroRewardRates = []; missing rates use defaults. |
-| 11 → 12 | Move rewards and withdrawals of a missing category to cat-general; make negative or null difficulty baseReward and completion rewardEarned zero. |
+| 11 → 12 | Move rewards and withdrawals of a missing category to cat-general; add cat-general if a row needs it and it is missing; make negative or null difficulty baseReward and completion rewardEarned zero. |
 
 Validate source rows before transforming and current rows afterwards. A missing transform is an unsupported-version error. Generate seeded ids/timestamps once during preparation, retain that exact prepared snapshot through review and retries, and regenerate only on new file selection. These old-schema upgrade additions are disclosed in preview; same-schema restore never seeds.
 
