@@ -169,7 +169,8 @@ test.describe('Pomodoro on a phone', () => {
   }
 
   test('should count down inside a ring that fits the longest time and the first screen', async ({ page }) => {
-    await page.clock.install({ time: new Date(2026, 9, 30, 10) });
+    // A running clock would leave these exact times on screen for only a second.
+    await page.clock.setFixedTime(new Date(2026, 9, 30, 10));
     await page.goto('pomodoro');
     const start = page.getByRole('button', { name: /^Start/ });
     await expect(start).toBeEnabled();
@@ -190,7 +191,7 @@ test.describe('Pomodoro on a phone', () => {
     const corner = Math.hypot(time.width / 2, time.height / 2);
     expect(corner).toBeLessThan(circle.width / 2 - 8);
 
-    await page.clock.fastForward('30:00');
+    await page.clock.setFixedTime(new Date(2026, 9, 30, 10, 30));
     await expect(ring).toHaveText('90:00');
     await expect(ring.locator('mat-progress-spinner')).toHaveAttribute('aria-valuenow', '75');
   });
