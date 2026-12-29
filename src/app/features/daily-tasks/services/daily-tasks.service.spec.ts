@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { DailyTasksService } from './daily-tasks.service';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
+import { LedgerSource } from '../../../core/models/ledger-source.enum';
 import { CURRENT_USER_ID } from '../../../core/models/user.model';
 import type { DailyTask } from '../../../core/models/daily-task.model';
 import type { DailyTaskDifficulty } from '../../../core/models/daily-task-difficulty.model';
@@ -645,5 +646,23 @@ describe('DailyTasksService', () => {
       expect(await db.dailyTaskCompletions.toArray()).toEqual([completion]);
       expect(await balance()).toBe(INITIAL_BALANCE);
     });
+  });
+
+  it('should trace the reward to the completion it paid', async () => {
+    await service.createTask('Morning run', [easy, hard]);
+    const [task] = await db.dailyTasks.toArray();
+
+    await service.completeTask(task, hard);
+
+    const [completion] = await db.dailyTaskCompletions.toArray();
+    expect(await db.ledger.toArray()).toEqual([
+      expect.objectContaining({
+        source: LedgerSource.DAILY_TASK,
+        sourceId: completion.id,
+        title: 'Morning run (Hard)',
+        amount: 300,
+        date: '2026-10-29',
+      }),
+    ]);
   });
 });

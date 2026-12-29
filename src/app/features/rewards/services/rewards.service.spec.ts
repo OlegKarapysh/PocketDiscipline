@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ERROR_TYPE_LOCKED, RewardsService } from './rewards.service';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
+import { LedgerSource } from '../../../core/models/ledger-source.enum';
 import { CURRENT_USER_ID } from '../../../core/models/user.model';
 import type { RewardItem } from '../../../core/models/reward.model';
 import {
@@ -307,5 +308,19 @@ describe('RewardsService', () => {
     expect(await balance()).toBe(3000);
     expect(await db.withdrawals.count()).toBe(0);
     expect(await db.rewards.get('rew-1')).toEqual(mockReward);
+  });
+
+  it('should trace a claim to the withdrawal it recorded', async () => {
+    const withdrawal = await service.claimReward(mockRepeatableReward);
+
+    expect(await db.ledger.toArray()).toEqual([
+      expect.objectContaining({
+        source: LedgerSource.WITHDRAWAL,
+        sourceId: withdrawal.id,
+        title: 'Claimed: Specialty Coffee',
+        amount: -80,
+        date: '2026-09-10',
+      }),
+    ]);
   });
 });

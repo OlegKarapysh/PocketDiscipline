@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { DailyScoresService } from './daily-scores.service';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
+import { LedgerSource } from '../../../core/models/ledger-source.enum';
 import type { DailyScore } from '../../../core/models/daily-score.model';
 import { CURRENT_USER_ID } from '../../../core/models/user.model';
 
@@ -189,5 +190,23 @@ describe('DailyScoresService', () => {
       expect(await db.dailyScores.get(TODAY)).toEqual(alreadySaved);
       expect(await balance()).toBe(1000);
     });
+  });
+
+  it('should trace the reward to the day of the score, and nothing for a score that earned none', async () => {
+    await service.saveTodayScore(8);
+    expect(await db.ledger.count()).toBe(0);
+
+    vi.setSystemTime(new Date(2026, 7, 29, 12));
+    await service.saveTodayScore(10);
+
+    expect(await db.ledger.toArray()).toEqual([
+      expect.objectContaining({
+        source: LedgerSource.DAILY_SCORE,
+        sourceId: '2026-08-29',
+        title: 'Score 10/10',
+        amount: 500,
+        date: '2026-08-29',
+      }),
+    ]);
   });
 });
