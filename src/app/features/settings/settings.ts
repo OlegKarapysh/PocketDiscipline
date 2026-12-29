@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import type { Observable } from 'rxjs';
-import { EMPTY, catchError, filter, from, map, switchMap } from 'rxjs';
+import { EMPTY, catchError, filter, from, map, of, switchMap } from 'rxjs';
 import { Amount } from '../../shared/components/amount/amount';
 import { ListRow } from '../../shared/components/list-row/list-row';
 import { PageHeader } from '../../shared/components/page-header/page-header';
@@ -60,22 +60,28 @@ export class Settings {
     from(this.rewardRates.rates$).pipe(
       catchError(() => {
         this.snackBar.show(LOAD_REWARDS_FAILED);
-        return EMPTY;
+        return of(undefined);
       }),
     ),
   );
 
   editPomodoroRewards(): void {
-    const rewards = this.pomodoroRewards();
-    // Without the stored rates there is nothing safe to edit: saving would overwrite them.
-    if (!rewards) {
-      this.snackBar.show(LOAD_REWARDS_FAILED);
-      return;
-    }
-    this.dialog.open<PomodoroRewardsDialog, PomodoroRewardRates>(PomodoroRewardsDialog, {
-      data: rewards,
-      width: '400px',
-    });
+    // Read on the tap: the row may still be waiting for the rates, or have lost them to a failed read.
+    from(this.rewardRates.getRates())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rates) => {
+          // A double tap reads twice, and by the second answer the dialog is open.
+          if (this.dialog.openDialogs.length > 0) return;
+          this.dialog.open<PomodoroRewardsDialog, PomodoroRewardRates>(PomodoroRewardsDialog, {
+            data: rates,
+            width: '400px',
+          });
+        },
+        error: () => {
+          this.snackBar.show(LOAD_REWARDS_FAILED);
+        },
+      });
   }
 
   setUpBalance(): void {
@@ -89,32 +95,7 @@ export class Settings {
           this.confirmService
             .ask({
               title: 'Set up balance',
-              message:
-                `Your balance changes from ${MONEY_FORMAT.format(current)} ₴ to ${MONEY_FORMAT.format(amount)} ₴. ` +
-                'You can set up the balance only once, until you delete all data.',
-              confirmText: 'Set balance',
-              cancelText: 'Cancel',
-            })
-            .pipe(map(() => amount)),
-        ),
-        switchMap((amount) => from(this.userService.setUpBalance(amount)).pipe(map(() => amount))),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (amount) => {
-          this.snackBar.show(`Balance set to ${MONEY_FORMAT.format(amount)} ₴.`);
-        },
-        error: (e: unknown) => {
-          this.snackBar.error(e, 'Failed to set up the balance.');
-        },
-      });
-  }
-
-  confirmPurge(): void {
-    this.confirmService
-      .ask({
-        title: 'Delete all data',
-        message: 'This permanently deletes all your data and restores the defaults. It cannot be undone.',
+              message: 'This permanently deletes all your data and restores the defaults. It cannot be undone.',
         confirmText: 'Delete',
         cancelText: 'Cancel',
         isDestructive: true,

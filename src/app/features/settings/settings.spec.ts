@@ -26,6 +26,8 @@ describe('Settings', () => {
   let rates$: Subject<PomodoroRewardRates>;
   let setUpBalanceMock: ReturnType<typeof vi.fn>;
   let openDialogMock: ReturnType<typeof vi.fn>;
+  let openDialogs: unknown[];
+  let getRatesMock: ReturnType<typeof vi.fn<() => Promise<PomodoroRewardRates>>>;
 
   const element = () => fixture.nativeElement as HTMLElement;
   const button = (label: string) =>
@@ -38,7 +40,9 @@ describe('Settings', () => {
     user$ = new BehaviorSubject<User>({ id: 1, name: 'Current', balance: 1200, createdAt: 0, updatedAt: 0 });
     setUpBalanceMock = vi.fn().mockResolvedValue(undefined);
     openDialogMock = vi.fn();
+    openDialogs = [];
     rates$ = new Subject<PomodoroRewardRates>();
+    getRatesMock = vi.fn<() => Promise<PomodoroRewardRates>>();
 
     await TestBed.configureTestingModule({
       imports: [Settings],
@@ -47,9 +51,9 @@ describe('Settings', () => {
         { provide: ConfirmService, useValue: { ask: askMock } },
         { provide: DatabasePurgeService, useValue: { purge: purgeMock } },
         { provide: SnackBarService, useValue: snackBarMock },
-        { provide: PomodoroRewardRateService, useValue: { rates$, saveRates: vi.fn() } },
+        { provide: PomodoroRewardRateService, useValue: { rates$, getRates: getRatesMock } },
         { provide: UserService, useValue: { user$, setUpBalance: setUpBalanceMock } },
-        { provide: MatDialog, useValue: { open: openDialogMock } },
+        { provide: MatDialog, useValue: { open: openDialogMock, openDialogs } },
       ],
     }).compileComponents();
 
@@ -92,24 +96,46 @@ describe('Settings', () => {
       expect(row().textContent).toMatch(/Work\s+90\s*₴\s+·\s+Study\s+1\s500\s*₴/);
     });
 
-    it('should open the dialog with the stored rates', async () => {
-      rates$.next(rates);
-      await fixture.whenStable();
+    it('should open the dialog with the stored rates, also before the row shows them', async () => {
+      getRatesMock.mockResolvedValue(rates);
 
       row().click();
+      await fixture.whenStable();
 
       expect(openDialogMock).toHaveBeenCalledWith(PomodoroRewardsDialog, expect.objectContaining({ data: rates }));
+      expect(snackBarMock.show).not.toHaveBeenCalled();
+    });
+
+    it('should open one dialog on a double tap', async () => {
+      getRatesMock.mockResolvedValue(rates);
+      openDialogMock.mockImplementation(() => openDialogs.push({}));
+
+      row().click();
+      row().click();
+      await fixture.whenStable();
+
+      expect(openDialogMock).toHaveBeenCalledTimes(1);
     });
 
     it('should say so, and open nothing to save over the real rates, when they cannot be read', async () => {
-      rates$.error(new Error('IndexedDB is gone'));
-      await fixture.whenStable();
-      expect(snackBarMock.show).toHaveBeenCalledWith('Could not load your pomodoro rewards.');
+      getRatesMock.mockRejectedValue(new Error('IndexedDB is gone'));
 
       row().click();
+      await fixture.whenStable();
 
       expect(openDialogMock).not.toHaveBeenCalled();
-      expect(snackBarMock.show).toHaveBeenCalledTimes(2);
+      expect(snackBarMock.show).toHaveBeenCalledWith('Could not load your pomodoro rewards.');
+    });
+
+    it('should stop showing rates it can no longer read', async () => {
+      rates$.next(rates);
+      await fixture.whenStable();
+
+      rates$.error(new Error('IndexedDB is gone'));
+      await fixture.whenStable();
+
+      expect(row().textContent).not.toContain('₴');
+      expect(snackBarMock.show).toHaveBeenCalledWith('Could not load your pomodoro rewards.');
     });
   });
 
