@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { WithdrawalService } from './withdrawal.service';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
+import { LedgerSource } from '../../../core/models/ledger-source.enum';
 import { CURRENT_USER_ID } from '../../../core/models/user.model';
 import type { User } from '../../../core/models/user.model';
 import type { WithdrawalRecord } from '../../../core/models/withdrawal.model';
@@ -419,5 +420,18 @@ describe('WithdrawalService', () => {
     await db.withdrawals.clear();
 
     expect(await service.getLastCategoryId()).toBeUndefined();
+  });
+
+  it('should trace a withdrawal and its refund, both on the day of the withdrawal', async () => {
+    const { id } = await service.withdraw({ amount: 40, title: 'Tea', categoryId: 'cat-food' });
+    const { date } = (await db.withdrawals.get(id)) ?? {};
+    vi.setSystemTime(new Date(2027, 0, 1, 12));
+    await service.revertWithdrawal(id);
+
+    const traced = { source: LedgerSource.WITHDRAWAL, sourceId: id, title: 'Tea', date };
+    expect(await db.ledger.toArray()).toEqual([
+      expect.objectContaining({ ...traced, amount: -40 }),
+      expect.objectContaining({ ...traced, amount: 40, timestamp: Date.now() }),
+    ]);
   });
 });

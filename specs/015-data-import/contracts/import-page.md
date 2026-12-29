@@ -44,7 +44,7 @@ Native sharing cancellation is silent; non-cancellation failure offers Download.
 Register real route/states in e2e/src/layout-audit.spec.ts:
 
 - picker / no file;
-- complete preview, all eleven table kinds, large balances, long filename;
+- complete preview, all twelve table kinds, large balances, long filename;
 - checking and replacing states (browser response delay, not app flags);
 - long validation failure;
 - safety export preparing / ready-to-share;

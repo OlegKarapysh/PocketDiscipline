@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PomodoroStorageService } from './pomodoro-storage.service';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
+import { toDateKey } from '../../../core/dates/date-key';
+import { LedgerSource } from '../../../core/models/ledger-source.enum';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
 import { EngagementType } from '../../../core/models/engagement-type.enum';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
@@ -119,6 +121,23 @@ describe('PomodoroStorageService', () => {
         expect.objectContaining({ status: PomodoroSessionStatus.COMPLETED, rewardEarned: 25 }),
       );
       expect(await balance()).toBe(INITIAL_BALANCE + 25);
+    });
+
+    it('should trace the reward to the session', async () => {
+      await db.pomodoroSessions.add(session());
+
+      await service.completeSession('session-123', 25);
+
+      const endTime = (await storedSession())?.endTime ?? 0;
+      expect(await db.ledger.toArray()).toEqual([
+        expect.objectContaining({
+          source: LedgerSource.POMODORO,
+          sourceId: 'session-123',
+          title: 'Work session, 25 min',
+          amount: 25,
+          date: toDateKey(new Date(endTime)),
+        }),
+      ]);
     });
 
     it('should credit the reward once when the session is completed twice at the same time', async () => {

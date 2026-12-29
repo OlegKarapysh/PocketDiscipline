@@ -1,6 +1,7 @@
 import { Service, inject } from '@angular/core';
 import { DbService } from '../../../database/db.service';
 import { UserService } from '../../../core/services/user.service';
+import { dailyTaskOrigin } from '../../../core/ledger/ledger-origin';
 import type { DailyTask } from '../../../core/models/daily-task.model';
 import type { DailyTaskDifficulty } from '../../../core/models/daily-task-difficulty.model';
 import type { DailyTaskCompletion } from '../../../core/models/daily-task-completion.model';
@@ -157,7 +158,8 @@ export class DailyTasksService {
     const now = Date.now();
     const todayStr = toDateKey(new Date(now));
 
-    return this.db.transaction('rw', this.db.dailyTasks, this.db.users, this.db.dailyTaskCompletions, async () => {
+    const tables = [this.db.dailyTasks, this.db.dailyTaskCompletions, this.db.users, this.db.ledger];
+    return this.db.transaction('rw', tables, async () => {
       // The stored row, not the rendered one: another tab may have edited or deleted the task since.
       const freshTask = await this.db.dailyTasks.get(task.id);
       if (!freshTask) {
@@ -181,16 +183,17 @@ export class DailyTasksService {
         streak: newStreak,
       });
 
-      await this.db.dailyTaskCompletions.add({
+      const completion: DailyTaskCompletion = {
         id: crypto.randomUUID(),
         taskId: freshTask.id,
         date: todayStr,
         difficultyId: difficulty.id,
         rewardEarned: finalReward,
         completedAt: now,
-      });
+      };
+      await this.db.dailyTaskCompletions.add(completion);
 
-      await this.userService.addBalance(finalReward);
+      await this.userService.addBalance(finalReward, dailyTaskOrigin(completion, freshTask));
       return finalReward;
     });
   }

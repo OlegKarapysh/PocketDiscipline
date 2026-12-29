@@ -125,7 +125,8 @@ async function seed(page: Page): Promise<void> {
   await page.clock.setFixedTime(NOW);
   await page.goto('dashboard');
   await expect(page.locator('app-balance-widget')).toBeVisible();
-  await putRows(page, { users: [userRow(0)], ...ROWS });
+  // A balance that no entry explains makes the app fill the ledger, which the chart reads, from these rows.
+  await putRows(page, { users: [userRow(1)], ...ROWS });
 }
 
 test.describe('Chart tooltip on a phone-width screen', () => {

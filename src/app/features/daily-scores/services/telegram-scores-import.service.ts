@@ -1,7 +1,9 @@
 import { Service, inject } from '@angular/core';
 import type { DailyScore } from '../../../core/models/daily-score.model';
 import { addDays } from '../../../core/dates/date-key';
+import { LEDGER_ADJUSTMENT_TITLE } from '../../../core/ledger/ledger-adjustment-title.const';
 import { DbService } from '../../../database/db.service';
+import { LedgerReconciliationService } from '../../../database/ledger-reconciliation.service';
 import { SCORE_GOOD } from '../constants/daily-score-reward.const';
 import type { TelegramExportParseResult } from '../models/telegram-export-parse-result.model';
 import type { TelegramImportPreview } from '../models/telegram-import-preview.model';
@@ -11,6 +13,7 @@ import { DailyScoreRewardService } from './daily-score-reward.service';
 @Service()
 export class TelegramScoresImportService {
   private readonly db = inject(DbService);
+  private readonly ledgerReconciliation = inject(LedgerReconciliationService);
   private readonly scoreReward = inject(DailyScoreRewardService);
 
   async preview(parsed: TelegramExportParseResult): Promise<TelegramImportPreview> {
@@ -46,11 +49,12 @@ export class TelegramScoresImportService {
   }
 
   async import(parsed: TelegramExportParseResult): Promise<TelegramImportResult> {
-    return this.db.transaction('rw', [this.db.dailyScores], async () => {
+    return this.db.transaction('rw', this.db.tables, async (tx) => {
       const existing = await this.db.dailyScores.toArray();
       const plan = this.planImport(parsed, existing);
 
       await this.db.dailyScores.bulkPut(plan.rowsToWrite);
+      await this.ledgerReconciliation.reconcile(tx, LEDGER_ADJUSTMENT_TITLE.IMPORT);
 
       return {
         imported: parsed.scores.length,

@@ -4,6 +4,7 @@ import type { DailyScore } from '../../../core/models/daily-score.model';
 import type { Observable } from 'rxjs';
 import { from, of } from 'rxjs';
 import { UserService } from '../../../core/services/user.service';
+import { dailyScoreOrigin } from '../../../core/ledger/ledger-origin';
 import { addDays, toDateKey } from '../../../core/dates/date-key';
 import { getPresetDateRange } from '../../../shared/components/period-filter/preset-date-range';
 import { DailyScoreRewardService } from './daily-score-reward.service';
@@ -51,11 +52,11 @@ export class DailyScoresService {
       createdAt: Date.now(),
     };
 
-    await this.db.transaction('rw', this.db.dailyScores, this.db.users, async () => {
+    await this.db.transaction('rw', this.db.dailyScores, this.db.users, this.db.ledger, async () => {
       await this.db.dailyScores.add(newScore);
 
       if (rewardEarned > 0) {
-        await this.userService.addBalance(rewardEarned);
+        await this.userService.addBalance(rewardEarned, dailyScoreOrigin(newScore));
       }
     });
 

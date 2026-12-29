@@ -140,7 +140,8 @@ test.describe('Dashboard chart where DST starts at midnight', () => {
     await page.goto('dashboard');
     await expect(page.locator('app-stat-card').first()).toBeVisible();
     await putRows(page, {
-      users: [userRow(0)],
+      // A balance that no entry explains makes the app fill the ledger, which the chart reads.
+      users: [userRow(1)],
       dailyTaskCompletions: [
         {
           id: 'completion-today',

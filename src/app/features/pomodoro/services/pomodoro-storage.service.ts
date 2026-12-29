@@ -2,6 +2,7 @@ import { Service, inject } from '@angular/core';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
 import { UserService } from '../../../core/services/user.service';
+import { pomodoroOrigin } from '../../../core/ledger/ledger-origin';
 import { DbService } from '../../../database/db.service';
 
 @Service()
@@ -31,17 +32,18 @@ export class PomodoroStorageService {
   }
 
   async completeSession(id: string, rewardEarned: number, canMutate: () => boolean = () => true): Promise<boolean> {
-    return await this.db.transaction('rw', this.db.pomodoroSessions, this.db.users, async () => {
+    return await this.db.transaction('rw', this.db.pomodoroSessions, this.db.users, this.db.ledger, async () => {
       if (!canMutate()) return false;
       const session = await this.db.pomodoroSessions.get(id);
       if (!canMutate() || session?.status !== PomodoroSessionStatus.ACTIVE) return false;
 
+      const endTime = Date.now();
       await this.db.pomodoroSessions.update(id, {
         status: PomodoroSessionStatus.COMPLETED,
-        endTime: Date.now(),
+        endTime,
         rewardEarned,
       });
-      await this.userService.addBalance(rewardEarned);
+      await this.userService.addBalance(rewardEarned, pomodoroOrigin({ ...session, endTime }));
       return true;
     });
   }

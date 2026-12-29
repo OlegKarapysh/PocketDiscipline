@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
 import { backupFixture } from '../testing/backup.fixture';
@@ -177,6 +177,8 @@ describe('BackupImportService', () => {
     });
 
     it('upgrades an older encrypted backup exactly as its plain twin', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      onTestFinished(() => void vi.useRealTimers());
       const unlocked = await TestBed.inject(BackupImportService).unlock(await lock(backupFixture(10)), passphrase);
       expect(unlocked.transformed).toBe(true);
       expect(unlocked).toEqual(await preparePlain(file(backupFixture(10))));

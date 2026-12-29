@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firstValueFrom } from 'rxjs';
 import { DashboardEarningsService } from './dashboard-earnings.service';
 import type { DbService } from '../../../database/db.service';
+import { LedgerReconciliationService } from '../../../database/ledger-reconciliation.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
 import type { Goal } from '../../../core/models/goal.model';
 import { GOAL_STATUS } from '../../../core/models/goal.model';
@@ -10,6 +11,9 @@ import { EngagementType } from '../../../core/models/engagement-type.enum';
 import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
 import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
 import type { DailyScore } from '../../../core/models/daily-score.model';
+import { LedgerSource } from '../../../core/models/ledger-source.enum';
+import { CURRENT_USER_ID } from '../../../core/models/user.model';
+import { UserService } from '../../../core/services/user.service';
 import { TaskService } from '../../tasks/services/task.service';
 import type { DailyTaskCompletion } from '../../../core/models/daily-task-completion.model';
 
@@ -65,6 +69,19 @@ describe('DashboardEarningsService', () => {
     await db.pomodoroSessions.bulkAdd(sessions);
   };
 
+  // The cases store the rows an earning leaves and fill the ledger from them, as the version 13 upgrade does:
+  // the figures must be the ones that used to be added up from those rows.
+  const fillLedger = () =>
+    db.transaction('rw', db.tables, (tx) => TestBed.inject(LedgerReconciliationService).reconcile(tx, 'Upgrade'));
+  const dailyEarnings = async (startDate: string, endDate: string) => {
+    await fillLedger();
+    return firstValueFrom(service.getDailyEarnings(startDate, endDate));
+  };
+  const monthlySummary = async (year: number, month: number) => {
+    await fillLedger();
+    return firstValueFrom(service.getMonthlyEarningsSummary(year, month));
+  };
+
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     db = await openEmptyDb();
@@ -95,7 +112,7 @@ describe('DashboardEarningsService', () => {
 
   describe('getDailyEarnings', () => {
     it('should aggregate earnings across sources for each day in range', async () => {
-      const records = await firstValueFrom(service.getDailyEarnings('2026-09-01', '2026-09-02'));
+      const records = await dailyEarnings('2026-09-01', '2026-09-02');
 
       expect(records).toEqual([
         {
@@ -139,8 +156,23 @@ describe('DashboardEarningsService', () => {
       expect((await monthly()).totalEarned).toBe(0);
     });
 
+    it('should leave out withdrawals, the balance setup and adjustments', async () => {
+      const users = TestBed.inject(UserService);
+      vi.setSystemTime(new Date(2026, 9, 1, 12));
+      const origin = { sourceId: 'x', title: 'Something', date: '2026-10-01' };
+      await users.setUpBalance(5000);
+      await users.addBalance(40, { ...origin, source: LedgerSource.GOAL });
+      await users.spend(1000, { ...origin, source: LedgerSource.WITHDRAWAL });
+      await db.users.update(CURRENT_USER_ID, { balance: 9999 });
+
+      const [day] = await dailyEarnings('2026-10-01', '2026-10-01');
+
+      expect(await db.ledger.filter((entry) => entry.source === LedgerSource.ADJUSTMENT).count()).toBe(1);
+      expect(day.totalEarned).toBe(40);
+    });
+
     it('should leave out activity on days outside the range', async () => {
-      const records = await firstValueFrom(service.getDailyEarnings('2026-09-02', '2026-09-02'));
+      const records = await dailyEarnings('2026-09-02', '2026-09-02');
 
       expect(records).toEqual([
         {
@@ -179,7 +211,7 @@ describe('DashboardEarningsService', () => {
         session('after', end + 1),
       ]);
 
-      const records = await firstValueFrom(service.getDailyEarnings('2026-09-01', '2026-09-02'));
+      const records = await dailyEarnings('2026-09-01', '2026-09-02');
 
       expect(records.map((r) => [r.date, r.goalsEarned, r.pomodoroEarned])).toEqual([
         ['2026-09-01', 10, 1],
@@ -190,13 +222,13 @@ describe('DashboardEarningsService', () => {
     it('should not credit a goal that is no longer completed', async () => {
       await db.goals.update('g1', { status: GOAL_STATUS.ACTIVE });
 
-      const records = await firstValueFrom(service.getDailyEarnings('2026-09-01', '2026-09-02'));
+      const records = await dailyEarnings('2026-09-01', '2026-09-02');
 
       expect(records.find((r) => r.date === '2026-09-02')?.goalsEarned).toBe(0);
     });
 
     it('should return zero earnings for days with no activity', async () => {
-      const records = await firstValueFrom(service.getDailyEarnings('2026-08-20', '2026-08-22'));
+      const records = await dailyEarnings('2026-08-20', '2026-08-22');
 
       expect(records.length).toBe(3);
       for (const record of records) {
@@ -209,12 +241,12 @@ describe('DashboardEarningsService', () => {
     });
 
     it('should return empty array when startDate > endDate', async () => {
-      const records = await firstValueFrom(service.getDailyEarnings('2026-09-10', '2026-09-01'));
+      const records = await dailyEarnings('2026-09-10', '2026-09-01');
       expect(records).toEqual([]);
     });
 
     it('should build a record for every day of a range longer than 90 days', async () => {
-      const records = await firstValueFrom(service.getDailyEarnings('2026-01-01', '2026-12-31'));
+      const records = await dailyEarnings('2026-01-01', '2026-12-31');
       expect(records.length).toBe(365);
       expect(records.at(-1)?.date).toBe('2026-12-31');
     });
@@ -241,7 +273,7 @@ describe('DashboardEarningsService', () => {
         },
       ]);
 
-      const records = await firstValueFrom(service.getDailyEarnings('2026-09-01', '2026-09-02'));
+      const records = await dailyEarnings('2026-09-01', '2026-09-02');
       const day1 = records.find((r) => r.date === '2026-09-01');
       expect(day1?.pomodoroEarned).toBe(0);
       expect(day1?.goalsEarned).toBe(0);
@@ -260,7 +292,7 @@ describe('DashboardEarningsService', () => {
         },
       ]);
 
-      const records = await firstValueFrom(service.getDailyEarnings('2026-09-01', '2026-09-02'));
+      const records = await dailyEarnings('2026-09-01', '2026-09-02');
 
       expect(records.find((r) => r.date === '2026-09-01')?.pomodoroEarned).toBe(300);
     });
@@ -278,7 +310,7 @@ describe('DashboardEarningsService', () => {
         },
       ]);
 
-      const records = await firstValueFrom(service.getDailyEarnings('2026-09-01', '2026-09-02'));
+      const records = await dailyEarnings('2026-09-01', '2026-09-02');
 
       expect(records.reduce((sum, r) => sum + r.pomodoroEarned, 0)).toBe(0);
     });
@@ -298,23 +330,21 @@ describe('DashboardEarningsService', () => {
         session('p6', PomodoroSessionStatus.ACTIVE),
       ]);
 
-      const records = await firstValueFrom(service.getDailyEarnings('2026-09-01', '2026-09-02'));
+      const records = await dailyEarnings('2026-09-01', '2026-09-02');
 
       expect(records.reduce((sum, r) => sum + r.pomodoroEarned, 0)).toBe(0);
     });
 
     it('should fail rather than report zero earnings when the database cannot be read', async () => {
-      vi.spyOn(db.dailyScores, 'where').mockImplementation(() => {
+      vi.spyOn(db.ledger, 'where').mockImplementation(() => {
         throw new Error('IndexedDB is gone');
       });
 
-      await expect(firstValueFrom(service.getDailyEarnings('2026-09-01', '2026-09-02'))).rejects.toThrow(
-        'IndexedDB is gone',
-      );
+      await expect(dailyEarnings('2026-09-01', '2026-09-02')).rejects.toThrow('IndexedDB is gone');
     });
 
     it('should return empty array for invalid date strings', async () => {
-      const records = await firstValueFrom(service.getDailyEarnings('invalid-date', '2026-09-02'));
+      const records = await dailyEarnings('invalid-date', '2026-09-02');
       expect(records).toEqual([]);
     });
   });
@@ -342,7 +372,7 @@ describe('DashboardEarningsService', () => {
       vi.setSystemTime(new Date(2026, 8, 10, 12));
       await db.goals.add(completedGoal('g-now', new Date(2026, 8, 1, 12), 31_000));
 
-      const summary = await firstValueFrom(service.getMonthlyEarningsSummary(2026, 9));
+      const summary = await monthlySummary(2026, 9);
 
       expect(summary.isCurrentMonth).toBe(true);
       expect(summary.daysCount).toBe(10);
@@ -352,7 +382,7 @@ describe('DashboardEarningsService', () => {
     it('should not take the same month of another year for the current one', async () => {
       vi.setSystemTime(new Date(2026, 8, 10, 12));
 
-      const summary = await firstValueFrom(service.getMonthlyEarningsSummary(2025, 9));
+      const summary = await monthlySummary(2025, 9);
 
       expect(summary.isCurrentMonth).toBe(false);
       expect(summary.daysCount).toBe(30);
@@ -365,7 +395,7 @@ describe('DashboardEarningsService', () => {
         completedGoal('g-sep', new Date(2026, 8, 1, 12), 5000),
       ]);
 
-      const summary = await firstValueFrom(service.getMonthlyEarningsSummary(2026, 8));
+      const summary = await monthlySummary(2026, 8);
 
       expect(summary.isCurrentMonth).toBe(false);
       expect(summary.daysCount).toBe(31);
@@ -376,11 +406,11 @@ describe('DashboardEarningsService', () => {
     });
 
     it('should fail rather than report a month without earnings when the database cannot be read', async () => {
-      vi.spyOn(db.dailyScores, 'where').mockImplementation(() => {
+      vi.spyOn(db.ledger, 'where').mockImplementation(() => {
         throw new Error('IndexedDB is gone');
       });
 
-      await expect(firstValueFrom(service.getMonthlyEarningsSummary(2026, 8))).rejects.toThrow('IndexedDB is gone');
+      await expect(monthlySummary(2026, 8)).rejects.toThrow('IndexedDB is gone');
     });
 
     it.each([
@@ -390,7 +420,7 @@ describe('DashboardEarningsService', () => {
       vi.setSystemTime(new Date(2026, 8, 10, 12));
       await db.goals.add(completedGoal('g-1', new Date(2025, month - 1, 31, 12), 3100));
 
-      const summary = await firstValueFrom(service.getMonthlyEarningsSummary(2025, month));
+      const summary = await monthlySummary(2025, month);
 
       expect(summary).toEqual({
         year: 2025,
@@ -410,7 +440,7 @@ describe('DashboardEarningsService', () => {
     ])('should show the current month without earnings for the invalid year %i, month %i', async (year, month) => {
       vi.setSystemTime(new Date(2026, 8, 10, 12));
 
-      const summary = await firstValueFrom(service.getMonthlyEarningsSummary(year, month));
+      const summary = await monthlySummary(year, month);
 
       expect(summary).toMatchObject({
         year: 2026,

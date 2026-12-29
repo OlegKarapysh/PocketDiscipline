@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { TaskService } from './task.service';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
+import { LedgerSource } from '../../../core/models/ledger-source.enum';
 import type { DisciplineItem } from '../../../core/models/discipline-item.model';
 import { DisciplineItemType } from '../../../core/models/discipline-item-type.enum';
 import { CURRENT_USER_ID } from '../../../core/models/user.model';
@@ -291,5 +292,24 @@ describe('TaskService', () => {
       expect(await service.undoCompleteTask('missing')).toBe(false);
       expect(await balance()).toBe(1000);
     });
+  });
+
+  it('should trace a completion and its undo to the task, both on the day it was completed', async () => {
+    await db.tasks.add(pendingTask);
+    vi.setSystemTime(new Date(2026, 8, 2, 23, 59));
+    await service.completeTask('t-1');
+    vi.setSystemTime(new Date(2026, 8, 5, 12));
+    await service.undoCompleteTask('t-1');
+
+    const traced = {
+      source: LedgerSource.ONE_OFF_TASK,
+      sourceId: 't-1',
+      title: 'Pay internet bill',
+      date: '2026-09-02',
+    };
+    expect(await db.ledger.toArray()).toEqual([
+      expect.objectContaining({ ...traced, amount: 50 }),
+      expect.objectContaining({ ...traced, amount: -50, timestamp: Date.now() }),
+    ]);
   });
 });

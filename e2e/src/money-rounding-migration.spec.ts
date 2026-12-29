@@ -168,7 +168,7 @@ async function createV8Database(page: Page): Promise<void> {
 // Reads every store back, without asking for a version, so the app's open connection is not disturbed.
 function readDatabase(page: Page): Promise<{ version: number; rows: Rows }> {
   return page.evaluate(
-    async ({ database, storeNames }) => {
+    async ({ database }) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open(database);
         request.onsuccess = () => {
@@ -178,6 +178,7 @@ function readDatabase(page: Page): Promise<{ version: number; rows: Rows }> {
           reject(new Error('could not open the database'));
         };
       });
+      const storeNames = Array.from(db.objectStoreNames);
       const tx = db.transaction(storeNames, 'readonly');
       const entries = await Promise.all(
         storeNames.map(
@@ -196,7 +197,7 @@ function readDatabase(page: Page): Promise<{ version: number; rows: Rows }> {
       db.close();
       return { version: db.version, rows: Object.fromEntries(entries) };
     },
-    { database: DATABASE, storeNames: Object.keys(V8_STORES) },
+    { database: DATABASE },
   );
 }
 
@@ -253,6 +254,27 @@ test.describe('Money in whole hryvnias: the version 9 upgrade', () => {
     );
     await page.getByRole('tab', { name: /History/ }).click();
     await expect(page.locator('.ledger-item', { hasText: 'Dinner' }).locator('app-amount')).toHaveText(/^-100\s*₴$/);
+  });
+});
+
+test.describe('The balance ledger: the version 13 upgrade', () => {
+  test('should trace the rounded history of an old database up to its balance', { tag: '@smoke' }, async ({ page }) => {
+    await createV8Database(page);
+    await page.goto('dashboard');
+    await expect(balance(page)).toHaveText(/^1\s000\s*₴$/);
+
+    const { ledger } = (await readDatabase(page)).rows;
+    const amounts = new Map(ledger.map((entry) => [entry['title'], entry['amount']]));
+    expect(amounts).toEqual(
+      new Map([
+        ['Migrated daily task (Easy)', 150],
+        ['Score 10/10', 750],
+        ['Work session, 15 min', 13],
+        ['Dinner', -100],
+        ['Not explained by earlier records', 187],
+      ]),
+    );
+    expect(ledger.at(-1)).toMatchObject({ source: 'adjustment', balanceAfter: 1000 });
   });
 });
 

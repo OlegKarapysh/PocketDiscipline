@@ -9,6 +9,7 @@ import type { User } from '../../../core/models/user.model';
 import { UserService } from '../../../core/services/user.service';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
+import { LedgerSource } from '../../../core/models/ledger-source.enum';
 import type { JarReviewRow } from '../models/jar-review-row.model';
 import { JAR_STATEMENT_FIXTURE, jarStatementOf } from '../testing/jar-statement.fixture';
 import { JarImportSuggestionService } from './jar-import-suggestion.service';
@@ -285,6 +286,33 @@ describe('JarImportService', () => {
       expect(result).toMatchObject({ completions: 41, withdrawals: 2 });
       expect(await balance()).toBe(1234);
       expect(await db.users.toArray()).toEqual([USER]);
+    });
+  });
+
+  describe('the balance ledger', () => {
+    const earned = (rows: { rewardEarned?: number }[]) => rows.reduce((sum, row) => sum + (row.rewardEarned ?? 0), 0);
+
+    it('traces the imported history and cancels it out with one adjustment', async () => {
+      await importStatement();
+
+      const entries = await db.ledger.toArray();
+      const total = (source: LedgerSource) =>
+        entries.filter((entry) => entry.source === source).reduce((sum, entry) => sum + entry.amount, 0);
+      expect(total(LedgerSource.DAILY_TASK)).toBe(earned(await db.dailyTaskCompletions.toArray()));
+      expect(total(LedgerSource.POMODORO)).toBe(earned(await db.pomodoroSessions.toArray()));
+      expect(total(LedgerSource.DAILY_SCORE)).toBe(earned(await db.dailyScores.toArray()));
+      expect(total(LedgerSource.WITHDRAWAL)).toBeLessThan(0);
+      expect(entries.filter((entry) => entry.source === LedgerSource.ADJUSTMENT)).toHaveLength(1);
+      expect(entries.at(-1)?.balanceAfter).toBe(USER.balance);
+    });
+
+    it('adds no entries when the same statement is imported twice', async () => {
+      await importStatement();
+      const entries = await db.ledger.toArray();
+
+      await importStatement();
+
+      expect(await db.ledger.toArray()).toEqual(entries);
     });
   });
 

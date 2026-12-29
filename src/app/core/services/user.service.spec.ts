@@ -6,6 +6,8 @@ import type { DbService } from '../../database/db.service';
 import { openEmptyDb } from '../../shared/testing/empty-db';
 import { EngagementType } from '../models/engagement-type.enum';
 import { InsufficientBalanceError } from '../models/insufficient-balance-error.model';
+import type { LedgerOrigin } from '../models/ledger-origin.type';
+import { LedgerSource } from '../models/ledger-source.enum';
 import type { User } from '../models/user.model';
 import { CURRENT_USER_ID, CURRENT_USER_NAME, DEFAULT_INITIAL_BALANCE } from '../models/user.model';
 
@@ -15,7 +17,10 @@ describe('UserService', () => {
 
   const existingUser: User = { id: CURRENT_USER_ID, name: 'Current', balance: 500, createdAt: 1000, updatedAt: 1000 };
 
+  const origin: LedgerOrigin = { source: LedgerSource.GOAL, sourceId: 'g-1', title: 'Learn', date: '2026-09-01' };
+
   const storedUser = () => db.users.get(CURRENT_USER_ID);
+  const recorded = async () => (await db.ledger.toArray()).map(({ id: _id, ...entry }) => entry);
 
   beforeEach(async () => {
     vi.setSystemTime(new Date(2026, 8, 2, 12));
@@ -55,7 +60,7 @@ describe('UserService', () => {
         expect(balances).toEqual([500]);
       });
 
-      await service.addBalance(200);
+      await service.addBalance(200, origin);
 
       await vi.waitFor(() => {
         expect(balances).toEqual([500, 700]);
@@ -68,7 +73,7 @@ describe('UserService', () => {
     it('should increment existing user balance and update timestamp', async () => {
       await db.users.add(existingUser);
 
-      await service.addBalance(200);
+      await service.addBalance(200, origin);
 
       const user = await storedUser();
       expect(user?.balance).toBe(700);
@@ -78,7 +83,7 @@ describe('UserService', () => {
     it('should handle negative amount for undoing rewards', async () => {
       await db.users.add(existingUser);
 
-      await service.addBalance(-200);
+      await service.addBalance(-200, origin);
 
       expect((await storedUser())?.balance).toBe(300);
     });
@@ -86,7 +91,7 @@ describe('UserService', () => {
     it('should take a credit back even if that leaves the balance below zero', async () => {
       await db.users.add(existingUser);
 
-      await service.addBalance(-700);
+      await service.addBalance(-700, origin);
 
       expect((await storedUser())?.balance).toBe(-200);
     });
@@ -96,7 +101,7 @@ describe('UserService', () => {
       async (amount) => {
         await db.users.add(existingUser);
 
-        await expect(service.addBalance(amount)).rejects.toThrow('whole number of hryvnias');
+        await expect(service.addBalance(amount, origin)).rejects.toThrow('whole number of hryvnias');
 
         expect(await storedUser()).toEqual(existingUser);
       },
@@ -105,13 +110,13 @@ describe('UserService', () => {
     it('should apply concurrent credits one after another so neither is lost', async () => {
       await db.users.add(existingUser);
 
-      await Promise.all([service.addBalance(100), service.addBalance(200)]);
+      await Promise.all([service.addBalance(100, origin), service.addBalance(200, origin)]);
 
       expect((await storedUser())?.balance).toBe(800);
     });
 
     it('should create new user record if user not found in database', async () => {
-      await service.addBalance(200);
+      await service.addBalance(200, origin);
 
       expect(await storedUser()).toEqual(
         expect.objectContaining({
@@ -126,7 +131,7 @@ describe('UserService', () => {
     it('should debit the balance and update the timestamp', async () => {
       await db.users.add(existingUser);
 
-      await service.spend(200);
+      await service.spend(200, origin);
 
       const user = await storedUser();
       expect(user?.balance).toBe(300);
@@ -136,7 +141,7 @@ describe('UserService', () => {
     it('should spend the whole balance down to 0', async () => {
       await db.users.add(existingUser);
 
-      await service.spend(500);
+      await service.spend(500, origin);
 
       expect((await storedUser())?.balance).toBe(0);
     });
@@ -144,7 +149,7 @@ describe('UserService', () => {
     it('should accept 0, which a reward rounded down to 0 ₴ costs', async () => {
       await db.users.add(existingUser);
 
-      await service.spend(0);
+      await service.spend(0, origin);
 
       expect((await storedUser())?.balance).toBe(500);
     });
@@ -152,13 +157,13 @@ describe('UserService', () => {
     it('should reject an amount above the balance without touching the user row', async () => {
       await db.users.add(existingUser);
 
-      await expect(service.spend(501)).rejects.toThrow(InsufficientBalanceError);
+      await expect(service.spend(501, origin)).rejects.toThrow(InsufficientBalanceError);
 
       expect(await storedUser()).toEqual(existingUser);
     });
 
     it('should reject and create no user row when there is none', async () => {
-      await expect(service.spend(1)).rejects.toThrow(InsufficientBalanceError);
+      await expect(service.spend(1, origin)).rejects.toThrow(InsufficientBalanceError);
 
       expect(await db.users.count()).toBe(0);
     });
@@ -168,7 +173,7 @@ describe('UserService', () => {
       async (amount) => {
         await db.users.add(existingUser);
 
-        await expect(service.spend(amount)).rejects.toThrow('whole number of hryvnias');
+        await expect(service.spend(amount, origin)).rejects.toThrow('whole number of hryvnias');
 
         expect(await storedUser()).toEqual(existingUser);
       },
@@ -177,7 +182,7 @@ describe('UserService', () => {
     it('should let only one of two concurrent debits through when the balance covers just one', async () => {
       await db.users.add(existingUser);
 
-      const results = await Promise.allSettled([service.spend(300), service.spend(300)]);
+      const results = await Promise.allSettled([service.spend(300, origin), service.spend(300, origin)]);
 
       expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
       expect((await storedUser())?.balance).toBe(200);
@@ -187,9 +192,9 @@ describe('UserService', () => {
       await db.users.add(existingUser);
 
       await expect(
-        db.transaction('rw', db.users, db.pomodoroRewardRates, async () => {
+        db.transaction('rw', db.users, db.ledger, db.pomodoroRewardRates, async () => {
           await db.pomodoroRewardRates.add({ engagementType: EngagementType.WORK, baseReward: 100 });
-          await service.spend(501);
+          await service.spend(501, origin);
         }),
       ).rejects.toThrow(InsufficientBalanceError);
 
@@ -245,6 +250,71 @@ describe('UserService', () => {
       for (const amount of [-1, 12.5, Number.NaN]) {
         await expect(service.setUpBalance(amount)).rejects.toThrow();
       }
+
+      expect(await storedUser()).toEqual(existingUser);
+    });
+  });
+
+  describe('the ledger', () => {
+    beforeEach(async () => {
+      await db.users.add(existingUser);
+    });
+
+    it('should record a credit, a debit and a credit taken back with where they came from', async () => {
+      const spent: LedgerOrigin = {
+        source: LedgerSource.WITHDRAWAL,
+        sourceId: 'w-1',
+        title: 'Tea',
+        date: '2026-09-02',
+      };
+
+      await service.addBalance(200, origin);
+      await service.spend(50, spent);
+      await service.addBalance(-200, { ...origin, date: '2026-08-31' });
+
+      const timestamp = Date.now();
+      expect(await recorded()).toEqual([
+        { ...origin, amount: 200, timestamp, balanceAfter: 200 },
+        { ...spent, amount: -50, timestamp, balanceAfter: 150 },
+        { ...origin, amount: -200, timestamp, balanceAfter: -50 },
+      ]);
+    });
+
+    it('should record how much the balance setup changed the balance by', async () => {
+      await service.setUpBalance(12_000);
+
+      expect(await recorded()).toEqual([
+        {
+          source: LedgerSource.BALANCE_SETUP,
+          sourceId: null,
+          title: 'Balance setup',
+          date: '2026-09-02',
+          amount: 11_500,
+          timestamp: Date.now(),
+          balanceAfter: 11_500,
+        },
+      ]);
+    });
+
+    it('should record nothing for a change that is refused', async () => {
+      await db.users.update(CURRENT_USER_ID, { balanceSetUpAt: 1 });
+
+      await Promise.allSettled([
+        service.addBalance(12.5, origin),
+        service.spend(501, origin),
+        service.spend(-1, origin),
+        service.setUpBalance(12_000),
+      ]);
+
+      expect(await db.ledger.count()).toBe(0);
+    });
+
+    it('should not change the balance when the entry cannot be stored', async () => {
+      vi.spyOn(db.ledger, 'add').mockRejectedValue(new Error('disk full'));
+
+      await expect(service.addBalance(200, origin)).rejects.toThrow('disk full');
+      await expect(service.spend(200, origin)).rejects.toThrow('disk full');
+      await expect(service.setUpBalance(200)).rejects.toThrow('disk full');
 
       expect(await storedUser()).toEqual(existingUser);
     });

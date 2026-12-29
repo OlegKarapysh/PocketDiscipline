@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import { from } from 'rxjs';
 import { DbService } from '../../../database/db.service';
 import { UserService } from '../../../core/services/user.service';
+import { withdrawalOrigin } from '../../../core/ledger/ledger-origin';
 import { CategoryService } from './category.service';
 import { InsufficientBalanceError } from '../../../core/models/insufficient-balance-error.model';
 import type { RewardItem } from '../../../core/models/reward.model';
@@ -125,20 +126,12 @@ export class RewardsService {
   }
 
   async claimReward(reward: RewardItem): Promise<WithdrawalRecord> {
-    return await this.db.transaction('rw', this.db.users, this.db.withdrawals, this.db.rewards, async () => {
+    const tables = [this.db.users, this.db.ledger, this.db.withdrawals, this.db.rewards];
+    return await this.db.transaction('rw', tables, async () => {
       const currentReward = await this.db.rewards.get(reward.id);
       if (!currentReward) throw new Error('Reward not found');
       if (currentReward.type === 'one-time' && currentReward.status === 'claimed') {
         throw new Error('Reward already claimed');
-      }
-
-      try {
-        await this.userService.spend(currentReward.cost);
-      } catch (error) {
-        if (error instanceof InsufficientBalanceError) {
-          throw new Error('Insufficient balance to claim reward', { cause: error });
-        }
-        throw error;
       }
 
       const createdRecord: WithdrawalRecord = {
@@ -151,6 +144,15 @@ export class RewardsService {
         timestamp: Date.now(),
         rewardId: currentReward.id,
       };
+
+      try {
+        await this.userService.spend(currentReward.cost, withdrawalOrigin(createdRecord));
+      } catch (error) {
+        if (error instanceof InsufficientBalanceError) {
+          throw new Error('Insufficient balance to claim reward', { cause: error });
+        }
+        throw error;
+      }
 
       await this.db.withdrawals.add(createdRecord);
 

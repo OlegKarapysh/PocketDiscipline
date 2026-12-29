@@ -38,7 +38,7 @@ test('real export → purge → reviewed replacement preserves every row @smoke'
   await page.getByRole('link', { name: 'Import data', exact: true }).click();
   await page.locator('app-data-import-page input[type="file"]').setInputFiles(importFile(envelope));
   await expect(page.getByRole('heading', { name: 'Review backup' })).toBeVisible();
-  await expect(page.locator('.comparison-row')).toHaveCount(12);
+  await expect(page.locator('.comparison-row')).toHaveCount(13);
   await page.getByRole('button', { name: 'Replace data', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText(
@@ -84,7 +84,7 @@ test('restores on an isolated device while offline and preserves matching import
 });
 
 test('reviews and restores a valid five-year history in native IndexedDB', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await page.goto('settings');
   await expect(page.locator('.last-backup')).toBeVisible();
   await page.getByRole('link', { name: 'Import data', exact: true }).click();
@@ -96,7 +96,7 @@ test('reviews and restores a valid five-year history in native IndexedDB', async
   const checked = Date.now();
   await page.getByRole('button', { name: 'Replace data', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Replace data', exact: true }).click();
-  await expect(page).toHaveURL(/dashboard/, { timeout: 90_000 });
+  await expect(page).toHaveURL(/dashboard/, { timeout: 180_000 });
   const finished = Date.now();
   const counts = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {

@@ -7,13 +7,17 @@ import type { DailyEarningsRecord } from '../models/daily-earnings-record.model'
 import type { MonthlyEarningsSummary } from '../models/monthly-earnings-summary.model';
 import type { PeriodPreset } from '../../../shared/components/period-filter/period-preset.type';
 import { getPresetDateRange } from '../../../shared/components/period-filter/preset-date-range';
-import type { Goal } from '../../../core/models/goal.model';
-import { GOAL_STATUS } from '../../../core/models/goal.model';
-import type { PomodoroSession } from '../../../core/models/pomodoro-session.model';
-import { creditedAt } from '../../../core/models/pomodoro-session.model';
-import { PomodoroSessionStatus } from '../../../core/models/pomodoro-session-status.enum';
-import { parseDateKey, toDateKey } from '../../../core/dates/date-key';
+import { LedgerSource } from '../../../core/models/ledger-source.enum';
 import { datesInRange } from '../../../shared/charts/chart-periods';
+
+// A source without a field moves the balance but is not an earning.
+const EARNED_FIELD: Partial<Record<LedgerSource, Exclude<keyof DailyEarningsRecord, 'date' | 'totalEarned'>>> = {
+  [LedgerSource.GOAL]: 'goalsEarned',
+  [LedgerSource.DAILY_TASK]: 'dailyTasksEarned',
+  [LedgerSource.ONE_OFF_TASK]: 'oneOffTasksEarned',
+  [LedgerSource.POMODORO]: 'pomodoroEarned',
+  [LedgerSource.DAILY_SCORE]: 'dailyScoresEarned',
+};
 
 @Service()
 export class DashboardEarningsService {
@@ -37,16 +41,7 @@ export class DashboardEarningsService {
       return [];
     }
 
-    const [completedGoalsInRange, scoresInRange, completedSessionsInRange, taskCompletionsInRange, tasks] =
-      await Promise.all([
-        this.getCompletedGoalsInRange(startDate, endDate),
-        this.db.dailyScores.where('date').between(startDate, endDate, true, true).toArray(),
-        this.getCompletedPomodoroSessionsInRange(startDate, endDate),
-        this.db.dailyTaskCompletions.where('date').between(startDate, endDate, true, true).toArray(),
-        // lastCompletedAt has no index. All rows on the One-off tab, including legacy tasks, use this completion rule.
-        this.db.tasks.toArray(),
-      ]);
-
+    const entries = await this.db.ledger.where('date').between(startDate, endDate, true, true).toArray();
     const dateMap = new Map<string, DailyEarningsRecord>();
 
     for (const date of dates) {
@@ -61,49 +56,12 @@ export class DashboardEarningsService {
       });
     }
 
-    for (const goal of completedGoalsInRange) {
-      if (goal.completedAt) {
-        const dateStr = toDateKey(new Date(goal.completedAt));
-        const record = dateMap.get(dateStr);
-        if (record) {
-          record.goalsEarned += goal.rewardValue;
-          record.totalEarned += goal.rewardValue;
-        }
-      }
-    }
-
-    for (const score of scoresInRange) {
-      const record = dateMap.get(score.date);
-      if (record) {
-        record.dailyScoresEarned += score.rewardEarned;
-        record.totalEarned += score.rewardEarned;
-      }
-    }
-
-    for (const session of completedSessionsInRange) {
-      const dateStr = toDateKey(new Date(creditedAt(session)));
-      const record = dateMap.get(dateStr);
-      if (record && session.rewardEarned) {
-        record.pomodoroEarned += session.rewardEarned;
-        record.totalEarned += session.rewardEarned;
-      }
-    }
-
-    for (const taskComp of taskCompletionsInRange) {
-      const record = dateMap.get(taskComp.date);
-      if (record) {
-        record.dailyTasksEarned += taskComp.rewardEarned;
-        record.totalEarned += taskComp.rewardEarned;
-      }
-    }
-
-    for (const task of tasks) {
-      if (!task.isCompleted || task.lastCompletedAt === null) continue;
-      const record = dateMap.get(toDateKey(new Date(task.lastCompletedAt)));
-      if (record) {
-        record.oneOffTasksEarned += task.rewardValue;
-        record.totalEarned += task.rewardValue;
-      }
+    for (const { source, date, amount } of entries) {
+      const field = EARNED_FIELD[source];
+      const record = dateMap.get(date);
+      if (!field || !record) continue;
+      record[field] += amount;
+      record.totalEarned += amount;
     }
 
     return Array.from(dateMap.values());
@@ -147,34 +105,6 @@ export class DashboardEarningsService {
     };
   }
 
-  private async getCompletedGoalsInRange(startDate: string, endDate: string): Promise<Goal[]> {
-    const [startTimestamp, endTimestamp] = this.toTimestampRange(startDate, endDate);
-
-    if (isNaN(startTimestamp) || isNaN(endTimestamp)) {
-      return [];
-    }
-
-    const goals = await this.db.goals.where('completedAt').between(startTimestamp, endTimestamp, true, true).toArray();
-
-    return goals.filter((goal) => goal.status === GOAL_STATUS.COMPLETED);
-  }
-
-  private async getCompletedPomodoroSessionsInRange(startDate: string, endDate: string): Promise<PomodoroSession[]> {
-    const [startTimestamp, endTimestamp] = this.toTimestampRange(startDate, endDate);
-
-    if (isNaN(startTimestamp) || isNaN(endTimestamp)) {
-      return [];
-    }
-
-    // `endTime` is not indexed, so the range is applied in memory to the completed sessions.
-    const sessions = await this.db.pomodoroSessions.where('status').equals(PomodoroSessionStatus.COMPLETED).toArray();
-
-    return sessions.filter((session) => {
-      const timestamp = creditedAt(session);
-      return timestamp >= startTimestamp && timestamp <= endTimestamp;
-    });
-  }
-
   private getFallbackMonthlySummary(year: number, month: number): MonthlyEarningsSummary {
     const validYear = !year || isNaN(year) || year <= 0 ? new Date().getFullYear() : year;
     const validMonth = !month || isNaN(month) || month < 1 || month > 12 ? new Date().getMonth() + 1 : month;
@@ -191,9 +121,5 @@ export class DashboardEarningsService {
       averageEarnedPerDay: 0,
       isCurrentMonth: false,
     };
-  }
-
-  private toTimestampRange(startDate: string, endDate: string): [number, number] {
-    return [parseDateKey(startDate).getTime(), parseDateKey(endDate).setHours(23, 59, 59, 999)];
   }
 }

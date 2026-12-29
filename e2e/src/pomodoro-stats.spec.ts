@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Row } from './indexed-db';
-import { putRows } from './indexed-db';
+import { putRows, userRow } from './indexed-db';
 
 // Spec 013: the Today and History cards on a real IndexedDB, with the page's clock fixed.
 
@@ -26,7 +26,8 @@ function session(startTime: string, endTime: string | null, extra: Row = {}): Ro
 async function openWith(page: Page, sessions: Row[]): Promise<void> {
   await page.goto('pomodoro');
   await expect(page.getByRole('button', { name: /^Start/ })).toBeEnabled();
-  await putRows(page, { pomodoroSessions: sessions });
+  // A balance that no entry explains makes the app fill the ledger, which the earnings chart reads.
+  await putRows(page, { users: [userRow(1)], pomodoroSessions: sessions });
   await page.reload();
   // Not by role: a session whose time ran out completes on load, and its celebration dialog hides the
   // rest of the page from role queries.

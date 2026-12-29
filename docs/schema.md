@@ -32,7 +32,7 @@ folders, so this one file is allowed to know every slice. The row interfaces bel
 **The database name and every existing `version(N).stores({...})` block are load-bearing.** Changing
 either discards existing users' IndexedDB data. Add a new version; never edit an old one.
 
-The current version is **12**. IndexedDB itself reports ten times that, 120: Dexie multiplies its
+The current version is **13**. IndexedDB itself reports ten times that, 130: Dexie multiplies its
 version numbers by 10.
 
 ### Backup-import compatibility
@@ -85,7 +85,7 @@ cannot store one.
 The money fields are `users.balance`, `goals.rewardValue`, `tasks.rewardValue`,
 `dailyTasks.difficulties[].baseReward`, `dailyTaskCompletions.rewardEarned`,
 `dailyScores.rewardEarned`, `pomodoroSessions.rewardEarned`, `pomodoroRewardRates.baseReward`,
-`withdrawals.amount` and `rewards.cost`.
+`withdrawals.amount`, `rewards.cost`, `ledger.amount` and `ledger.balanceAfter`.
 A new money field is stored in whole hryvnias too.
 
 ### Imported rows
@@ -97,7 +97,8 @@ the jar's balance after it (`jar-202609081930-123450` for 19:30 on 8 September 2
 same in every export, so importing the same or an overlapping statement writes only the rows that are
 missing. A pomodoro row of several sessions gives its second and later sessions a `-2`, `-3`… suffix.
 Imported `dailyScores` are keyed by `date` like any other score, with `createdAt` set to the row's time.
-Daily tasks the import creates keep UUIDs. The import never changes `users.balance`.
+Daily tasks the import creates keep UUIDs. The import never changes `users.balance`: like the Telegram score
+import, it traces the history it writes in `ledger` and cancels it out there with one adjustment.
 
 ### Tables
 
@@ -107,8 +108,10 @@ Daily tasks the import creates keep UUIDs. The import never changes `users.balan
 **Description**: Stores the user profile and their overall balance (virtual currency/reward points).
 Apart from seeding, a purge, the version 9 rounding and a backup restore, only `UserService` changes the
 balance: `addBalance` credits it, or takes a credit back even if that leaves it below zero, and `spend`
-debits it and rejects when the balance is too low. Both reject an amount that is not a whole number. Call
-them inside the transaction that writes the row they belong to, so a rejected amount undoes that write too.
+debits it and rejects when the balance is too low. Both reject an amount that is not a whole number, and
+record the change in [`ledger`](#ledger-version-13) with the origin they are given. Call them inside a
+transaction over the table of the row they belong to, `users` and `ledger`, so a rejected amount undoes that
+write too.
 The balance can be set up once in Settings (`UserService.setUpBalance`): it replaces the balance and
 records `balanceSetUpAt`, and a second setup is refused. A purge reseeds the row without that field,
 so the setup is available again. The field has no index, so it needed no schema version.
@@ -328,5 +331,41 @@ export interface RewardCategory {
   isDefault: boolean; // Built-in seed category flag
   isProtected: boolean; // Protected from deletion flag (true for 'cat-general')
   createdAt: number; // Creation timestamp
+}
+```
+
+#### `ledger` _(Version 13)_
+
+**Primary Key**: `id`, auto-incremented, so entries sort in the order they were written  
+**Indexed Properties**: `date`, `[source+sourceId]`  
+**Description**: One entry for every change of the balance, naming the row it came from (spec 018). The Today
+page's earnings chart and monthly summary add these up; no screen lists them yet.
+
+Entries are only ever added: taking a change back adds one with the opposite amount, counted on the day of the
+entry it takes back. Only a purge and a restore remove any. Write through `UserService`, never to the table:
+`LedgerService` keeps `balanceAfter`, the running total, which after the last entry equals `users.balance`.
+
+`LedgerReconciliationService` (`database/ledger-reconciliation.service.ts`) adds the entries the stored rows
+call for and the ledger lacks, then one `adjustment` if the total still differs from the balance. It runs:
+
+- in the version 13 upgrade and the matching backup transformation, for the history from before the ledger;
+- at the end of the jar and Telegram imports, which write history without changing the balance;
+- when the app opens and the last `balanceAfter` is not the balance, or old pomodoro sessions were copied in. A
+  tab still running version 12 changes the balance without an entry (see the version 12 upgrade above).
+
+It leaves the entries of a row that is gone alone. **A new way to earn or spend needs** a `LedgerSource`, an
+origin function in `core/ledger/ledger-origin.ts`, a line in the reconciliation, and, when it is an earning, a
+field in `DashboardEarningsService`.
+
+```typescript
+export interface LedgerEntry {
+  id: number; // Auto-incremented
+  source: LedgerSource; // 'goal' | 'dailyTask' | 'oneOffTask' | 'pomodoro' | 'dailyScore' | 'withdrawal' | 'balanceSetup' | 'adjustment'
+  sourceId: string | null; // Key of the source row (a dailyTaskCompletions id for 'dailyTask', a date for 'dailyScore'); null for the last two
+  title: string; // Snapshot, does not follow a rename
+  amount: number; // Signed whole hryvnias, never 0
+  date: string; // Local date key (YYYY-MM-DD) the entry counts on, fixed when it is written
+  timestamp: number; // When the change happened
+  balanceAfter: number; // Running total of the amounts in id order
 }
 ```

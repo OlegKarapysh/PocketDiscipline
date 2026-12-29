@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { GoalService } from './goal.service';
 import type { DbService } from '../../../database/db.service';
 import { openEmptyDb } from '../../../shared/testing/empty-db';
+import { LedgerSource } from '../../../core/models/ledger-source.enum';
 import type { Goal } from '../../../core/models/goal.model';
 import { GOAL_STATUS } from '../../../core/models/goal.model';
 import { CURRENT_USER_ID } from '../../../core/models/user.model';
@@ -328,5 +329,18 @@ describe('GoalService', () => {
 
       expect(await db.goals.get('goal-123')).toBeUndefined();
     });
+  });
+
+  it('should trace a completion and its undo to the goal, both on the day it was completed', async () => {
+    await db.goals.add(activeGoal('goal-123', 'Read a book', 2000));
+    await service.completeGoal('goal-123');
+    vi.setSystemTime(new Date(2026, 8, 5, 12));
+    await service.undoCompleteGoal('goal-123');
+
+    const traced = { source: LedgerSource.GOAL, sourceId: 'goal-123', title: 'Read a book', date: '2026-09-02' };
+    expect(await db.ledger.toArray()).toEqual([
+      expect.objectContaining({ ...traced, amount: 2000 }),
+      expect.objectContaining({ ...traced, amount: -2000, timestamp: Date.now() }),
+    ]);
   });
 });
