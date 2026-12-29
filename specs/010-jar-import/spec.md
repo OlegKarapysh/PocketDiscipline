@@ -21,13 +21,13 @@ Answered by Oleh in the brief, before any work started.
 - Q: How are labels grouped into tasks? → A: A review screen shows a suggested grouping, and every row of it can be edited.
 - Q: How are measured exercises (pull-ups by reps, Sally up and plank by time) turned into difficulties? → A: One difficulty per reward tier, named by the observed range ("11–19", "20–29", "30+").
 - Q: What about the same task twice on one day (16 cases after the yesterday shift)? → A: Keep both rows, because the money was paid. The streak counts distinct days.
-- Q: Is there an undo? → A: Not now. "Purge database" is the only reset.
+- Q: Is there an undo? → A: Not now. "Delete all data" is the only reset.
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Read a statement and see what is in it (Priority: P1)
 
-Oleh opens Settings, follows "Import jar statement", and picks the CSV file monobank exported. The page reads it on the device and shows a summary: how many rows, the date range, how many are rewards and how many are withdrawals, and how many of the rewards are tasks, scores, focus sessions, one-offs and top-ups. A file that is not a jar statement is rejected with a message, and nothing else happens.
+Oleh opens Settings, follows "Jar statement", and picks the CSV file monobank exported. The page reads it on the device and shows a summary: how many rows, the date range, how many are rewards and how many are withdrawals, and how many of the rewards are tasks, scores, focus sessions, one-offs and top-ups. A file that is not a jar statement is rejected with a message, and nothing else happens.
 
 **Why this priority**: Nothing else works without a correct reading of the file, and the summary is how Oleh checks that reading against the bank before anything is written.
 
@@ -100,7 +100,7 @@ The rows that are not daily tasks are imported too, so the dashboard's past earn
 
 ### Functional Requirements
 
-- **FR-001**: System MUST offer the import from Settings, linked the same way as "Manage reward categories".
+- **FR-001**: System MUST offer the import from Settings, linked the same way as "Reward categories".
 - **FR-002**: System MUST read the file on the device only; the statement MUST NOT leave the device.
 - **FR-003**: System MUST reject any file whose header is not exactly the monobank jar header, and any row it cannot read, naming the line.
 - **FR-004**: System MUST read each row's date and time as local time from its parts.

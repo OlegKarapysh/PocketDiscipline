@@ -1,37 +1,40 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
+import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import type { Observable } from 'rxjs';
-import { EMPTY, catchError, filter, from, map, switchMap } from 'rxjs';
+import { EMPTY, catchError, filter, from, map, of, switchMap } from 'rxjs';
+import { Amount } from '../../shared/components/amount/amount';
+import { ListRow } from '../../shared/components/list-row/list-row';
 import { PageHeader } from '../../shared/components/page-header/page-header';
+import { SectionCard } from '../../shared/components/section-card/section-card';
 import { ConfirmService } from '../../shared/services/confirm.service';
 import { SnackBarService } from '../../shared/services/snack-bar.service';
 import { MONEY_FORMAT } from '../../shared/constants/money-format.const';
-import { BrowserNotificationService } from '../../core/services/browser-notification.service';
 import { UserService } from '../../core/services/user.service';
 import type { User } from '../../core/models/user.model';
-import { DailyScoreReminderService } from '../daily-scores/services/daily-score-reminder.service';
+import { DailyScoreReminderToggle } from '../daily-scores/components/daily-score-reminder-toggle/daily-score-reminder-toggle';
 import { DatabasePurgeService } from './services/database-purge.service';
 import { BalanceSetupDialog } from './components/balance-setup-dialog/balance-setup-dialog';
-import { PomodoroRewardSettings } from '../pomodoro/components/pomodoro-reward-settings/pomodoro-reward-settings';
-
+import { PomodoroRewardsDialog } from '../pomodoro/components/pomodoro-rewards-dialog/pomodoro-rewards-dialog';
+import { ENGAGEMENT_TYPE_LABELS } from '../pomodoro/constants/engagement-type-labels.const';
+import type { PomodoroRewardRates } from '../pomodoro/models/pomodoro-reward-rates.type';
+import { PomodoroRewardRateService } from '../pomodoro/services/pomodoro-reward-rate.service';
 import { BackupCard } from '../backup/components/backup-card/backup-card';
 
+const LOAD_REWARDS_FAILED = 'Could not load your pomodoro rewards.';
+
 @Component({
-  imports: [RouterLink, MatButtonModule, MatIconModule, PageHeader, PomodoroRewardSettings, BackupCard],
+  imports: [Amount, BackupCard, DailyScoreReminderToggle, ListRow, PageHeader, SectionCard],
   selector: 'app-settings',
   styleUrl: './settings.scss',
   templateUrl: './settings.html',
 })
 export class Settings {
-  private readonly notifications = inject(BrowserNotificationService);
-  private readonly reminder = inject(DailyScoreReminderService);
   private readonly confirmService = inject(ConfirmService);
   private readonly purgeService = inject(DatabasePurgeService);
   private readonly userService = inject(UserService);
+  private readonly rewardRates = inject(PomodoroRewardRateService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(SnackBarService);
   private readonly router = inject(Router);
@@ -51,18 +54,34 @@ export class Settings {
     return user !== undefined && user.balanceSetUpAt === undefined;
   });
 
-  readonly canTurnOnReminder = signal(this.notifications.canAsk);
+  readonly engagementLabels = ENGAGEMENT_TYPE_LABELS;
 
-  async turnOnReminder(): Promise<void> {
-    const granted = await this.notifications.requestPermission();
-    this.canTurnOnReminder.set(this.notifications.canAsk);
-    if (granted) {
-      this.snackBar.show(`Reminder on. It comes at ${this.reminder.time} while the app is open.`);
-    } else if (this.canTurnOnReminder()) {
-      this.snackBar.show('Reminder not turned on.');
-    } else {
-      this.snackBar.show('Notifications are off. You can allow them in your browser settings.');
-    }
+  readonly pomodoroRewards = toSignal(
+    from(this.rewardRates.rates$).pipe(
+      catchError(() => {
+        this.snackBar.show(LOAD_REWARDS_FAILED);
+        return of(undefined);
+      }),
+    ),
+  );
+
+  editPomodoroRewards(): void {
+    // Read on the tap: the row may still be waiting for the rates, or have lost them to a failed read.
+    from(this.rewardRates.getRates())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rates) => {
+          // A double tap reads twice, and by the second answer the dialog is open.
+          if (this.dialog.openDialogs.length > 0) return;
+          this.dialog.open<PomodoroRewardsDialog, PomodoroRewardRates>(PomodoroRewardsDialog, {
+            data: rates,
+            width: '400px',
+          });
+        },
+        error: () => {
+          this.snackBar.show(LOAD_REWARDS_FAILED);
+        },
+      });
   }
 
   setUpBalance(): void {
@@ -78,7 +97,7 @@ export class Settings {
               title: 'Set up balance',
               message:
                 `Your balance changes from ${MONEY_FORMAT.format(current)} ₴ to ${MONEY_FORMAT.format(amount)} ₴. ` +
-                'You can set up the balance only once, until the database is purged.',
+                'You can set up the balance only once, until you delete all data.',
               confirmText: 'Set balance',
               cancelText: 'Cancel',
             })
@@ -100,9 +119,11 @@ export class Settings {
   confirmPurge(): void {
     this.confirmService
       .ask({
-        title: 'Purge database',
-        message: 'This permanently deletes all your data and restores the defaults. It cannot be undone.',
-        confirmText: 'Purge',
+        title: 'Delete all data',
+        message:
+          'This permanently deletes all data in the app and restores the defaults. It cannot be undone. ' +
+          'Backup files are kept, including the ones in Google Drive.',
+        confirmText: 'Delete',
         cancelText: 'Cancel',
         isDestructive: true,
       })
@@ -112,11 +133,11 @@ export class Settings {
       )
       .subscribe({
         next: () => {
-          this.snackBar.show('Database purged.');
+          this.snackBar.show('All data deleted.');
           void this.router.navigate(['/']);
         },
         error: (e: unknown) => {
-          this.snackBar.error(e, 'Failed to purge database.');
+          this.snackBar.error(e, 'Failed to delete the data.');
         },
       });
   }

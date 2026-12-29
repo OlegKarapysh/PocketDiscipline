@@ -6,7 +6,7 @@ import type { Rows } from './indexed-db';
 import { backupFixture, largeBackupFixture } from '../../src/app/features/backup/testing/backup.fixture';
 import type { BackupEnvelope } from '../../src/app/features/backup/models/backup-envelope.model';
 
-test('real export → purge → reviewed replacement preserves every row @smoke', async ({ page }) => {
+test('real export → deletion → reviewed replacement preserves every row @smoke', async ({ page }) => {
   await page.goto('settings');
   await expect(page.locator('.last-backup')).toBeVisible();
   const incoming = backupFixture();
@@ -17,8 +17,8 @@ test('real export → purge → reviewed replacement preserves every row @smoke'
   const download = await downloading;
   const path = await download.path();
   const envelope = JSON.parse(readFileSync(path!, 'utf8')) as BackupEnvelope;
-  await page.getByRole('button', { name: 'Purge database', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Purge', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete all data' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(/dashboard/);
   await putRows(page, {
     tasks: [
@@ -35,7 +35,7 @@ test('real export → purge → reviewed replacement preserves every row @smoke'
   });
   await page.goto('settings');
   await expect(page.locator('.last-backup')).toBeVisible();
-  await page.getByRole('link', { name: 'Import data', exact: true }).click();
+  await page.getByRole('link', { name: 'Restore a backup' }).click();
   await page.locator('app-data-import-page input[type="file"]').setInputFiles(importFile(envelope));
   await expect(page.getByRole('heading', { name: 'Review backup' })).toBeVisible();
   await expect(page.locator('.comparison-row')).toHaveCount(12);
@@ -65,7 +65,7 @@ test('restores on an isolated device while offline and preserves matching import
     const input = backupFixture();
     input.data['pomodoroSessions'] = [{ ...session }];
     await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
-    await page.getByRole('link', { name: 'Import data', exact: true }).click();
+    await page.getByRole('link', { name: 'Restore a backup' }).click();
     await expect(page.locator('app-data-import-page .choose-button')).toBeVisible();
     await context.setOffline(true);
     await page.locator('app-data-import-page input[type="file"]').setInputFiles(importFile(input));
@@ -87,7 +87,7 @@ test('reviews and restores a valid five-year history in native IndexedDB', async
   test.setTimeout(120_000);
   await page.goto('settings');
   await expect(page.locator('.last-backup')).toBeVisible();
-  await page.getByRole('link', { name: 'Import data', exact: true }).click();
+  await page.getByRole('link', { name: 'Restore a backup' }).click();
   const incoming = largeBackupFixture();
   const file = importFile(incoming);
   const checking = Date.now();

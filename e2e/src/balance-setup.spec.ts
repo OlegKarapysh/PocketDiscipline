@@ -27,7 +27,7 @@ test.describe('Balance setup', () => {
     await expect(page.locator('app-balance-widget')).toContainText(/4\s321/);
 
     await page.goto('settings');
-    await expect(page.getByRole('button', { name: 'Purge database' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Delete all data' })).toBeVisible();
     await expect(setUpButton(page)).toHaveCount(0);
   });
 
@@ -42,12 +42,12 @@ test.describe('Balance setup', () => {
     await expect(page.locator('app-balance-widget')).not.toContainText(/4\s321/);
   });
 
-  test('should be offered again after the database is purged', async ({ page }) => {
+  test('should be offered again after all data is deleted', async ({ page }) => {
     await setUpBalance(page, '4321');
     await expect(setUpButton(page)).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Purge database' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Purge' }).click();
+    await page.getByRole('button', { name: 'Delete all data' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.goto('settings');

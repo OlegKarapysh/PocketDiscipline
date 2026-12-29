@@ -33,7 +33,7 @@ Expected: unit tests use real DbService/fake-indexeddb; browser tests use native
 1. Seed all eleven stores through existing e2e helpers, reload, and retain a complete keyed snapshot.
 2. Use Settings Download to obtain the real export file. Read its envelope; expect format 1/schema 12, plaintext JSON in .txt.
 3. Purge through the existing confirmed Settings action. Add a synthetic destination-only row so replacement can be distinguished from merging.
-4. Open Settings → Import data, select that downloaded file and verify every count, both balances, export time and app version.
+4. Open Settings → Restore a backup, select that downloaded file and verify every count, both balances, export time and app version.
 5. Confirm replacement; expect Data restored toast and dashboard.
 6. Compare every keyed row with the file, allowing only users.lastExportedAt = Date.parse(exportedAt). No destination-only/default extras remain. Balance and streaks match exactly.
 7. Repeat with an isolated destination browser context to prove no dependency on device A's storage; test offline with a loaded app.

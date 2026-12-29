@@ -1,4 +1,13 @@
 <app-section-card heading="Backup">
+  @if (lastBackup(); as age) {
+    <p class="last-backup">
+      Last backup:
+      @if (age.days; as days) {
+        <span class="pd-num">{{ days }}</span>
+      }
+      {{ age.label }}
+    </p>
+  }
   <p class="note">
     Saves all your data to one file you can keep elsewhere.
     @if (encrypted()) {
@@ -7,6 +16,19 @@
       The file is not encrypted.
     }
   </p>
+  <div class="encryption">
+    <mat-slide-toggle [checked]="encrypted()" [disabled]="busy()" (change)="setEncrypted($event.checked)">
+      Encrypt backups
+    </mat-slide-toggle>
+    @if (encrypted()) {
+      <p class="encryption-explanation">
+        Keep the passphrase safe, for example in a password manager. If you forget it, nobody can open that backup, not
+        even this app. The file still shows when it was made and by which app version. Data on this device is not
+        encrypted, and the passphrase is never stored or sent anywhere.
+      </p>
+    }
+  </div>
+  <app-backup-export-actions [disabled]="busy()" (busy)="exportBusy.set($event)" />
   @if (persistence(); as state) {
     @if (state !== 'unsupported') {
       <div class="storage">
@@ -28,28 +50,13 @@
       </div>
     }
   }
-  @if (lastBackup(); as age) {
-    <p class="last-backup">
-      Last backup:
-      @if (age.days; as days) {
-        <span class="pd-num">{{ days }}</span>
-      }
-      {{ age.label }}
-    </p>
-  }
-  <div class="encryption">
-    <mat-slide-toggle [checked]="encrypted()" [disabled]="busy()" (change)="setEncrypted($event.checked)">
-      Encrypt backups
-    </mat-slide-toggle>
-    @if (encrypted()) {
-      <p class="encryption-explanation">
-        Keep the passphrase safe, for example in a password manager. If you forget it, nobody can open that backup, not
-        even this app. The file still shows when it was made and by which app version. Data on this device is not
-        encrypted, and the passphrase is never stored or sent anywhere.
-      </p>
+  <app-list-row icon="restore" label="Restore a backup" link="/settings/data-import">
+    @if (driveConnection()) {
+      From a file or Google Drive
+    } @else {
+      From a backup file
     }
-  </div>
-  <app-backup-export-actions [disabled]="busy()" (busy)="exportBusy.set($event)" />
+  </app-list-row>
   <h3 class="subheading">Google Drive</h3>
   <app-drive-backup-actions [disabled]="busy()" (busy)="driveBusy.set($event)" />
 </app-section-card>

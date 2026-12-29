@@ -580,26 +580,26 @@ const SCREENS: Screen[] = [
       await expect(page.locator('.readonly-container')).toBeVisible();
     },
   },
-  { name: 'settings', path: 'settings', ready: '.settings-link' },
+  { name: 'settings', path: 'settings', ready: 'app-settings app-list-row' },
   {
-    name: 'settings: daily reminder not turned on',
+    name: 'settings: daily reminder can be turned on',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await page.evaluate(() => {
         Object.defineProperty(Notification, 'permission', { configurable: true, value: 'default' });
       });
       // Settings reads the permission whenever it opens: leave it in-app and come back.
-      await page.locator('.settings-link').first().click();
+      await page.getByRole('link', { name: 'Restore a backup' }).click();
       await expect(page.locator('app-data-import-page')).toBeVisible();
       await page.goBack();
-      await expect(page.getByRole('button', { name: 'Turn on daily score reminder' })).toBeVisible();
+      await expect(page.getByRole('switch', { name: 'Daily score reminder' })).toBeEnabled();
     },
   },
   {
     name: 'settings: preparing backup',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
@@ -612,7 +612,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: backup ready to share',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
@@ -634,7 +634,7 @@ const SCREENS: Screen[] = [
   ).map(([state, persisted]): Screen => ({
     name: `settings: storage ${state}`,
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await page.evaluate((value) => {
         Object.defineProperty(navigator, 'storage', {
@@ -646,7 +646,7 @@ const SCREENS: Screen[] = [
         });
       }, persisted);
       // The Backup card reads the state whenever it opens: leave Settings in-app and come back.
-      await page.locator('.settings-link').first().click();
+      await page.getByRole('link', { name: 'Restore a backup' }).click();
       await expect(page.locator('app-data-import-page')).toBeVisible();
       await page.goBack();
       await expect(page.locator('app-backup-card')).toBeVisible();
@@ -665,7 +665,7 @@ const SCREENS: Screen[] = [
   ).map(([state, shown]): Screen => ({
     name: `settings: google drive ${state}`,
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await connectDrive(page, 'app-drive-backup-actions', (fake) => {
         if (state === 'popup blocked') fake.nextTokens('popup_failed_to_open');
@@ -681,7 +681,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: google drive encrypted',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await encryptBackups(page);
       await connectDrive(page, 'app-drive-backup-actions');
@@ -695,7 +695,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: encryption on',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     open: async (page) => {
       await encryptBackups(page);
       await page.reload();
@@ -706,7 +706,7 @@ const SCREENS: Screen[] = [
   ...(['empty', 'errors'] as const).map((state): Screen => ({
     name: state === 'empty' ? 'settings: passphrase dialog' : 'settings: passphrase dialog errors',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     root: OVERLAY,
     open: async (page) => {
       await encryptBackups(page);
@@ -728,18 +728,21 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: invalid pomodoro rewards',
     path: 'settings',
-    ready: 'app-pomodoro-reward-settings input',
+    ready: 'app-settings app-list-row',
+    root: OVERLAY,
     open: async (page) => {
-      await page.getByLabel('Work').fill('12.5');
-      await page.getByLabel('Study').fill('12.5');
-      await page.getByLabel('Work').focus();
-      await expect(page.locator('app-pomodoro-reward-settings mat-error')).toHaveCount(2);
+      const dialog = page.locator('app-pomodoro-rewards-dialog');
+      await openDialog(page.getByRole('button', { name: 'Pomodoro rewards' }), dialog.getByLabel('Work'));
+      await dialog.getByLabel('Work').fill('12.5');
+      await dialog.getByLabel('Study').fill('12.5');
+      await dialog.getByLabel('Work').focus();
+      await expect(dialog.locator('mat-error')).toHaveCount(2);
     },
   },
   {
     name: 'settings: balance setup dialog',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     root: OVERLAY,
     open: async (page) => {
       await openDialog(
@@ -754,7 +757,7 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: balance setup confirmation',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     root: OVERLAY,
     open: async (page) => {
       await openDialog(
@@ -767,12 +770,12 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    name: 'settings: purge confirmation',
+    name: 'settings: delete all data confirmation',
     path: 'settings',
-    ready: '.settings-link',
+    ready: 'app-settings app-list-row',
     root: OVERLAY,
     open: async (page) => {
-      await page.getByRole('button', { name: 'Purge database' }).click();
+      await page.getByRole('button', { name: 'Delete all data' }).click();
       await expect(page.locator('app-confirm-dialog')).toBeVisible();
     },
   },

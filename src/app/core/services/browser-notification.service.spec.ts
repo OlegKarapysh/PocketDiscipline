@@ -28,21 +28,57 @@ describe('BrowserNotificationService', () => {
     }
   });
 
-  describe('canAsk', () => {
-    it.each([
-      ['default', true],
-      ['granted', false],
-      ['denied', false],
-    ])('with permission %s should be %s', (permission, expected) => {
+  describe('permission', () => {
+    it.each(['default', 'granted', 'denied'])('should be what the browser reports: %s', (permission) => {
       vi.stubGlobal('Notification', { permission });
 
-      expect(service.canAsk).toBe(expected);
+      expect(service.permission).toBe(permission);
     });
 
-    it('should be false where notifications are not supported', () => {
+    it('should be undefined where notifications are not supported', () => {
       Reflect.deleteProperty(window, 'Notification');
 
-      expect(service.canAsk).toBe(false);
+      expect(service.permission).toBeUndefined();
+    });
+  });
+
+  describe('permissionChanges$', () => {
+    const stubPermissions = (permissions: unknown) => {
+      Object.defineProperty(navigator, 'permissions', { configurable: true, value: permissions });
+    };
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'permissions');
+    });
+
+    it('should emit each time the browser reports a change', async () => {
+      const status = new EventTarget();
+      const query = vi.fn().mockResolvedValue(status);
+      stubPermissions({ query });
+      const changed = vi.fn();
+      service.permissionChanges$.subscribe(changed);
+      await Promise.resolve();
+      expect(query).toHaveBeenCalledWith({ name: 'notifications' });
+      expect(changed).not.toHaveBeenCalled();
+
+      status.dispatchEvent(new Event('change'));
+      status.dispatchEvent(new Event('change'));
+
+      expect(changed).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['has no Permissions API', undefined],
+      ['does not know this permission', { query: () => Promise.reject(new TypeError('Unknown permission')) }],
+    ])('should stay silent in a browser that %s', async (_case, permissions) => {
+      stubPermissions(permissions);
+      const failed = vi.fn();
+
+      await new Promise<void>((resolve) => {
+        service.permissionChanges$.subscribe({ error: failed, complete: resolve });
+      });
+
+      expect(failed).not.toHaveBeenCalled();
     });
   });
 

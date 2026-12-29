@@ -23,7 +23,7 @@ Key test suites covering this feature:
 ## Manual Verification Scenarios
 
 ### 1. Reject an Invalid File
-1. Navigate to **Settings** (`/settings`) and click **Import Telegram scores** (`/settings/telegram-import`).
+1. Navigate to **Settings** (`/settings`) and click **Telegram scores** (`/settings/telegram-import`).
 2. Click **Choose export** and pick a JSON file without a `messages` array (e.g., `{"hello": "world"}`).
 3. **Expected**: An error alert displays `"This is not a Telegram chat export."` and no Preview card or Import button is shown.
 

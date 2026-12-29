@@ -14,6 +14,7 @@ import type { BarChartLegendItem } from '../../shared/components/bar-chart/bar-c
 import type { BarChartScale } from '../../shared/components/bar-chart/bar-chart-scale.model';
 import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { IconTile } from '../../shared/components/icon-tile/icon-tile';
+import { ListRow } from '../../shared/components/list-row/list-row';
 import { PageHeader } from '../../shared/components/page-header/page-header';
 import { PeriodFilter } from '../../shared/components/period-filter/period-filter';
 import type { PeriodFilterValue } from '../../shared/components/period-filter/period-filter-value.model';
@@ -44,6 +45,7 @@ type Period = 'last7' | 'last14' | 'last30' | 'custom';
     BarChart,
     EmptyState,
     IconTile,
+    ListRow,
     PageHeader,
     PeriodFilter,
     ProgressRing,

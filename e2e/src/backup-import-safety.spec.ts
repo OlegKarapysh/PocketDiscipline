@@ -8,7 +8,7 @@ import type { BackupEnvelope } from '../../src/app/features/backup/models/backup
 test('downloads safety A, restores B, then restores A with all rows intact', async ({ page }) => {
   await page.goto('settings');
   await expect(page.locator('.last-backup')).toBeVisible();
-  await page.getByRole('link', { name: 'Import data', exact: true }).click();
+  await page.getByRole('link', { name: 'Restore a backup' }).click();
   await page.locator('app-data-import-page input[type="file"]').setInputFiles(importFile());
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download', exact: true }).click();
@@ -21,7 +21,7 @@ test('downloads safety A, restores B, then restores A with all rows intact', asy
     if (incoming) {
       await page.goto('settings');
       await expect(page.locator('.last-backup')).toBeVisible();
-      await page.getByRole('link', { name: 'Import data', exact: true }).click();
+      await page.getByRole('link', { name: 'Restore a backup' }).click();
       await page.locator('app-data-import-page input[type="file"]').setInputFiles(importFile(incoming));
     }
     await page.getByRole('button', { name: 'Replace data', exact: true }).click();
@@ -42,7 +42,7 @@ test('cancelled native safety share retains selection and never restores automat
   });
   await page.goto('settings');
   await expect(page.locator('.last-backup')).toBeVisible();
-  await page.getByRole('link', { name: 'Import data', exact: true }).click();
+  await page.getByRole('link', { name: 'Restore a backup' }).click();
   const before = canonicalStores(await readStores(page, BACKUP_STORES));
   await page.locator('app-data-import-page input[type="file"]').setInputFiles(importFile());
   await page.getByRole('button', { name: 'Export current data', exact: true }).click();
@@ -62,7 +62,7 @@ for (const outcome of ['NotAllowedError', 'Error'])
     }, outcome);
     await page.goto('settings');
     await expect(page.locator('.last-backup')).toBeVisible();
-    await page.getByRole('link', { name: 'Import data', exact: true }).click();
+    await page.getByRole('link', { name: 'Restore a backup' }).click();
     await page.locator('app-data-import-page input[type="file"]').setInputFiles(importFile());
     await page.getByRole('button', { name: 'Export current data', exact: true }).click();
     await expect(

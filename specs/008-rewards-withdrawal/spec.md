@@ -116,7 +116,7 @@ As a user with personalized spending habits, I want to manage withdrawal and rew
 
 **Acceptance Scenarios**:
 
-1. **Given** the user is on the Settings page, **When** they open "Manage reward categories", **Then** all default and custom categories are listed, with the "General" category clearly designated as protected (deletion disabled).
+1. **Given** the user is on the Settings page, **When** they open "Reward categories", **Then** all default and custom categories are listed, with the "General" category clearly designated as protected (deletion disabled).
 2. **Given** the user enters a category name and confirms, **When** saved, **Then** the new category immediately appears in reward creation forms, quick spend dialogs, and ledger filter dropdowns.
 3. **Given** a category that is currently assigned to existing rewards or withdrawals, **When** the user attempts to delete it, **Then** the system prompts the user to reassign existing items to the fallback "General" category or cancel the deletion.
 

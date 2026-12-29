@@ -112,7 +112,7 @@ As a user, I want to receive a notification at 21:30 if I haven't set my daily s
 - **FR-008**: System MUST award 500₴ when a score of 10 is set.
 - **FR-009**: System MUST apply a compounding +10% bonus to the reward for each consecutive day a high score (9 or 10) is achieved, capped at +100%.
 - **FR-010**: System MUST reset the current streak to 0 if a day is missed or if a score of 8 or lower is set.
-- **FR-011**: While the app is open, in front or in the background, System MUST send a notification every day at 21:30 to remind the user to set their daily score if it has not been set for the current day, once the user has allowed notifications. The app MUST NOT ask for that permission on startup; Settings offers it, and says that the reminder comes while the app is open.
+- **FR-011**: While the app is open, in front or in the background, System MUST send a notification every day at 21:30 to remind the user to set their daily score if it has not been set for the current day, once the user has allowed notifications and unless they turned the reminder off. The app MUST NOT ask for that permission on startup; the "Daily score reminder" switch in Settings asks for it when it is turned on, and says that the reminder comes while the app is open. The switch MUST show whether the reminder will come, MUST turn it off without touching the browser's permission, and MUST say so where the browser blocks notifications or has none. Off is a setting of this device: it is not written into backups.
 - **FR-012**: The notification system MUST run on the device, on the open app's own timer, rather than on a backend push server.
 
 ### Key Entities

@@ -14,6 +14,10 @@
 - Q: Should the "Purge Database" button be visible to all users in production, or restricted to development/testing environments? → A: Visible in all environments (including production).
 - Q: After the database is successfully purged, how should the application refresh its state to reflect the empty database? → A: Programmatically clear active state stores and navigate to the home screen.
 
+### Later changes
+
+- 2026-12-30: the button and its confirmation say "Delete all data" instead of "Purge Database". What it does is unchanged; the code and the other specs still call it a purge.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Purge Database from Settings (Priority: P1)
@@ -26,7 +30,7 @@ As a developer or tester, I want to be able to purge all data from the database 
 
 **Acceptance Scenarios**:
 
-1. **Given** the user is on the Settings tab, **When** they click the "Purge Database" button, **Then** a confirmation prompt should appear warning them about data loss.
+1. **Given** the user is on the Settings tab, **When** they click the "Delete all data" button, **Then** a confirmation prompt should appear warning them about data loss.
 2. **Given** the confirmation prompt is visible, **When** the user confirms the action, **Then** all user data is deleted, the defaults a fresh install gets are restored, active state stores are cleared, and the user is navigated to the home screen.
 3. **Given** the confirmation prompt is visible, **When** the user cancels the action, **Then** the database remains unchanged and the prompt is dismissed.
 
@@ -45,8 +49,8 @@ As a developer or tester, I want to be able to purge all data from the database 
 
 ### Functional Requirements
 
-- **FR-001**: System MUST display a "Purge Database" button within the Settings tab in all environments, including production.
-- **FR-002**: System MUST display a confirmation dialog when the "Purge Database" button is clicked, warning the user that all data will be permanently deleted.
+- **FR-001**: System MUST display a "Delete all data" button within the Settings tab in all environments, including production.
+- **FR-002**: System MUST display a confirmation dialog when the "Delete all data" button is clicked, warning the user that all data in the app will be permanently deleted, and saying that backup files, including the ones in Google Drive, are kept. The device settings in `docs/schema.md`, the Drive connection among them, are kept too.
 - **FR-003**: System MUST NOT delete any data if the user cancels the confirmation dialog.
 - **FR-004**: System MUST delete all application data from the local database if the user confirms the action, and restore the defaults a fresh install gets.
 - **FR-005**: System MUST programmatically clear active state stores and navigate to the home screen after the data is successfully purged.

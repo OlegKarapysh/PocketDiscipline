@@ -8,7 +8,7 @@ All application data is consolidated in a single database:
 
 ### Browser storage outside the database
 
-App data lives only in the database. Two device settings live beside it in `localStorage`:
+App data lives only in the database. Three device settings live beside it in `localStorage`:
 
 - **`pocket-discipline.drive-connection`** (`DriveConnectionService`): the Google account this device backs
   up to (`{ email, displayName, connectedAt }`), absent when Google Drive is not connected. It belongs to
@@ -19,6 +19,10 @@ App data lives only in the database. Two device settings live beside it in `loca
   backups" is on, absent when it is off; any other value counts as off and is removed. Like the Drive
   connection it belongs to the device: backups do not carry it, restoring a backup does not change it, and
   a purge does not clear it. The passphrase is never stored anywhere (spec 016).
+- **`pocket-discipline.daily-score-reminder`** (`DailyScoreReminderSettingService`): `"off"` when the user
+  turned the daily score reminder off, absent otherwise. It belongs to the device because the browser's
+  permission to show notifications does too: backups do not carry it, restoring a backup does not change
+  it, and a purge does not clear it (spec 006).
 
 ---
 

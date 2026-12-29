@@ -23,7 +23,7 @@
 
 ### User Story 1 - Review and Restore a Backup (Priority: P1)
 
-The user exports on device A, opens Settings on device B, chooses "Import data", and selects the backup file. Before replacement, they see when it was exported, the exporting app version, counts for each kind of data, and its balance beside this device's current counts and balance. They explicitly confirm replacement. The app restores the file, shows a success toast, and opens the dashboard so they can keep using device B.
+The user exports on device A, opens Settings on device B, chooses "Restore a backup", and selects the backup file. Before replacement, they see when it was exported, the exporting app version, counts for each kind of data, and its balance beside this device's current counts and balance. They explicitly confirm replacement. The app restores the file, shows a success toast, and opens the dashboard so they can keep using device B.
 
 **Why this priority**: Recovery and moving devices are the purpose of the feature; the stored balance and streaks cannot be reconstructed by merging histories.
 
@@ -31,7 +31,7 @@ The user exports on device A, opens Settings on device B, chooses "Import data",
 
 **Acceptance Scenarios**:
 
-1. **Given** Settings is open, **When** the user chooses "Import data", **Then** a dedicated import page opens with a file picker, following the existing jar and Telegram import journeys.
+1. **Given** Settings is open, **When** the user chooses "Restore a backup", **Then** a dedicated import page opens with a file picker, following the existing jar and Telegram import journeys.
 2. **Given** a supported valid backup, **When** the user selects it, **Then** the page shows its export date/time and app version, and each table's row count and the stored balance alongside this device's current values; selection and validation alone change nothing.
 3. **Given** the reviewed file, **When** the user requests restore, **Then** a destructive confirmation says: "All data on this device will be replaced by this backup, including anything changed here since the file was exported." Confirmation offers a clear cancel action and an explicit replacement action.
 4. **Given** a confirmed restore, **When** it succeeds, **Then** every table matches the validated file, including ids, balance, task order, streaks, optional fields and history; rows previously on this device but absent from the file are removed.
@@ -112,7 +112,7 @@ The user receives a clear explanation for an invalid, incompatible or encrypted 
 
 **Entry and review**
 
-- **FR-001**: Settings MUST expose "Import data", opening a dedicated import page with a single-file picker.
+- **FR-001**: Settings MUST expose "Restore a backup" in the Backup card, opening a dedicated import page with a single-file picker.
 - **FR-002**: The page MUST fully check the selected backup before enabling restore and MUST show progress during checking and replacement.
 - **FR-003**: Before replacement, the page MUST display the file's export time and source app version, counts for every kind of data beside current device counts, and the file's stored balance beside the current balance. For older files, counts and balance MUST describe the transformed data that will actually be restored; disclose that an upgrade was applied.
 - **FR-004**: File selection, review, rejection and cancellation MUST NOT write device data. Any safety export is a separate explicit action with spec 014's existing metadata behaviour.

@@ -218,13 +218,11 @@ test.describe('Google Drive backup', () => {
       await context.setOffline(true);
       await expect(driveActions(page)).toContainText('Connect to the internet to use Google Drive.');
       await expect(page.getByRole('button', { name: 'Back up to Drive' })).toBeDisabled();
-      await expect(page.getByRole('link', { name: 'Restore from Drive' })).toBeDisabled();
       await expect(page.getByRole('button', { name: 'Disconnect' })).toBeDisabled();
       await localDownload(page);
       await expect(page.getByText('Last backup: today')).toBeVisible();
       await context.setOffline(false);
       await expect(page.getByRole('button', { name: 'Back up to Drive' })).toBeEnabled();
-      await expect(page.getByRole('link', { name: 'Restore from Drive' })).toBeEnabled();
     });
   });
 
@@ -237,7 +235,7 @@ test.describe('Google Drive backup', () => {
 
     async function showDriveBackups(page: Page): Promise<void> {
       await page.goto('settings');
-      await page.getByRole('link', { name: 'Restore from Drive' }).click();
+      await page.getByRole('link', { name: 'Restore a backup' }).click();
       await expect(page).toHaveURL(/settings\/data-import$/);
       await page.getByRole('button', { name: 'Show Drive backups' }).click();
     }
@@ -252,8 +250,8 @@ test.describe('Google Drive backup', () => {
       const envelope = JSON.parse(content) as BackupEnvelope;
       fake.seedBackup('older.txt', JSON.stringify(backupFixture()), { exportedAt: '2020-01-01T00:00:00.000Z' });
       fake.seedBackup('pocket-discipline-newest.txt', content, { exportedAt: envelope.exportedAt });
-      await page.getByRole('button', { name: 'Purge database', exact: true }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Purge', exact: true }).click();
+      await page.getByRole('button', { name: 'Delete all data' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
       await expect(page).toHaveURL(/dashboard/);
 
       await showDriveBackups(page);

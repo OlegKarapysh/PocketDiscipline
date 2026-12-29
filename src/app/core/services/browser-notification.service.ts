@@ -1,14 +1,22 @@
 import { Service } from '@angular/core';
+import { EMPTY, catchError, defer, fromEvent, switchMap } from 'rxjs';
 import type { NotificationContent } from '../models/notification-content.model';
 
 @Service()
 export class BrowserNotificationService {
+  /** Emits when the permission changes, also from the browser's own settings. Silent in browsers that can't tell. */
+  readonly permissionChanges$ = defer(() => navigator.permissions.query({ name: 'notifications' })).pipe(
+    switchMap((status) => fromEvent(status, 'change')),
+    catchError(() => EMPTY),
+  );
+
   get isSupported(): boolean {
     return typeof Notification !== 'undefined';
   }
 
-  get canAsk(): boolean {
-    return this.isSupported && Notification.permission === 'default';
+  /** Undefined where the browser has no notifications at all, such as Safari on an iPhone before the app is installed. */
+  get permission(): NotificationPermission | undefined {
+    return this.isSupported ? Notification.permission : undefined;
   }
 
   /** Call it only from a tap: browsers mute a prompt nobody asked for. */

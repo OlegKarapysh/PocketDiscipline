@@ -1,0 +1,19 @@
+@use '../../../../../styles/tokens' as t;
+
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: t.space(2);
+  min-width: 0;
+}
+
+mat-slide-toggle {
+  min-height: t.$touch-target;
+  min-width: 0;
+}
+
+.hint {
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}

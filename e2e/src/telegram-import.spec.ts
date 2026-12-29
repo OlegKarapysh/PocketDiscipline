@@ -22,7 +22,7 @@ test.describe('Telegram scores import', () => {
       dailyScores: [{ date: '2026-09-07', score: 5, rewardEarned: 0, streakAtThisDay: 0, createdAt: 1 }],
     });
     await page.goto('settings');
-    await page.getByRole('link', { name: 'Import Telegram scores' }).click();
+    await page.getByRole('link', { name: 'Telegram scores' }).click();
     await expect(page).toHaveURL(/\/settings\/telegram-import$/);
   });
 

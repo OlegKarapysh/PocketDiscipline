@@ -113,7 +113,7 @@ Keyboard focus is a 2px primary ring, and `styles.scss` draws it everywhere: aro
 | Primary button     | `mat-flat-button`                                                                                                    |
 | Tonal button       | `matButton="tonal"`                                                                                                  |
 | Outline / text     | `mat-stroked-button` / `mat-button`                                                                                  |
-| Destructive action | `class="pd-danger"` on a flat, outlined, text or icon button, or a `mat-menu-item`                                   |
+| Destructive action | `class="pd-danger"` on a flat, outlined, text or icon button, or a `mat-menu-item`; `[danger]` on an `app-list-row`  |
 | Card               | `mat-card appearance="outlined"` (default elevated is also restyled flat-white)                                      |
 | Hero balance card  | `mat-card` + local `mat.card-overrides` (see `balance-widget.scss`)                                                  |
 | Difficulty buttons | `mat-stroked-button.pd-difficulty` with an `app-amount size="sm" tone="reward" [showSign]="true"` as the second line |
@@ -155,8 +155,9 @@ Use these before reaching for raw Material in a feature. A live gallery is at `/
 
 | Component         | Selector                            | Inputs / outputs                                                                      | Use                                                                        |
 | ----------------- | ----------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| PageHeader        | `app-page-header`                   | `title`, `eyebrow?`; project `[pageActions]`                                          | Top of every page. Replaces the old toolbar title                          |
+| PageHeader        | `app-page-header`                   | `title`, `eyebrow?`, `eyebrowLink?`; project `[pageActions]`                          | Top of every page. With `eyebrowLink` the eyebrow is the way back          |
 | SectionCard       | `app-section-card`                  | `heading?`, `actionLabel?`, `(action)`; project `[sectionTools]` + body               | Any titled card block (Earnings, Up next…)                                 |
+| ListRow           | `app-list-row`                      | `icon`, `label`, `link?`, `danger`, `(action)`; project the hint                      | A page or a dialog to open, in a list. Not for the main action of a card   |
 | StatCard          | `app-stat-card`                     | `label`, `hint?`, `hintTone`; project the value                                       | Small KPI tiles                                                            |
 | Amount            | `app-amount`                        | `value`, `size` sm/md/lg/xl, `tone`, `showSign`, `unit` = ₴                           | Every money value. Formats with uk-UA grouping                             |
 | Badge             | `app-badge`                         | `tone` neutral/primary/reward/success/danger, `icon?`, `filledIcon`                   | Status and reward pills                                                    |
@@ -176,6 +177,8 @@ Rules:
 - Money is always `app-amount`. Never interpolate `{{ x }} ₴` by hand. Where a component cannot render (SVG `<text>`, attribute bindings, aria labels) use the `money` pipe (`MoneyPipe`, `shared/pipes/money.pipe.ts`); in TypeScript strings such as snackbar messages use `MONEY_FORMAT` from `shared/constants/money-format.const.ts`. All three show the stored whole hryvnias with no decimals (see Money in [schema.md](./schema.md#money)).
 - Use `CelebrationService` for earning moments, and `SnackBarService` for everything else ("Morning run done · +200 ₴").
 - A completed task or goal looks the same everywhere: an `app-icon-tile` with `check_circle` and the `success` tone, and its title in `on-surface-variant`. A claimed reward has the same quiet title, but keeps its category tile and says "Claimed" in a badge. Nothing is faded.
+- A page reached only from another page links back to it with `eyebrowLink`. An installed app has no browser back button.
+- Put the rows of a list in one plain element of their own: `app-list-row` places its dividers and trims its padding by position.
 - One `app-page-header` per routed page. The route's `title` has the same text; `AppTitleStrategy` adds the app name for the browser tab.
 - An empty state, a zero or a "None" appears only once the data has been read. Until then the frame (header, filters, card headings) stays and the data's place is blank. How to wire it: [code_style.md, Not loaded is not empty](./code_style.md#not-loaded-is-not-empty).
 

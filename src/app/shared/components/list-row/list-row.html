@@ -1,0 +1,20 @@
+@if (link(); as path) {
+  <a class="row" [class.danger]="danger()" [routerLink]="path">
+    <ng-container [ngTemplateOutlet]="content" />
+  </a>
+} @else {
+  <button type="button" class="row" [class.danger]="danger()" (click)="action.emit()">
+    <ng-container [ngTemplateOutlet]="content" />
+  </button>
+}
+
+<ng-template #content>
+  <mat-icon class="icon">{{ icon() }}</mat-icon>
+  <span class="text">
+    <span class="label">{{ label() }}</span>
+    <span class="hint"><ng-content /></span>
+  </span>
+  @if (!danger()) {
+    <mat-icon class="icon">chevron_right</mat-icon>
+  }
+</ng-template>

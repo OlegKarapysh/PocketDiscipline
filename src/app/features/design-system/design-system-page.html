@@ -90,6 +90,14 @@
     <mat-progress-bar mode="determinate" [value]="60" aria-label="Today’s habits done" />
   </app-section-card>
 
+  <app-section-card heading="List rows">
+    <div>
+      <app-list-row icon="category" label="Reward categories" link="/rewards/categories" />
+      <app-list-row icon="timer" label="Pomodoro rewards">What a session pays</app-list-row>
+      <app-list-row icon="delete_forever" label="Delete all data" [danger]="true" (action)="askDelete()" />
+    </div>
+  </app-section-card>
+
   <app-section-card heading="Bar chart">
     <app-bar-chart [bars]="chartBars" [scale]="chartScale" [legend]="chartLegend" ariaLabel="Daily focus chart" />
   </app-section-card>

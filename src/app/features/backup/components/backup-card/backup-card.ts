@@ -11,12 +11,22 @@ import { StoragePersistenceService } from '../../../../core/services/storage-per
 import { UserService } from '../../../../core/services/user.service';
 import { toDateKey } from '../../../../core/dates/date-key';
 import { ONE_DAY_MS } from '../../../../core/constants/one-day-ms.const';
+import { ListRow } from '../../../../shared/components/list-row/list-row';
 import { SectionCard } from '../../../../shared/components/section-card/section-card';
 import { SnackBarService } from '../../../../shared/services/snack-bar.service';
 import { BackupEncryptionSettingService } from '../../services/backup-encryption-setting.service';
+import { DriveBackupService } from '../../services/drive-backup.service';
 
 @Component({
-  imports: [SectionCard, BackupExportActions, DriveBackupActions, MatButtonModule, MatIconModule, MatSlideToggleModule],
+  imports: [
+    ListRow,
+    SectionCard,
+    BackupExportActions,
+    DriveBackupActions,
+    MatButtonModule,
+    MatIconModule,
+    MatSlideToggleModule,
+  ],
   selector: 'app-backup-card',
   styleUrl: './backup-card.scss',
   templateUrl: './backup-card.html',
@@ -30,6 +40,7 @@ export class BackupCard {
 
   readonly persistence = this.storagePersistence.state;
   readonly encrypted = this.encryptionSetting.enabled;
+  readonly driveConnection = inject(DriveBackupService).connection;
   readonly requesting = signal(false);
   // Kept separate per action group so one child resetting cannot unlock the other mid-backup (FR-010).
   readonly exportBusy = signal(false);

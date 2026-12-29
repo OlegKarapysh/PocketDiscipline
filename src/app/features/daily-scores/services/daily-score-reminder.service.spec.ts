@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
+import { DailyScoreReminderSettingService } from './daily-score-reminder-setting.service';
 import { DailyScoreReminderService } from './daily-score-reminder.service';
 import { DailyScoresService } from './daily-scores.service';
 import { BrowserNotificationService } from '../../../core/services/browser-notification.service';
@@ -39,6 +40,7 @@ describe('DailyScoreReminderService', () => {
   });
 
   afterEach(() => {
+    localStorage.clear();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -81,6 +83,20 @@ describe('DailyScoreReminderService', () => {
     await vi.advanceTimersByTimeAsync(11.5 * 60 * 60 * 1000);
 
     expect(notificationsMock.show).not.toHaveBeenCalled();
+  });
+
+  it('should stay silent while the reminder is turned off, and come back once it is on again', async () => {
+    const setting = TestBed.inject(DailyScoreReminderSettingService);
+    vi.setSystemTime(new Date(2026, 7, 28, 10, 0, 0));
+    service.scheduleDailyReminder();
+
+    setting.setEnabled(false);
+    await vi.advanceTimersByTimeAsync(11.5 * 60 * 60 * 1000);
+    expect(notificationsMock.show).not.toHaveBeenCalled();
+
+    setting.setEnabled(true);
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+    expect(notificationsMock.show).toHaveBeenCalledTimes(1);
   });
 
   it('should roll the reminder to the next day when scheduled after 21:30', async () => {
