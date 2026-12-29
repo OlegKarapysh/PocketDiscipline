@@ -1,0 +1,38 @@
+<h2 mat-dialog-title class="dialog-header">
+  <mat-icon class="header-icon">timer</mat-icon>
+  <span>Pomodoro rewards</span>
+</h2>
+
+<mat-dialog-content class="dialog-content">
+  <p class="hint">Paid for a 25-minute session. 15 minutes pays half, 50 minutes double and 80 minutes triple.</p>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>{{ labels.work }}</mat-label>
+    <input matInput type="number" class="pd-num" step="1" [formField]="ratesForm.work" cdkFocusInitial />
+    <span matTextSuffix>₴</span>
+    @for (error of ratesForm.work().errors(); track error.kind) {
+      <mat-error>{{ error.message }}</mat-error>
+    }
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>{{ labels.study }}</mat-label>
+    <input matInput type="number" class="pd-num" step="1" [formField]="ratesForm.study" />
+    <span matTextSuffix>₴</span>
+    @for (error of ratesForm.study().errors(); track error.kind) {
+      <mat-error>{{ error.message }}</mat-error>
+    }
+  </mat-form-field>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="cancel()">Cancel</button>
+  <button
+    mat-flat-button
+    type="button"
+    class="save-button"
+    (click)="save()"
+    [disabled]="ratesForm().invalid() || isSaving()"
+  >
+    Save
+  </button>
+</mat-dialog-actions>

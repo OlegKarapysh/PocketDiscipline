@@ -6,6 +6,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import type { Observable } from 'rxjs';
 import { EMPTY, catchError, filter, from, map, switchMap } from 'rxjs';
+import { Amount } from '../../shared/components/amount/amount';
+import { ListRow } from '../../shared/components/list-row/list-row';
 import { PageHeader } from '../../shared/components/page-header/page-header';
 import { SectionCard } from '../../shared/components/section-card/section-card';
 import { ConfirmService } from '../../shared/services/confirm.service';
@@ -16,17 +18,23 @@ import type { User } from '../../core/models/user.model';
 import { DailyScoreReminderToggle } from '../daily-scores/components/daily-score-reminder-toggle/daily-score-reminder-toggle';
 import { DatabasePurgeService } from './services/database-purge.service';
 import { BalanceSetupDialog } from './components/balance-setup-dialog/balance-setup-dialog';
-import { PomodoroRewardSettings } from '../pomodoro/components/pomodoro-reward-settings/pomodoro-reward-settings';
+import { PomodoroRewardsDialog } from '../pomodoro/components/pomodoro-rewards-dialog/pomodoro-rewards-dialog';
+import { ENGAGEMENT_TYPE_LABELS } from '../pomodoro/constants/engagement-type-labels.const';
+import type { PomodoroRewardRates } from '../pomodoro/models/pomodoro-reward-rates.type';
+import { PomodoroRewardRateService } from '../pomodoro/services/pomodoro-reward-rate.service';
 import { BackupCard } from '../backup/components/backup-card/backup-card';
+
+const LOAD_REWARDS_FAILED = 'Could not load your pomodoro rewards.';
 
 @Component({
   imports: [
+    Amount,
     BackupCard,
     DailyScoreReminderToggle,
+    ListRow,
     MatButtonModule,
     MatIconModule,
     PageHeader,
-    PomodoroRewardSettings,
     RouterLink,
     SectionCard,
   ],
@@ -38,6 +46,7 @@ export class Settings {
   private readonly confirmService = inject(ConfirmService);
   private readonly purgeService = inject(DatabasePurgeService);
   private readonly userService = inject(UserService);
+  private readonly rewardRates = inject(PomodoroRewardRateService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(SnackBarService);
   private readonly router = inject(Router);
@@ -56,6 +65,30 @@ export class Settings {
     const user = this.user();
     return user !== undefined && user.balanceSetUpAt === undefined;
   });
+
+  readonly engagementLabels = ENGAGEMENT_TYPE_LABELS;
+
+  readonly pomodoroRewards = toSignal(
+    from(this.rewardRates.rates$).pipe(
+      catchError(() => {
+        this.snackBar.show(LOAD_REWARDS_FAILED);
+        return EMPTY;
+      }),
+    ),
+  );
+
+  editPomodoroRewards(): void {
+    const rewards = this.pomodoroRewards();
+    // Without the stored rates there is nothing safe to edit: saving would overwrite them.
+    if (!rewards) {
+      this.snackBar.show(LOAD_REWARDS_FAILED);
+      return;
+    }
+    this.dialog.open<PomodoroRewardsDialog, PomodoroRewardRates>(PomodoroRewardsDialog, {
+      data: rewards,
+      width: '400px',
+    });
+  }
 
   setUpBalance(): void {
     const current = this.user()?.balance ?? 0;

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { openDialog } from './dialog';
 import { putRows, readBalance, readStores } from './indexed-db';
 
 // A whole session on a real IndexedDB, without waiting for it: the page's clock is fast-forwarded
@@ -88,12 +89,18 @@ test.describe('Pomodoro', () => {
 
   test('should pay the work rate set in Settings', async ({ page }) => {
     await page.goto('settings');
-    const work = page.getByLabel('Work');
+    const row = page.getByRole('button', { name: 'Pomodoro rewards' });
+    await expect(row).toHaveText(/Work\s*100\s*₴\s*·\s*Study\s*125\s*₴/);
+    const dialog = page.locator('app-pomodoro-rewards-dialog');
+    const work = dialog.getByLabel('Work');
+    await openDialog(row, work);
     await expect(work).toHaveValue('100');
-    await expect(page.getByLabel('Study')).toHaveValue('125');
+    await expect(dialog.getByLabel('Study')).toHaveValue('125');
     await work.fill('40');
-    await page.getByRole('button', { name: 'Save rewards' }).click();
+    await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Pomodoro rewards saved.')).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveText(/Work\s*40\s*₴/);
     const balance = await readBalance(page);
 
     await completeSession(page);

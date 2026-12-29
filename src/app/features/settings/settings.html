@@ -1,7 +1,16 @@
 <div class="settings-container">
   <app-page-header title="Settings" />
   <div class="settings-content">
-    <app-pomodoro-reward-settings />
+    <app-section-card heading="Rewards and balance">
+      <div class="rows">
+        <app-list-row icon="timer" label="Pomodoro rewards" (action)="editPomodoroRewards()">
+          @if (pomodoroRewards(); as rewards) {
+            {{ engagementLabels.work }} <app-amount [value]="rewards.work" size="sm" tone="inherit" /> ·
+            {{ engagementLabels.study }} <app-amount [value]="rewards.study" size="sm" tone="inherit" />
+          }
+        </app-list-row>
+      </div>
+    </app-section-card>
     <app-section-card heading="Reminders">
       <app-daily-score-reminder-toggle />
     </app-section-card>

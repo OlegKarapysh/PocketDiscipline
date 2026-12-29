@@ -728,12 +728,15 @@ const SCREENS: Screen[] = [
   {
     name: 'settings: invalid pomodoro rewards',
     path: 'settings',
-    ready: 'app-pomodoro-reward-settings input',
+    ready: '.settings-link',
+    root: OVERLAY,
     open: async (page) => {
-      await page.getByLabel('Work').fill('12.5');
-      await page.getByLabel('Study').fill('12.5');
-      await page.getByLabel('Work').focus();
-      await expect(page.locator('app-pomodoro-reward-settings mat-error')).toHaveCount(2);
+      const dialog = page.locator('app-pomodoro-rewards-dialog');
+      await openDialog(page.getByRole('button', { name: 'Pomodoro rewards' }), dialog.getByLabel('Work'));
+      await dialog.getByLabel('Work').fill('12.5');
+      await dialog.getByLabel('Study').fill('12.5');
+      await dialog.getByLabel('Work').focus();
+      await expect(dialog.locator('mat-error')).toHaveCount(2);
     },
   },
   {

@@ -17,3 +17,8 @@
   align-items: flex-start;
   gap: t.space(3);
 }
+
+// A row brings its own padding, which would otherwise add to the card's.
+.rows {
+  margin-block: calc(-1 * t.space(2));
+}

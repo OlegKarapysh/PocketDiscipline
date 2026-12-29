@@ -2,13 +2,16 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
-import { BehaviorSubject, EMPTY, NEVER, of } from 'rxjs';
+import { BehaviorSubject, EMPTY, NEVER, Subject, of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { Settings } from './settings';
 import { ConfirmService } from '../../shared/services/confirm.service';
 import { SnackBarService } from '../../shared/services/snack-bar.service';
 import { DatabasePurgeService } from './services/database-purge.service';
+import { PomodoroRewardsDialog } from '../pomodoro/components/pomodoro-rewards-dialog/pomodoro-rewards-dialog';
+import type { PomodoroRewardRates } from '../pomodoro/models/pomodoro-reward-rates.type';
 import { PomodoroRewardRateService } from '../pomodoro/services/pomodoro-reward-rate.service';
+import { EngagementType } from '../../core/models/engagement-type.enum';
 import { UserService } from '../../core/services/user.service';
 import type { User } from '../../core/models/user.model';
 import { BalanceSetupDialog } from './components/balance-setup-dialog/balance-setup-dialog';
@@ -20,6 +23,7 @@ describe('Settings', () => {
   let snackBarMock: { show: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let navigateSpy: ReturnType<typeof vi.spyOn>;
   let user$: BehaviorSubject<User>;
+  let rates$: Subject<PomodoroRewardRates>;
   let setUpBalanceMock: ReturnType<typeof vi.fn>;
   let openDialogMock: ReturnType<typeof vi.fn>;
 
@@ -34,6 +38,7 @@ describe('Settings', () => {
     user$ = new BehaviorSubject<User>({ id: 1, name: 'Current', balance: 1200, createdAt: 0, updatedAt: 0 });
     setUpBalanceMock = vi.fn().mockResolvedValue(undefined);
     openDialogMock = vi.fn();
+    rates$ = new Subject<PomodoroRewardRates>();
 
     await TestBed.configureTestingModule({
       imports: [Settings],
@@ -42,7 +47,7 @@ describe('Settings', () => {
         { provide: ConfirmService, useValue: { ask: askMock } },
         { provide: DatabasePurgeService, useValue: { purge: purgeMock } },
         { provide: SnackBarService, useValue: snackBarMock },
-        { provide: PomodoroRewardRateService, useValue: { rates$: NEVER, saveRates: vi.fn() } },
+        { provide: PomodoroRewardRateService, useValue: { rates$, saveRates: vi.fn() } },
         { provide: UserService, useValue: { user$, setUpBalance: setUpBalanceMock } },
         { provide: MatDialog, useValue: { open: openDialogMock } },
       ],
@@ -72,6 +77,40 @@ describe('Settings', () => {
 
   it('should offer the daily score reminder', () => {
     expect(element().querySelector('app-daily-score-reminder-toggle')).not.toBeNull();
+  });
+
+  describe('pomodoro rewards', () => {
+    const rates: PomodoroRewardRates = { [EngagementType.WORK]: 90, [EngagementType.STUDY]: 1500 };
+    const row = () => button('Pomodoro rewards')!;
+
+    it('should show no amounts until the rates are read, then the stored ones', async () => {
+      expect(row().textContent).not.toContain('₴');
+
+      rates$.next(rates);
+      await fixture.whenStable();
+
+      expect(row().textContent).toMatch(/Work\s+90\s*₴\s+·\s+Study\s+1\s500\s*₴/);
+    });
+
+    it('should open the dialog with the stored rates', async () => {
+      rates$.next(rates);
+      await fixture.whenStable();
+
+      row().click();
+
+      expect(openDialogMock).toHaveBeenCalledWith(PomodoroRewardsDialog, expect.objectContaining({ data: rates }));
+    });
+
+    it('should say so, and open nothing to save over the real rates, when they cannot be read', async () => {
+      rates$.error(new Error('IndexedDB is gone'));
+      await fixture.whenStable();
+      expect(snackBarMock.show).toHaveBeenCalledWith('Could not load your pomodoro rewards.');
+
+      row().click();
+
+      expect(openDialogMock).not.toHaveBeenCalled();
+      expect(snackBarMock.show).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('set up balance', () => {
