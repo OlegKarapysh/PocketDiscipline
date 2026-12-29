@@ -35,6 +35,9 @@ All through `SnackBarService`:
 - Share cancelled → no toast.
 - Share failed → "Couldn't share the backup. Use Download instead."
 - Reading the database failed → `snackBar.error(e, "Couldn't prepare the backup.")`.
+- A restore would refuse the data (FR-021) → "No backup was made, because it could not be restored." followed
+  by the validation error, which names the table, row and field but never the value. Back up to Drive shows
+  the same text in its error line.
 
 ## Layout
 

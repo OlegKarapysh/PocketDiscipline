@@ -1126,10 +1126,10 @@ function worstCaseRows(): Rows {
       }),
     ],
     withdrawals: [
-      withdrawal('spend-word', word(TITLE_MAX_LENGTH), 'cat-word', word(NOTES_MAX_LENGTH), 1234.5),
+      withdrawal('spend-word', word(TITLE_MAX_LENGTH), 'cat-word', word(NOTES_MAX_LENGTH), 1235),
       withdrawal('spend-claim', `Claimed: ${word(TITLE_MAX_LENGTH)}`, 'cat-word', undefined, 2_000_000),
-      withdrawal('spend-url', url(TITLE_MAX_LENGTH), 'cat-url', url(NOTES_MAX_LENGTH), 1234.5),
-      withdrawal('spend-prose', prose(TITLE_MAX_LENGTH), FALLBACK_CATEGORY_ID, prose(NOTES_MAX_LENGTH), 1234.5),
+      withdrawal('spend-url', url(TITLE_MAX_LENGTH), 'cat-url', url(NOTES_MAX_LENGTH), 1235),
+      withdrawal('spend-prose', prose(TITLE_MAX_LENGTH), FALLBACK_CATEGORY_ID, prose(NOTES_MAX_LENGTH), 1235),
     ],
   };
 }

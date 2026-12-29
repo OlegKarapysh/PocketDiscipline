@@ -57,7 +57,8 @@ export class DriveBackupService {
    * Stores the backup that Export data would produce as a new file in the Drive folder, creating the
    * folder when it is missing. Last backup is recorded only once Drive confirms the file (FR-011).
    * Rejects with DriveError `cancelled` when the passphrase dialog is cancelled, and with
-   * BackupExportError `too-large` or `lock-failed` when the backup is too large to lock or cannot be locked.
+   * BackupExportError `too-large` or `lock-failed` when the backup is too large to lock or cannot be locked,
+   * and `not-restorable` when a restore would refuse it.
    */
   async backUp(): Promise<void> {
     if (this.operation()) throw new DriveError('busy');

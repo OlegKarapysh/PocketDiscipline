@@ -50,6 +50,8 @@ One JSON object, pretty-printed with two-space indentation so a person can read 
 - Rows are written as stored: same keys, same values, same ids (UUIDs, `jar-…` ids and date keys alike).
   Optional fields that are absent on a row are absent in the file, never `null`.
 - Row order within a table is not part of the contract.
+- The writer runs reader rule 5 on `data` first and writes no file that would fail it (since schema 12). A file of
+  schema 8 to 11 may still hold the damaged values the version 12 upgrade repairs.
 
 ## Rules for readers (for spec 015 and 016)
 

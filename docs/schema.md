@@ -43,6 +43,10 @@ stored backup shape is unchanged. Restore applies these transformations in order
 complete current-schema result before writing any device data. Keep them consistent with the
 database upgrade rules; see spec 015 in `specs/015-data-import/spec.md`.
 
+An export runs the same validation on the file it is about to make, and makes none when a restore would
+refuse it (spec 014, FR-021). So whatever a service can store must pass `BackupValidationService`, or the
+user can no longer back up at all.
+
 The version 12 upgrade (`database/row-repair-migration.service.ts`) repairs what older versions could
 store and a restore refuses:
 
