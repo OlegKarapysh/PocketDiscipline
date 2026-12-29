@@ -31,7 +31,7 @@ Expected: unit tests use real DbService/fake-indexeddb; browser tests use native
 ## Round trip and moving devices
 
 1. Seed all eleven stores through existing e2e helpers, reload, and retain a complete keyed snapshot.
-2. Use Settings Download to obtain the real export file. Read its envelope; expect format 1/schema 11, plaintext JSON in .txt.
+2. Use Settings Download to obtain the real export file. Read its envelope; expect format 1/schema 12, plaintext JSON in .txt.
 3. Purge through the existing confirmed Settings action. Add a synthetic destination-only row so replacement can be distinguished from merging.
 4. Open Settings → Import data, select that downloaded file and verify every count, both balances, export time and app version.
 5. Confirm replacement; expect Data restored toast and dashboard.
@@ -46,7 +46,7 @@ Start with A on the device and a file containing B. Export current data from rev
 
 Use [restore-file.md](./contracts/restore-file.md) and source-version fixtures for same/older/newer app/schema/format, encrypted header without plaintext data, missing/unknown tables or fields, row types, dates, nested money, duplicate keys and invalid category links. Historical missing tasks/difficulties/rewards remain importable. Category colors accept three/six hex digits with either case and existing empty-string values unchanged; reject CSS names, functions and declarations. All rejected cases preserve every store.
 
-Check all adjacent transformations 1→11 and a chained oldest fixture. Review displays transformed counts/balance, and reopening the dialog does not generate new seed ids/timestamps.
+Check all adjacent transformations 1→12 and a chained oldest fixture. Review displays transformed counts/balance, and reopening the dialog does not generate new seed ids/timestamps.
 
 ## Mid-write rollback
 
