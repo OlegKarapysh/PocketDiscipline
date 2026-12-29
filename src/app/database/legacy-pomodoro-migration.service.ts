@@ -7,12 +7,14 @@ const LEGACY_DB_NAME = 'PomodoroDatabase';
 
 @Service()
 export class LegacyPomodoroMigrationService {
-  async migrate(target: Table<PomodoroSession, string>, authoritative = false): Promise<void> {
-    if (authoritative) return;
+  /** Resolves to the number of sessions copied. */
+  async migrate(target: Table<PomodoroSession, string>, authoritative = false): Promise<number> {
+    if (authoritative) return 0;
+    let copied = 0;
     try {
       const exists = await Dexie.exists(LEGACY_DB_NAME);
       if (!exists) {
-        return;
+        return 0;
       }
 
       const oldDb = new Dexie(LEGACY_DB_NAME);
@@ -29,6 +31,7 @@ export class LegacyPomodoroMigrationService {
             .map((s) => this.withRoundedReward(s));
           if (validSessions.length > 0) {
             await target.bulkPut(validSessions);
+            copied = validSessions.length;
           }
         }
       } finally {
@@ -39,6 +42,7 @@ export class LegacyPomodoroMigrationService {
     } catch (error) {
       console.error('Failed to migrate legacy Pomodoro database:', error);
     }
+    return copied;
   }
 
   // Money is a whole number of hryvnias. The legacy database is read on `ready`, after the v9 upgrade

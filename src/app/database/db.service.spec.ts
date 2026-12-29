@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
 import Dexie from 'dexie';
 import { DbService } from './db.service';
+import { LedgerReconciliationService } from './ledger-reconciliation.service';
+import { LedgerSource } from '../core/models/ledger-source.enum';
 import { openEmptyDb } from '../shared/testing/empty-db';
 import { CURRENT_USER_ID, CURRENT_USER_NAME, DEFAULT_INITIAL_BALANCE } from '../core/models/user.model';
 import type { User } from '../core/models/user.model';
@@ -41,7 +43,7 @@ describe('DbService', () => {
     createdAt: 0,
   });
 
-  const stageVersion = async (version: 8 | 11, seed: (db: Dexie) => Promise<unknown>) => {
+  const stageVersion = async (version: 8 | 11 | 12 | 13, seed: (db: Dexie) => Promise<unknown>) => {
     const db = new Dexie('pocket-discipline-db');
     db.version(version).stores({
       users: 'id',
@@ -54,7 +56,8 @@ describe('DbService', () => {
       withdrawals: 'id, date, categoryId, timestamp, rewardId',
       rewards: 'id, categoryId, type, status, createdAt',
       rewardCategories: 'id, name, isProtected',
-      ...(version === 11 ? { pomodoroRewardRates: 'engagementType' } : {}),
+      ...(version >= 11 ? { pomodoroRewardRates: 'engagementType' } : {}),
+      ...(version >= 13 ? { ledger: '++id, date, [source+sourceId]' } : {}),
     });
     await db.open();
     await seed(db);
@@ -260,6 +263,71 @@ describe('DbService', () => {
     });
   });
 
+  describe('the ledger', () => {
+    const completedGoal: Goal = {
+      ...goal('done', 500),
+      status: GOAL_STATUS.COMPLETED,
+      completedAt: new Date(2026, 8, 1, 12).getTime(),
+    };
+    const entries = async () => (await service.ledger.toArray()).map(({ source, amount }) => [source, amount]);
+
+    it('should be filled from the history of a database from before it', async () => {
+      await stageVersion(12, async (db) => {
+        await db.table('users').add(existingUser);
+        await db.table('goals').add(completedGoal);
+      });
+
+      await service.open();
+
+      expect(await entries()).toEqual([
+        [LedgerSource.GOAL, 500],
+        [LedgerSource.ADJUSTMENT, 200],
+      ]);
+    });
+
+    it('should stay empty on a fresh install', async () => {
+      await service.open();
+
+      expect(await service.ledger.count()).toBe(0);
+    });
+
+    it('should gain what an older version of the app did to the balance, when the app opens', async () => {
+      await stageVersion(13, async (db) => {
+        await db.table('users').add({ ...existingUser, balance: 500 });
+        await db.table('goals').add(completedGoal);
+      });
+
+      await service.open();
+
+      expect(await entries()).toEqual([[LedgerSource.GOAL, 500]]);
+    });
+
+    it('should gain the sessions copied from the legacy pomodoro database', async () => {
+      const legacyDb = new Dexie('PomodoroDatabase');
+      legacyDb.version(1).stores({ sessions: 'id' });
+      await legacyDb.table('sessions').add({ ...session, rewardEarned: 90 });
+      legacyDb.close();
+
+      await service.open();
+
+      expect(await entries()).toEqual([
+        [LedgerSource.POMODORO, 90],
+        [LedgerSource.ADJUSTMENT, -90],
+      ]);
+    });
+
+    it('should not keep the app from opening when it cannot be completed', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(TestBed.inject(LedgerReconciliationService), 'reconcile').mockRejectedValue(new Error('broken row'));
+      await stageVersion(13, (db) => db.table('users').add(existingUser));
+
+      await service.open();
+
+      expect(await service.users.toArray()).toEqual([existingUser]);
+      expect(logged).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('purgeDatabase', () => {
     beforeEach(async () => {
       await openEmptyDb();
@@ -269,6 +337,15 @@ describe('DbService', () => {
         service.pomodoroSessions.add(session),
         service.withdrawals.add({ id: 'w-1', amount: 10, title: 'Coffee', categoryId: 'c', date: '', timestamp: 0 }),
         service.rewardCategories.add({ ...INITIAL_REWARD_CATEGORIES[0], id: 'custom', name: 'Custom' }),
+        service.ledger.add({
+          source: LedgerSource.GOAL,
+          sourceId: 'mine',
+          title: 'mine',
+          amount: 10,
+          date: '2026-09-01',
+          timestamp: 0,
+          balanceAfter: 10,
+        }),
       ]);
     });
 
@@ -279,6 +356,7 @@ describe('DbService', () => {
       expect(await service.rewardCategories.get('custom')).toBeUndefined();
       expect(await service.pomodoroSessions.count()).toBe(0);
       expect(await service.withdrawals.count()).toBe(0);
+      expect(await service.ledger.count()).toBe(0);
     });
 
     it('should seed the user, goals with rewards in whole hryvnias and reward categories a fresh install gets', async () => {

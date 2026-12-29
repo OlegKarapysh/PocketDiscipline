@@ -10,6 +10,7 @@ export const BACKUP_TABLES = {
   rewards: { since: 8, key: 'id', label: 'Rewards' },
   rewardCategories: { since: 8, key: 'id', label: 'Reward categories' },
   pomodoroRewardRates: { since: 11, key: 'engagementType', label: 'Pomodoro reward rates' },
+  ledger: { since: 13, key: 'id', label: 'Ledger entries' },
 } as const;
 
 export const BACKUP_FIELDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -106,4 +107,14 @@ export const BACKUP_FIELDS: Readonly<Record<string, Readonly<Record<string, stri
     createdAt: 'timestamp',
   },
   pomodoroRewardRates: { engagementType: 'work|study', baseReward: 'rate' },
+  ledger: {
+    id: 'integer',
+    source: 'goal|dailyTask|oneOffTask|pomodoro|dailyScore|withdrawal|balanceSetup|adjustment',
+    sourceId: 'id|null',
+    title: 'string',
+    amount: 'balance',
+    date: 'date',
+    timestamp: 'timestamp',
+    balanceAfter: 'balance',
+  },
 };

@@ -1,5 +1,5 @@
 import { Service, inject } from '@angular/core';
-import type { Table } from 'dexie';
+import type { EntityTable, Table } from 'dexie';
 import Dexie from 'dexie';
 import type { User } from '../core/models/user.model';
 import { CURRENT_USER_ID, CURRENT_USER_NAME, DEFAULT_INITIAL_BALANCE } from '../core/models/user.model';
@@ -13,13 +13,16 @@ import type { WithdrawalRecord } from '../core/models/withdrawal.model';
 import type { RewardItem } from '../core/models/reward.model';
 import type { RewardCategory } from '../core/models/reward-category.model';
 import type { PomodoroRewardRate } from '../core/models/pomodoro-reward-rate.model';
+import type { LedgerEntry } from '../core/models/ledger-entry.model';
 import type { EngagementType } from '../core/models/engagement-type.enum';
 import { INITIAL_REWARD_CATEGORIES } from '../core/constants/initial-reward-categories.const';
+import { LEDGER_ADJUSTMENT_TITLE } from '../core/ledger/ledger-adjustment-title.const';
 import { getInitialGoals } from '../core/constants/initial-goals.const';
 import { LegacyPomodoroMigrationService } from './legacy-pomodoro-migration.service';
 import { MoneyRoundingMigrationService } from './money-rounding-migration.service';
 import { DailyTaskOrderMigrationService } from './daily-task-order-migration.service';
 import { RowRepairMigrationService } from './row-repair-migration.service';
+import { LedgerReconciliationService } from './ledger-reconciliation.service';
 
 /**
  * The persistence composition root.
@@ -40,6 +43,7 @@ export class DbService extends Dexie {
   private readonly moneyRoundingMigration = inject(MoneyRoundingMigrationService);
   private readonly dailyTaskOrderMigration = inject(DailyTaskOrderMigrationService);
   private readonly rowRepairMigration = inject(RowRepairMigrationService);
+  private readonly ledgerReconciliation = inject(LedgerReconciliationService);
 
   users!: Table<User, number>;
   tasks!: Table<DisciplineItem, string>;
@@ -52,6 +56,7 @@ export class DbService extends Dexie {
   rewards!: Table<RewardItem, string>;
   rewardCategories!: Table<RewardCategory, string>;
   pomodoroRewardRates!: Table<PomodoroRewardRate, EngagementType>;
+  ledger!: EntityTable<LedgerEntry, 'id'>;
 
   constructor() {
     super('pocket-discipline-db');
@@ -117,6 +122,12 @@ export class DbService extends Dexie {
 
     this.version(12).upgrade((tx) => this.rowRepairMigration.migrate(tx));
 
+    this.version(13)
+      .stores({
+        ledger: '++id, date, [source+sourceId]',
+      })
+      .upgrade((tx) => this.ledgerReconciliation.reconcile(tx, LEDGER_ADJUSTMENT_TITLE.EARLIER_RECORDS));
+
     this.on('populate', () => this.seedDefaults());
 
     this.on('ready', async () => {
@@ -131,7 +142,11 @@ export class DbService extends Dexie {
         });
       }
 
-      await this.legacyPomodoroMigration.migrate(this.pomodoroSessions, user?.lastExportedAt !== undefined);
+      const copied = await this.legacyPomodoroMigration.migrate(
+        this.pomodoroSessions,
+        user?.lastExportedAt !== undefined,
+      );
+      await this.completeLedger(user?.balance ?? DEFAULT_INITIAL_BALANCE, copied > 0);
     });
   }
 
@@ -140,6 +155,20 @@ export class DbService extends Dexie {
       await Promise.all(this.tables.map((table) => table.clear()));
       await this.seedDefaults();
     });
+  }
+
+  // Dexie reopens an upgraded database for a tab that still runs the version before it, and that tab changes
+  // the balance without an entry. The app opens even if this fails: only the statistics miss something.
+  private async completeLedger(balance: number, rowsCopied: boolean): Promise<void> {
+    try {
+      const last = await this.ledger.toCollection().last();
+      if (!rowsCopied && (last?.balanceAfter ?? 0) === balance) return;
+      await this.transaction('rw', this.tables, (tx) =>
+        this.ledgerReconciliation.reconcile(tx, LEDGER_ADJUSTMENT_TITLE.EARLIER_VERSION),
+      );
+    } catch (error) {
+      console.error('Failed to complete the ledger:', error);
+    }
   }
 
   private seedDefaults(): Promise<unknown> {

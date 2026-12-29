@@ -71,7 +71,7 @@ test.describe('Backup export', () => {
     expect(envelope).toMatchObject({
       format: 'pocket-discipline-backup',
       formatVersion: 1,
-      schemaVersion: 12,
+      schemaVersion: 13,
       encrypted: false,
     });
     expect(Object.keys(envelope.data).sort()).toEqual(names.sort());

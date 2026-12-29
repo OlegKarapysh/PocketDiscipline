@@ -94,6 +94,16 @@ describe('BackupExportService', () => {
       createdAt: 1,
     },
     pomodoroRewardRates: { engagementType: 'study', baseReward: 125 },
+    ledger: {
+      id: 1,
+      source: 'withdrawal',
+      sourceId: 'withdrawal',
+      title: 'Tea',
+      amount: -10,
+      date: '2026-11-01',
+      timestamp: 1,
+      balanceAfter: -10,
+    },
   };
   const read = (file: File) =>
     new Promise<string>((resolve, reject) => {
