@@ -30,8 +30,8 @@ Expected: unit tests use real DbService/fake-indexeddb; browser tests use native
 
 ## Round trip and moving devices
 
-1. Seed all eleven stores through existing e2e helpers, reload, and retain a complete keyed snapshot.
-2. Use Settings Download to obtain the real export file. Read its envelope; expect format 1/schema 12, plaintext JSON in .txt.
+1. Seed all twelve stores through existing e2e helpers, reload, and retain a complete keyed snapshot.
+2. Use Settings Download to obtain the real export file. Read its envelope; expect format 1/schema 13, plaintext JSON in .txt.
 3. Purge through the existing confirmed Settings action. Add a synthetic destination-only row so replacement can be distinguished from merging.
 4. Open Settings → Import data, select that downloaded file and verify every count, both balances, export time and app version.
 5. Confirm replacement; expect Data restored toast and dashboard.
@@ -46,7 +46,7 @@ Start with A on the device and a file containing B. Export current data from rev
 
 Use [restore-file.md](./contracts/restore-file.md) and source-version fixtures for same/older/newer app/schema/format, encrypted header without plaintext data, missing/unknown tables or fields, row types, dates, nested money, duplicate keys and invalid category links. Historical missing tasks/difficulties/rewards remain importable. Category colors accept three/six hex digits with either case and existing empty-string values unchanged; reject CSS names, functions and declarations. All rejected cases preserve every store.
 
-Check all adjacent transformations 1→12 and a chained oldest fixture. Review displays transformed counts/balance, and reopening the dialog does not generate new seed ids/timestamps.
+Check all adjacent transformations 1→13 and a chained oldest fixture. Review displays transformed counts/balance, and reopening the dialog does not generate new seed ids/timestamps.
 
 ## Mid-write rollback
 
@@ -83,6 +83,8 @@ Test exactly 50 MiB and 50 MiB + 1-byte file-size decisions before parsing. Prof
 Work now runs in the primary checkout on specs/015-data-import; the separate worktree was removed after hash-verifying the transfer of its pending artifacts. Angular CLI MCP discovered this workspace and supplied Angular 22 guidance. No package or database schema version was added.
 
 The synthetic five-year fixture contains 78,475 history rows and 11,686,355 UTF-8 bytes. A focused desktop Chromium run reviewed it in 1,352 ms and confirmed/restored it in 23,063 ms using bounded batches in one transaction. The initial unbatched run took 43,804 ms for confirmation/restore. These are local observations, not a phone benchmark or a performance guarantee. Exact 50 MiB and one-byte-over rejection boundaries are unit-tested.
+
+The balance ledger (spec 018) doubled that fixture on 2026-12-29 to 156,950 history rows and 25,297,233 bytes. A production build restored it in 10.8 seconds on a desktop, 4.4 of them for the ledger. Against the development server the restore took 25 seconds in a run of six spec files and 76 in a full-suite run, which had taken 27–28 without the ledger, so the e2e test now waits up to 180.
 
 Automated browser evidence covers a native transaction abort after successful clear and insert, exact all-store preservation immediately and after reload, preservation of the running local timer, successful safety-export metadata surviving rollback, cross-tab same-count edits, queued timer completion, offline restore, same-id imported active sessions, and native-download safety recovery. Temporary native wrappers live only in browser test code and are restored or disposed with their page. Timer cancellation mutation checking failed the expected two tests when cancellation was deliberately removed; the original behavior was restored.
 

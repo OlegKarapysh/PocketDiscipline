@@ -2,7 +2,7 @@
 
 ## Persistence
 
-Use the existing eleven tables at schema 12. No table or index changes; version 12 only repairs rows. Accepted rows are restored with their original keys, values, optional-field absence and nullability. The sole same-schema override is `users[1].lastExportedAt = Date.parse(envelope.exportedAt)`. Do not rewrite updatedAt or add an import marker.
+Use the existing twelve tables at schema 13. No table or index changes for this feature; version 12 repairs rows and version 13 adds `ledger` (spec 018). Accepted rows are restored with their original keys, values, optional-field absence and nullability. The sole same-schema override is `users[1].lastExportedAt = Date.parse(envelope.exportedAt)`. Do not rewrite updatedAt or add an import marker.
 
 A successful safety export may update the current profile before restore. This becomes the baseline for a later failed attempt. Normal timer recovery after reload is explicitly allowed.
 
@@ -22,7 +22,7 @@ Use existing BackupEnvelope/BackupData/BackupFile models for export. A plaintext
 
 ## Envelope
 
-Exact marker: `pocket-discipline-backup`. Format version: positive integer, only 1 supported. Schema version: positive integer 1–12 supported by explicit source descriptors/transforms. App version: valid SemVer; compare numeric components and prerelease precedence, ignoring build metadata. Export time: valid UTC ISO instant compatible with exporter output, not Date.parse alone accepting an impossible calendar date. Encryption flag: actual boolean.
+Exact marker: `pocket-discipline-backup`. Format version: positive integer, only 1 supported. Schema version: positive integer 1–13 supported by explicit source descriptors/transforms. App version: valid SemVer; compare numeric components and prerelease precedence, ignoring build metadata. Export time: valid UTC ISO instant compatible with exporter output, not Date.parse alone accepting an impossible calendar date. Encryption flag: actual boolean.
 
 Newer format/schema/app → update-required. Recognised encrypted header → the encryption block is checked and the file stays locked until its passphrase is given, before requiring data, as reader rules 5–9 of [spec 016's encrypted file contract](../016-backup-encryption/contracts/encrypted-backup-file.md) say; the decrypted data then goes through the table validation below. Unknown envelope keys are not evidence of support: plaintext keys follow format 1; encrypted files allow only the keys that contract names.
 
@@ -40,6 +40,7 @@ Table set must exactly match DbService.tables. Explicit descriptor coverage test
 | dailyScores / date | Real unique YYYY-MM-DD, integer score 1–10, whole nonnegative rewardEarned, nonnegative safe-integer streakAtThisDay, createdAt. |
 | pomodoroSessions / id | String id; finite positive durationMinutes compatible with stored legacy/imported sessions (do not impose the current preset list); work/study engagementType; active/completed/cancelled status; startTime; optional endTime and whole nonnegative rewardEarned. |
 | pomodoroRewardRates / engagementType | work/study key, unique; whole positive baseReward. Empty table valid: default rates are not materialized. |
+| ledger / id | non-negative integer id, unique; source is one of its eight values; sourceId nonblank string or null; signed whole amount and balanceAfter; date key; timestamp. From schema 13. |
 | withdrawals / id | String id/title/categoryId, whole nonnegative amount, real date, timestamp; optional string notes; optional nullable rewardId. |
 | rewards / id | String id/title/categoryId, whole nonnegative cost, repeatable/one-time type, active/claimed/archived status; nonnegative safe-integer claimCount; createdAt; optional updatedAt; optional nullable claimedAt. Accept documented legacy description/icon as optional strings and preserve them when present; current producers do not require or emit them. |
 | rewardCategories / id | String id/name/color/icon; boolean isDefault/isProtected; createdAt. Actual fixed fallback id is cat-general. Color is either the existing stored empty string or a leading # followed by exactly three or six ASCII hex digits (case-insensitive), matching CategoryService's persisted output; preserve its exact value. Reject CSS names/functions/declarations; do not trim, normalize, or turn imported data into style code. The empty-string exception preserves values createCategory can currently store. |
@@ -59,7 +60,7 @@ Money validation includes every schema money field and every nested difficulty r
 
 ## Source schemas and transforms
 
-The table-introduction map and complete 1→12 chain are in [research.md](./research.md#4-older-schema-transformations). Pre-v10 dailyTasks lack required sortOrder; pre-v9 money can be fractional; pre-v11 rate table is absent; pre-v12 category references can dangle and daily-task rewards can be negative or null. Other optional fields remain optional when historically absent. Schema-specific descriptors distinguish a legitimately absent future table from a missing required table.
+The table-introduction map and complete 1→13 chain are in [research.md](./research.md#4-older-schema-transformations). Pre-v10 dailyTasks lack required sortOrder; pre-v9 money can be fractional; pre-v11 rate table is absent; pre-v12 category references can dangle and daily-task rewards can be negative or null. Other optional fields remain optional when historically absent. Schema-specific descriptors distinguish a legitimately absent future table from a missing required table.
 
 Prepare a detached copy; validate source, execute adjacent transformations, validate the full result. New ids/default timestamps generated by the historical v2/v8 upgrade semantics are fixed once for the reviewed snapshot. No ready/populate hook runs against the device during preparation.
 
@@ -87,4 +88,4 @@ A temporary timer hold is private coordination state, not a durable paused sessi
 
 ## Implementation field audit (2026-11-05)
 
-Verified all eleven core row models, the database migrations, reward/category producers and export serialization. Reward updatedAt is optional; description/icon remain accepted legacy optional strings. Current reward status producers emit active/claimed; archived remains accepted as documented legacy data. Category fallback is cat-general, and createCategory can persist an empty color. Version 9 can round positive fractional money to zero. IDs from jar imports and date keys remain valid. No current form maxima or UUID requirement apply to restore. The existing format-1 reader contract agrees with newer-app refusal and encrypted-header precedence; no exported bytes change.
+Verified all twelve core row models, the database migrations, reward/category producers and export serialization. Reward updatedAt is optional; description/icon remain accepted legacy optional strings. Current reward status producers emit active/claimed; archived remains accepted as documented legacy data. Category fallback is cat-general, and createCategory can persist an empty color. Version 9 can round positive fractional money to zero. IDs from jar imports and date keys remain valid. No current form maxima or UUID requirement apply to restore. The existing format-1 reader contract agrees with newer-app refusal and encrypted-header precedence; no exported bytes change.

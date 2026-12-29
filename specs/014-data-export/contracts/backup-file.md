@@ -20,7 +20,7 @@ One JSON object, pretty-printed with two-space indentation so a person can read 
 {
   "format": "pocket-discipline-backup",
   "formatVersion": 1,
-  "schemaVersion": 12,
+  "schemaVersion": 13,
   "appVersion": "0.0.0",
   "exportedAt": "2026-11-01T17:30:12.345Z",
   "encrypted": false,
@@ -36,7 +36,7 @@ One JSON object, pretty-printed with two-space indentation so a person can read 
 | --------------- | --------- | -------------------------------------------------------------------------------------------------------- |
 | `format`        | string    | Always `pocket-discipline-backup`. A reader rejects any other value: it is not a backup of this app.     |
 | `formatVersion` | integer   | Version of this envelope contract. `1` here. Bumped only for a change an existing reader would misread. |
-| `schemaVersion` | integer   | Dexie schema version of the exporting app (`db.verno`, 12 today). Describes the shape of `data`'s rows. |
+| `schemaVersion` | integer   | Dexie schema version of the exporting app (`db.verno`, 13 today). Describes the shape of `data`'s rows. |
 | `appVersion`    | string    | SemVer from `package.json`; readers refuse a higher-precedence version (spec 015).                                                     |
 | `exportedAt`    | string    | ISO 8601 UTC time the snapshot was taken.                                                                |
 | `encrypted`     | boolean   | `false` in this spec. When `true` (spec 016), `data` is absent and an encryption block replaces it.      |
@@ -46,7 +46,7 @@ One JSON object, pretty-printed with two-space indentation so a person can read 
 
 - Holds every table of the database, also empty ones (`[]`): today `users`, `tasks`, `goals`, `dailyTasks`,
   `dailyScores`, `pomodoroSessions`, `dailyTaskCompletions`, `withdrawals`, `rewards`, `rewardCategories`,
-  `pomodoroRewardRates`. Row shapes are those of [docs/schema.md](../../../docs/schema.md) at `schemaVersion`.
+  `pomodoroRewardRates`, `ledger`. Row shapes are those of [docs/schema.md](../../../docs/schema.md) at `schemaVersion`.
 - Rows are written as stored: same keys, same values, same ids (UUIDs, `jar-…` ids and date keys alike).
   Optional fields that are absent on a row are absent in the file, never `null`.
 - Row order within a table is not part of the contract.

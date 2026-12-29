@@ -18,7 +18,7 @@
 
 **Rationale**: Type assertions offer no runtime protection. Current schema docs contain stale reward examples (description/icon and required updatedAt) and fallback id general; actual RewardItem.updatedAt is optional and the fallback id is cat-general. Validators must not invent required fields that valid exports lack.
 
-**Alternatives**: Blindly transcribing docs would reject real exports; permissive casts silently accept corruption. No schema-validation dependency is needed for eleven explicit tables.
+**Alternatives**: Blindly transcribing docs would reject real exports; permissive casts silently accept corruption. No schema-validation dependency is needed for twelve explicit tables.
 
 **Sources**: `docs/security.md`, `docs/schema.md`, `src/app/core/models/`, `src/app/core/constants/initial-reward-categories.const.ts`, `src/app/features/backup/services/backup-export.service.ts`.
 
@@ -34,7 +34,7 @@
 
 ## 4. Older schema transformations
 
-**Decision**: Support positive schema versions 1–12 in format 1 using detached data transformations and version-specific validators. Existing upgrade blocks are the source of behaviour:
+**Decision**: Support positive schema versions 1–13 in format 1 using detached data transformations and version-specific validators. Existing upgrade blocks are the source of behaviour:
 
 | Transition | Action |
 | --- | --- |
@@ -49,6 +49,7 @@
 | 9 → 10 | Assign sortOrder in IndexedDB primary-key order, independent of file order. |
 | 10 → 11 | Add pomodoroRewardRates = []; missing rates use defaults. |
 | 11 → 12 | Move rewards and withdrawals of a missing category to cat-general; add cat-general if a row needs it and it is missing; make negative or null difficulty baseReward and completion rewardEarned zero. |
+| 12 → 13 | Add `ledger` with an entry for each stored earning and withdrawal, then one adjustment up to the balance (spec 018). |
 
 Validate source rows before transforming and current rows afterwards. A missing transform is an unsupported-version error. Generate seeded ids/timestamps once during preparation, retain that exact prepared snapshot through review and retries, and regenerate only on new file selection. These old-schema upgrade additions are disclosed in preview; same-schema restore never seeds.
 

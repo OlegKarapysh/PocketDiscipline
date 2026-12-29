@@ -26,7 +26,7 @@ After the transaction, the only same-schema difference is users[1].lastExportedA
 
 ## Compatibility obligations
 
-- Support schema 1 through current 12 using explicit table sets, validators and adjacent transforms.
+- Support schema 1 through current 13 using explicit table sets, validators and adjacent transforms.
 - Refuse unsupported older format/version or a missing transform with a compatibility explanation; never guess.
 - Table-descriptor coverage must equal the real database table names.
 - Transformation coverage must reach the current schema and fail tests when a new version lacks an entry, including explicit identity entries.

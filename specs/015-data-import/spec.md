@@ -96,7 +96,7 @@ The user receives a clear explanation for an invalid, incompatible or encrypted 
 - **Wrong device clock**: Preserve a valid future export timestamp; show dates using the existing backup display rules.
 - **Imported active session**: Preserve its stored row but do not resume it during this import. Timer coordination covers the importing browser context; writes from other tabs before replacement participate in the baseline check, while writes serialized after commit are subsequent activity. Normal stored-session recovery on a later reload remains unchanged. Stopping the destination timer must not mutate a restored session with a coincidentally matching id.
 - **After commit**: A toast or navigation problem must not be presented as a rolled-back restore. The atomic data result is distinct from finishing the page transition.
-- **Narrow and wide screens**: Long filenames, validation messages, version strings, all eleven counts and large balances fit from 360px to wide desktop, in light and dark themes.
+- **Narrow and wide screens**: Long filenames, validation messages, version strings, all twelve counts and large balances fit from 360px to wide desktop, in light and dark themes.
 
 ## Requirements _(mandatory)_
 
@@ -169,7 +169,7 @@ The user receives a clear explanation for an invalid, incompatible or encrypted 
 ## Assumptions
 
 - **Scope**: This is a specification task for Phase 0's second feature. Restore replaces everything; merging, account sync, server work, ledger reconstruction and encryption belong to later phases/specs.
-- **Dependency**: Spec 014 supplies the existing export format and reusable share/download behaviour. Today that format is version 1 with schema version 12 and eleven tables.
+- **Dependency**: Spec 014 supplies the existing export format and reusable share/download behaviour. Today that format is version 1 with schema version 13 and twelve tables.
 - **Source availability**: `docs/sync-server-plan.md` is absent in this checkout. Phase 0 sequencing is taken from the user's request and spec 014; no missing plan content is inferred.
 - **App versions**: Use semantic version ordering, including prerelease precedence; build metadata does not change precedence. Both builds reporting `0.0.0` are the same app version, so format/schema checks remain essential. Invalid version strings are invalid headers. Spec 014's reader contract now uses this same compatibility policy without changing exported bytes or format version.
 - **Size bound**: Start with a 50 MiB per-file limit, surfaced in the picker guidance and oversize error. Planning must check this against synthetic multi-year histories.
@@ -187,7 +187,7 @@ The user receives a clear explanation for an invalid, incompatible or encrypted 
 - Prepare schema-aware source validators and ordered restore transformations that match existing database upgrades, including money rounding and task ordering. Reconcile the backup contract's app-version reader guidance without changing the file format.
 - Unit tests currently use real `DbService` with `fake-indexeddb`, per `docs/code_style.md`; do not introduce Dexie mocks. Cover row validation, money, allowed/disallowed missing references, duplicate keys, compatibility, transformations and the metadata exception.
 - Prove rollback in a real-browser IndexedDB e2e test by inducing a deterministic failure after replacement writes start, then compare every table before/after and after reopening. An invalid-file test alone does not prove rollback; fault injection must not expose a production data-loss control.
-- Add the required e2e round trip: seed all eleven tables with synthetic data → export through the real export UI → purge → import that downloaded file → compare complete rows and balance, allowing only FR-021. Include destination-only rows, jar/date ids, optional fields, historical missing parents and an active local timer in relevant tests.
+- Add the required e2e round trip: seed all twelve tables with synthetic data → export through the real export UI → purge → import that downloaded file → compare complete rows and balance, allowing only FR-021. Include destination-only rows, jar/date ids, optional fields, historical missing parents and an active local timer in relevant tests.
 - Verify safety-export recovery, encrypted/newer-file refusals, refreshed confirmation, offline use and no duplicate actions. Tag a representative import happy path `@smoke`.
 - Register the new route and each distinct layout state in `e2e/src/layout-audit.spec.ts`; include long filenames/errors, all counts and large balances. Inspect 360px and 1280px screenshots in light and dark.
 - Implementation is done only when `npm run lint`, `npm run typecheck`, `npm test -- --watch=false` and the full `npm run e2e` pass. This specification does not claim those implementation checks have run.
