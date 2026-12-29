@@ -28,7 +28,7 @@ If this skill and `docs/design_system.md` disagree, the doc wins. Fix the skill 
 - **Amber (tertiary / `--pd-sys-reward`) means "earned".** Use it only for rewards, balance gains and streaks. Never use it for buttons, errors, or anything that costs money.
 - **Numbers use mono.** Timers, counts and totals use `.pd-num`, `t.numeric` or `<app-amount>`.
 - **Icons** are `<mat-icon>` with Material Symbols Rounded ligature names. Add `.pd-icon-filled` for active or selected states. No emoji, no inline SVG icons.
-- **No `color="primary|warn|accent"`.** Material 3 ignores it. Primary is already the default. For destructive actions, put `class="pd-danger"` on a flat, outlined, text or icon button, or on a menu item.
+- **No `color="primary|warn|accent"`.** Material 3 ignores it. Primary is already the default. For destructive actions, put `class="pd-danger"` on a flat, outlined, text or icon button, or on a menu item, and `[danger]` on an `app-list-row`.
 - **No `::ng-deep`, no inline `style=""`.** To restyle one Material instance, `@include mat.<component>-overrides((...))` inside the host selector.
 - **Motion is `t.transition(fast|slow, …)`**, with the properties named. Never write `transition` or a duration by hand: the tokens are what turns motion off for users who ask.
 - **Do not write `outline`.** The theme draws one focus ring on everything. Use `t.focus-ring($inset: true)` only where a parent clips it.
@@ -43,6 +43,7 @@ If this skill and `docs/design_system.md` disagree, the doc wins. Fix the skill 
    | -------------------------- | --------------------------------------------- |
    | Page title and top actions | `app-page-header` (one per routed page)       |
    | Titled card block          | `app-section-card`                            |
+   | Page or dialog to open     | `app-list-row`, in a list of rows             |
    | KPI tile                   | `app-stat-card` with `app-amount` inside      |
    | Money                      | `app-amount`                                  |
    | Status or reward pill      | `app-badge`                                   |
