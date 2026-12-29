@@ -19,7 +19,7 @@ npm run lint && npm run typecheck && npm test -- --watch=false && npm run e2e
 ## Manual
 
 ### 1. A file that is not a statement
-1. Settings → **Import jar statement** → **Choose statement**, pick any other CSV.
+1. Settings → **Jar statement** → **Choose statement**, pick any other CSV.
 2. **Expected**: "This is not a monobank jar statement", no summary, nothing written.
 
 ### 2. Read and review

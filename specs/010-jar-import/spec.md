@@ -27,7 +27,7 @@ Answered by Oleh in the brief, before any work started.
 
 ### User Story 1 - Read a statement and see what is in it (Priority: P1)
 
-Oleh opens Settings, follows "Import jar statement", and picks the CSV file monobank exported. The page reads it on the device and shows a summary: how many rows, the date range, how many are rewards and how many are withdrawals, and how many of the rewards are tasks, scores, focus sessions, one-offs and top-ups. A file that is not a jar statement is rejected with a message, and nothing else happens.
+Oleh opens Settings, follows "Jar statement", and picks the CSV file monobank exported. The page reads it on the device and shows a summary: how many rows, the date range, how many are rewards and how many are withdrawals, and how many of the rewards are tasks, scores, focus sessions, one-offs and top-ups. A file that is not a jar statement is rejected with a message, and nothing else happens.
 
 **Why this priority**: Nothing else works without a correct reading of the file, and the summary is how Oleh checks that reading against the bank before anything is written.
 
