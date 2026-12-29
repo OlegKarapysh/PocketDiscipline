@@ -1,6 +1,7 @@
 import { Service, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { BrowserNotificationService } from '../../../core/services/browser-notification.service';
+import { DailyScoreReminderSettingService } from './daily-score-reminder-setting.service';
 import { DailyScoresService } from './daily-scores.service';
 
 const REMINDER_HOUR = 21;
@@ -10,13 +11,15 @@ const REMINDER_MINUTE = 30;
 export class DailyScoreReminderService {
   private readonly notifications = inject(BrowserNotificationService);
   private readonly dailyScoresService = inject(DailyScoresService);
+  private readonly setting = inject(DailyScoreReminderSettingService);
   readonly time = `${REMINDER_HOUR}:${REMINDER_MINUTE}`;
 
   private timerId: ReturnType<typeof setTimeout> | null = null;
 
   /**
    * Checks every day at 21:30 whether today has a score. Asks for no permission: until the user allows
-   * notifications the check shows nothing, and once they do the next one works without a restart.
+   * notifications the check shows nothing, and once they do the next one works without a restart. The same
+   * goes for turning the reminder off and on in Settings.
    */
   scheduleDailyReminder(): void {
     if (this.timerId) {
@@ -40,6 +43,8 @@ export class DailyScoreReminderService {
   }
 
   private async notifyIfScoreMissing(): Promise<void> {
+    if (!this.setting.enabled()) return;
+
     try {
       const score = await firstValueFrom(this.dailyScoresService.getTodayScore());
       if (!score) {
