@@ -28,21 +28,17 @@ describe('BrowserNotificationService', () => {
     }
   });
 
-  describe('canAsk', () => {
-    it.each([
-      ['default', true],
-      ['granted', false],
-      ['denied', false],
-    ])('with permission %s should be %s', (permission, expected) => {
+  describe('permission', () => {
+    it.each(['default', 'granted', 'denied'])('should be what the browser reports: %s', (permission) => {
       vi.stubGlobal('Notification', { permission });
 
-      expect(service.canAsk).toBe(expected);
+      expect(service.permission).toBe(permission);
     });
 
-    it('should be false where notifications are not supported', () => {
+    it('should be undefined where notifications are not supported', () => {
       Reflect.deleteProperty(window, 'Notification');
 
-      expect(service.canAsk).toBe(false);
+      expect(service.permission).toBeUndefined();
     });
   });
 

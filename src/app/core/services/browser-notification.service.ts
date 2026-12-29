@@ -7,8 +7,9 @@ export class BrowserNotificationService {
     return typeof Notification !== 'undefined';
   }
 
-  get canAsk(): boolean {
-    return this.isSupported && Notification.permission === 'default';
+  /** Undefined where the browser has no notifications at all, such as Safari on an iPhone before the app is installed. */
+  get permission(): NotificationPermission | undefined {
+    return this.isSupported ? Notification.permission : undefined;
   }
 
   /** Call it only from a tap: browsers mute a prompt nobody asked for. */

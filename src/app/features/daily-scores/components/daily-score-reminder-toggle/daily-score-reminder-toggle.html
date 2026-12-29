@@ -1,0 +1,9 @@
+<mat-slide-toggle
+  [checked]="on()"
+  [disabled]="locked()"
+  aria-describedby="daily-score-reminder-hint"
+  (change)="change($event)"
+>
+  Daily score reminder
+</mat-slide-toggle>
+<p id="daily-score-reminder-hint" class="hint" role="status">{{ hint() }}</p>

@@ -582,7 +582,7 @@ const SCREENS: Screen[] = [
   },
   { name: 'settings', path: 'settings', ready: '.settings-link' },
   {
-    name: 'settings: daily reminder not turned on',
+    name: 'settings: daily reminder can be turned on',
     path: 'settings',
     ready: '.settings-link',
     open: async (page) => {
@@ -593,7 +593,7 @@ const SCREENS: Screen[] = [
       await page.locator('.settings-link').first().click();
       await expect(page.locator('app-data-import-page')).toBeVisible();
       await page.goBack();
-      await expect(page.getByRole('button', { name: 'Turn on daily score reminder' })).toBeVisible();
+      await expect(page.getByRole('switch', { name: 'Daily score reminder' })).toBeEnabled();
     },
   },
   {

@@ -2,6 +2,9 @@
   <app-page-header title="Settings" />
   <div class="settings-content">
     <app-pomodoro-reward-settings />
+    <app-section-card heading="Reminders">
+      <app-daily-score-reminder-toggle />
+    </app-section-card>
     <app-backup-card />
     <div class="settings-list">
       <a mat-stroked-button routerLink="/settings/data-import" class="settings-link">
@@ -20,12 +23,6 @@
         <mat-icon>chat</mat-icon>
         Import Telegram scores
       </a>
-      @if (canTurnOnReminder()) {
-        <button mat-stroked-button type="button" class="settings-link" (click)="turnOnReminder()">
-          <mat-icon>notifications</mat-icon>
-          Turn on daily score reminder
-        </button>
-      }
       @if (canSetUpBalance()) {
         <button mat-stroked-button type="button" class="settings-link" (click)="setUpBalance()">
           <mat-icon>account_balance_wallet</mat-icon>

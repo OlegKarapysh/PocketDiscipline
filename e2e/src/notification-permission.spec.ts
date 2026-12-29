@@ -29,15 +29,30 @@ test.describe('Notification permission', () => {
 
   test('is asked for from Settings, not at startup', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('settings');
-    const turnOn = page.getByRole('button', { name: 'Turn on daily score reminder' });
-    await expect(turnOn).toBeVisible();
+    const reminder = page.getByRole('switch', { name: 'Daily score reminder' });
+    await expect(reminder).not.toBeChecked();
     expect(await permissionRequests(page)).toBe(0);
 
-    await turnOn.click();
+    await reminder.click();
 
-    await expect(page.getByText('Reminder on.')).toBeVisible();
-    await expect(turnOn).toHaveCount(0);
+    await expect(reminder).toBeChecked();
     expect(await permissionRequests(page)).toBe(1);
+  });
+
+  test('can be granted while the reminder stays off, also after a reload', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Notification, 'permission', { configurable: true, value: 'granted' });
+    });
+    await page.goto('settings');
+    const reminder = page.getByRole('switch', { name: 'Daily score reminder' });
+    await expect(reminder).toBeChecked();
+
+    await reminder.click();
+    await expect(reminder).not.toBeChecked();
+    await page.reload();
+
+    await expect(reminder).toBeVisible();
+    await expect(reminder).not.toBeChecked();
   });
 
   test('is asked for when a pomodoro starts, not when the page opens', async ({ page }) => {

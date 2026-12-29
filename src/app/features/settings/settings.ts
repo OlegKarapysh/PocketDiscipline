@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,28 +7,34 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Observable } from 'rxjs';
 import { EMPTY, catchError, filter, from, map, switchMap } from 'rxjs';
 import { PageHeader } from '../../shared/components/page-header/page-header';
+import { SectionCard } from '../../shared/components/section-card/section-card';
 import { ConfirmService } from '../../shared/services/confirm.service';
 import { SnackBarService } from '../../shared/services/snack-bar.service';
 import { MONEY_FORMAT } from '../../shared/constants/money-format.const';
-import { BrowserNotificationService } from '../../core/services/browser-notification.service';
 import { UserService } from '../../core/services/user.service';
 import type { User } from '../../core/models/user.model';
-import { DailyScoreReminderService } from '../daily-scores/services/daily-score-reminder.service';
+import { DailyScoreReminderToggle } from '../daily-scores/components/daily-score-reminder-toggle/daily-score-reminder-toggle';
 import { DatabasePurgeService } from './services/database-purge.service';
 import { BalanceSetupDialog } from './components/balance-setup-dialog/balance-setup-dialog';
 import { PomodoroRewardSettings } from '../pomodoro/components/pomodoro-reward-settings/pomodoro-reward-settings';
-
 import { BackupCard } from '../backup/components/backup-card/backup-card';
 
 @Component({
-  imports: [RouterLink, MatButtonModule, MatIconModule, PageHeader, PomodoroRewardSettings, BackupCard],
+  imports: [
+    BackupCard,
+    DailyScoreReminderToggle,
+    MatButtonModule,
+    MatIconModule,
+    PageHeader,
+    PomodoroRewardSettings,
+    RouterLink,
+    SectionCard,
+  ],
   selector: 'app-settings',
   styleUrl: './settings.scss',
   templateUrl: './settings.html',
 })
 export class Settings {
-  private readonly notifications = inject(BrowserNotificationService);
-  private readonly reminder = inject(DailyScoreReminderService);
   private readonly confirmService = inject(ConfirmService);
   private readonly purgeService = inject(DatabasePurgeService);
   private readonly userService = inject(UserService);
@@ -50,20 +56,6 @@ export class Settings {
     const user = this.user();
     return user !== undefined && user.balanceSetUpAt === undefined;
   });
-
-  readonly canTurnOnReminder = signal(this.notifications.canAsk);
-
-  async turnOnReminder(): Promise<void> {
-    const granted = await this.notifications.requestPermission();
-    this.canTurnOnReminder.set(this.notifications.canAsk);
-    if (granted) {
-      this.snackBar.show(`Reminder on. It comes at ${this.reminder.time} while the app is open.`);
-    } else if (this.canTurnOnReminder()) {
-      this.snackBar.show('Reminder not turned on.');
-    } else {
-      this.snackBar.show('Notifications are off. You can allow them in your browser settings.');
-    }
-  }
 
   setUpBalance(): void {
     const current = this.user()?.balance ?? 0;
