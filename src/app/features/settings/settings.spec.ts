@@ -240,6 +240,16 @@ describe('Settings', () => {
       expect(purgeMock).not.toHaveBeenCalled();
     });
 
+    it('should say that backups are kept', async () => {
+      askMock.mockReturnValue(NEVER);
+
+      await clickDelete();
+
+      expect(askMock).toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringMatching(/Backup files are kept.*Google Drive/) as string }),
+      );
+    });
+
     it('should not delete when the user cancels', async () => {
       askMock.mockReturnValue(EMPTY);
 

@@ -50,7 +50,7 @@ As a developer or tester, I want to be able to purge all data from the database 
 ### Functional Requirements
 
 - **FR-001**: System MUST display a "Delete all data" button within the Settings tab in all environments, including production.
-- **FR-002**: System MUST display a confirmation dialog when the "Delete all data" button is clicked, warning the user that all data will be permanently deleted.
+- **FR-002**: System MUST display a confirmation dialog when the "Delete all data" button is clicked, warning the user that all data in the app will be permanently deleted, and saying that backup files, including the ones in Google Drive, are kept. The device settings in `docs/schema.md`, the Drive connection among them, are kept too.
 - **FR-003**: System MUST NOT delete any data if the user cancels the confirmation dialog.
 - **FR-004**: System MUST delete all application data from the local database if the user confirms the action, and restore the defaults a fresh install gets.
 - **FR-005**: System MUST programmatically clear active state stores and navigate to the home screen after the data is successfully purged.

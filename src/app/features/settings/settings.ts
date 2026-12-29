@@ -95,7 +95,34 @@ export class Settings {
           this.confirmService
             .ask({
               title: 'Set up balance',
-              message: 'This permanently deletes all your data and restores the defaults. It cannot be undone.',
+              message:
+                `Your balance changes from ${MONEY_FORMAT.format(current)} ₴ to ${MONEY_FORMAT.format(amount)} ₴. ` +
+                'You can set up the balance only once, until you delete all data.',
+              confirmText: 'Set balance',
+              cancelText: 'Cancel',
+            })
+            .pipe(map(() => amount)),
+        ),
+        switchMap((amount) => from(this.userService.setUpBalance(amount)).pipe(map(() => amount))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (amount) => {
+          this.snackBar.show(`Balance set to ${MONEY_FORMAT.format(amount)} ₴.`);
+        },
+        error: (e: unknown) => {
+          this.snackBar.error(e, 'Failed to set up the balance.');
+        },
+      });
+  }
+
+  confirmPurge(): void {
+    this.confirmService
+      .ask({
+        title: 'Delete all data',
+        message:
+          'This permanently deletes all data in the app and restores the defaults. It cannot be undone. ' +
+          'Backup files are kept, including the ones in Google Drive.',
         confirmText: 'Delete',
         cancelText: 'Cancel',
         isDestructive: true,
