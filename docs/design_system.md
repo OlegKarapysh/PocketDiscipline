@@ -113,7 +113,7 @@ Keyboard focus is a 2px primary ring, and `styles.scss` draws it everywhere: aro
 | Primary button     | `mat-flat-button`                                                                                                    |
 | Tonal button       | `matButton="tonal"`                                                                                                  |
 | Outline / text     | `mat-stroked-button` / `mat-button`                                                                                  |
-| Destructive action | `class="pd-danger"` on a flat, outlined, text or icon button, or a `mat-menu-item`                                   |
+| Destructive action | `class="pd-danger"` on a flat, outlined, text or icon button, or a `mat-menu-item`; `[danger]` on an `app-list-row`  |
 | Card               | `mat-card appearance="outlined"` (default elevated is also restyled flat-white)                                      |
 | Hero balance card  | `mat-card` + local `mat.card-overrides` (see `balance-widget.scss`)                                                  |
 | Difficulty buttons | `mat-stroked-button.pd-difficulty` with an `app-amount size="sm" tone="reward" [showSign]="true"` as the second line |
@@ -157,6 +157,7 @@ Use these before reaching for raw Material in a feature. A live gallery is at `/
 | ----------------- | ----------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | PageHeader        | `app-page-header`                   | `title`, `eyebrow?`; project `[pageActions]`                                          | Top of every page. Replaces the old toolbar title                          |
 | SectionCard       | `app-section-card`                  | `heading?`, `actionLabel?`, `(action)`; project `[sectionTools]` + body               | Any titled card block (Earnings, Up next…)                                 |
+| ListRow           | `app-list-row`                      | `icon`, `label`, `link?`, `danger`, `(action)`; project the hint                      | A page or a dialog to open, in a list. Not for the main action of a card   |
 | StatCard          | `app-stat-card`                     | `label`, `hint?`, `hintTone`; project the value                                       | Small KPI tiles                                                            |
 | Amount            | `app-amount`                        | `value`, `size` sm/md/lg/xl, `tone`, `showSign`, `unit` = ₴                           | Every money value. Formats with uk-UA grouping                             |
 | Badge             | `app-badge`                         | `tone` neutral/primary/reward/success/danger, `icon?`, `filledIcon`                   | Status and reward pills                                                    |

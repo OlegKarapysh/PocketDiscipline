@@ -1,0 +1,63 @@
+@use '../../../../styles/tokens' as t;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:host(:not(:first-child)) {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: t.space(3);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: t.$touch-target;
+  padding: t.space(2) 0;
+  border: 0;
+  background: none;
+  color: var(--mat-sys-on-surface);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    .label {
+      text-decoration: underline;
+    }
+  }
+}
+
+.icon {
+  @include t.icon-size(md);
+  flex: none;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  font: var(--mat-sys-body-large);
+}
+
+.hint {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.danger,
+.danger .icon {
+  color: var(--mat-sys-error);
+}
