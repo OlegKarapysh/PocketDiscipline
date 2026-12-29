@@ -61,6 +61,15 @@ describe('PomodoroRewardsDialog', () => {
     expect(closeMock).toHaveBeenCalled();
   });
 
+  it('should save only the rate that was edited, as another tab may have saved the other one', async () => {
+    type(inputs()[0], '90');
+
+    saveButton().click();
+    await fixture.whenStable();
+
+    expect(saveRatesMock).toHaveBeenCalledWith({ [EngagementType.WORK]: 90 });
+  });
+
   it.each([
     ['a work rate of zero', 0, '0', 'Work reward must be at least 1 ₴'],
     ['a work rate with a fraction', 0, '12.5', 'Work reward must be a whole number of hryvnias'],

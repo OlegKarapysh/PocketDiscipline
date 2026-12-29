@@ -24,11 +24,12 @@ export class PomodoroRewardsDialog {
   private readonly dialogRef = inject(MatDialogRef<PomodoroRewardsDialog>);
   private readonly rewardRates = inject(PomodoroRewardRateService);
   private readonly snackBar = inject(SnackBarService);
+  private readonly stored = inject<PomodoroRewardRates>(MAT_DIALOG_DATA);
 
   readonly labels = ENGAGEMENT_TYPE_LABELS;
   readonly isSaving = signal(false);
 
-  readonly model = signal<RewardRatesModel>({ ...inject<PomodoroRewardRates>(MAT_DIALOG_DATA) });
+  readonly model = signal<RewardRatesModel>({ ...this.stored });
 
   readonly ratesForm = form(this.model, (path) => {
     moneyAmount(path[EngagementType.WORK], 'Work reward');
@@ -43,7 +44,7 @@ export class PomodoroRewardsDialog {
 
     this.isSaving.set(true);
     try {
-      await this.rewardRates.saveRates(rates);
+      await this.rewardRates.saveRates(this.changed(rates));
       this.snackBar.show('Pomodoro rewards saved.');
       this.dialogRef.close();
     } catch (error) {
@@ -55,6 +56,15 @@ export class PomodoroRewardsDialog {
 
   cancel(): void {
     this.dialogRef.close();
+  }
+
+  // Another tab may have saved the other rate while this dialog was open.
+  private changed(rates: PomodoroRewardRates): Partial<PomodoroRewardRates> {
+    return Object.fromEntries(
+      Object.values(EngagementType)
+        .filter((type) => rates[type] !== this.stored[type])
+        .map((type) => [type, rates[type]]),
+    );
   }
 
   // The form's required() rule already guarantees this; the guard narrows the type.

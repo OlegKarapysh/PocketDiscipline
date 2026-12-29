@@ -95,6 +95,17 @@ describe('PomodoroRewardRateService', () => {
       });
     });
 
+    it('should leave a rate that is not given as it is', async () => {
+      await stored([{ engagementType: EngagementType.STUDY, baseReward: 300 }]);
+
+      await service.saveRates({ [EngagementType.WORK]: 80 });
+
+      await expect(service.getRates()).resolves.toEqual({
+        [EngagementType.WORK]: 80,
+        [EngagementType.STUDY]: 300,
+      });
+    });
+
     it.each([0, -5, 12.5, Number.NaN, 10_000_001])('should reject a rate of %s', async (rate) => {
       await stored([{ engagementType: EngagementType.STUDY, baseReward: 300 }]);
 
