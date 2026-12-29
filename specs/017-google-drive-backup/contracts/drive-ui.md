@@ -29,7 +29,7 @@ With "Encrypt backups" (spec 016) on, the note says that the files are encrypted
 
 No confirmation dialog for Disconnect: it deletes nothing and is undone by connecting again.
 
-There is no restore control here: "Restore a backup" at the end of the Backup card (spec 015) leads to the page
+There is no restore control here: "Restore a backup" above this section (spec 015) leads to the page
 with the Drive list, and says "From a file or Google Drive" while Drive is connected.
 
 ### Transient states

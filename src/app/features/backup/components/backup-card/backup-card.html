@@ -50,8 +50,6 @@
       </div>
     }
   }
-  <h3 class="subheading">Google Drive</h3>
-  <app-drive-backup-actions [disabled]="busy()" (busy)="driveBusy.set($event)" />
   <app-list-row icon="restore" label="Restore a backup" link="/settings/data-import">
     @if (driveConnection()) {
       From a file or Google Drive
@@ -59,4 +57,6 @@
       From a backup file
     }
   </app-list-row>
+  <h3 class="subheading">Google Drive</h3>
+  <app-drive-backup-actions [disabled]="busy()" (busy)="driveBusy.set($event)" />
 </app-section-card>

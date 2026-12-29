@@ -13,7 +13,7 @@ Built on `app-section-card` with heading **Backup**.
 | Note             | "Saves all your data to one file you can keep elsewhere. The file is not encrypted."       | `body-medium`, `on-surface-variant` (FR-001)             |
 | Primary action   | "Export data" (icon `ios_share`); "Share" (icon `ios_share`) in the ready state           | `mat-flat-button`                                        |
 | Secondary action | "Download" (icon `download`)                                                               | `mat-stroked-button`; always present (FR-012)            |
-| Restore          | "Restore a backup"                                                                          | `app-list-row` at the end of the card, to spec 015's page    |
+| Restore          | "Restore a backup"                                                                          | `app-list-row` above Google Drive, to spec 015's page    |
 
 The note above is the one shown while "Encrypt backups" is off. Spec 016 adds that switch to the card and the
 note for when it is on.
