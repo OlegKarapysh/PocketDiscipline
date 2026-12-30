@@ -29,6 +29,12 @@
       "groupName": "development tools"
     },
     {
+      "description": "CI runs the npm that comes with Node.js, not the packageManager version, so it cannot test a new npm major.",
+      "matchDepTypes": ["packageManager"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
       "description": "Workflow changes use the ci commit type.",
       "matchManagers": ["github-actions"],
       "matchDepTypes": ["action"],
@@ -67,8 +73,13 @@
       "description": "The Node.js major is chosen by hand, and CI and the Node.js types move to it together. Matched by dependency name: the package behind node-version in the workflows is actions/node-versions.",
       "matchDepNames": ["node", "@types/node"],
       "matchUpdateTypes": ["major"],
-      "groupName": "Node.js",
+      "groupName": "Node.js {{newMajor}}",
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Offer every Node.js LTS major, not only the newest. Renovate does not allow this next to matchUpdateTypes.",
+      "matchDepNames": ["node", "@types/node"],
+      "separateMultipleMajor": true
     }
   ]
 }
