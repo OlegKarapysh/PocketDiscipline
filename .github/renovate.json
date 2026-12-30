@@ -4,7 +4,12 @@
     "Runs all Monday, not only early in the morning: the free Renovate app may visit a repository once a day.",
     "Nothing merges by itself: a merge to main deploys, and CI runs only the smoke part of the e2e suite."
   ],
-  "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver",
+    ":semanticCommits",
+    ":semanticCommitTypeAll(chore)"
+  ],
   "timezone": "Europe/Kyiv",
   "schedule": ["* * * * 1"],
   "prHourlyLimit": 0,
@@ -24,10 +29,23 @@
       "groupName": "development tools"
     },
     {
-      "description": "One pull request for every GitHub Actions update.",
+      "description": "Workflow changes use the ci commit type.",
       "matchManagers": ["github-actions"],
       "matchDepTypes": ["action"],
+      "semanticCommitType": "ci"
+    },
+    {
+      "description": "GitHub Actions: one pull request for everything but majors. Pull requests never run the deploy actions, so majors are not mixed in.",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["action"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Pinning a version already in use has no release date, so its release age check would stay pending forever.",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["pinDigest"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
       "description": "Angular packages require matching versions of each other, so they move together.",

@@ -12,7 +12,7 @@ Each runner job has a 15-minute timeout. Run `npm run e2e:smoke` locally to buil
 
 ## Dependency updates
 
-The [Renovate app](https://github.com/apps/renovate) opens update pull requests on Mondays, following `.github/renovate.json`. It waits until a release is three days old, and refreshes the whole lockfile on the first Monday of the month. Security fixes skip both the schedule and the wait.
+The [Renovate app](https://github.com/apps/renovate) opens update pull requests on Mondays, following `.github/renovate.json`. It waits until a release is three days old, and refreshes the whole lockfile on the first Monday of the month. It pins GitHub Actions to a commit, with the version in a comment, and updates both. Security fixes skip both the schedule and the wait.
 
 - Nothing merges by itself. CI runs only the smoke tests and a merge to `main` deploys, so run `npm run verify` on the branch before merging anything that ships in the app or builds it.
 - New Angular and Node.js majors wait for a tick in the "Dependency Dashboard" issue. Do an Angular major with `ng update`, which also runs its migrations, and raise the TypeScript limit in `.github/renovate.json` in the same change.
