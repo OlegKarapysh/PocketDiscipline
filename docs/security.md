@@ -88,6 +88,7 @@ shared or uploaded to Drive, with a passphrase the user types each time. The fil
 ## Dependencies and deployment
 
 - Review dependency changes for trust, security advisories, and necessity; commit lockfile changes.
+  "Dependency updates" in the [README](../README.md#dependency-updates) covers the ones Renovate opens.
 - Deploy production builds over HTTPS, exclude development tools and test data, and give CI jobs only
   the permissions they need.
 - Apply hosting security controls supported by the deployment platform, including an appropriate
