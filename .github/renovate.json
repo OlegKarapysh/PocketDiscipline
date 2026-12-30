@@ -1,0 +1,91 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Runs all Monday, not only early in the morning: the free Renovate app may visit a repository once a day.",
+    "Nothing merges by itself: a merge to main deploys, and CI runs only the smoke part of the e2e suite."
+  ],
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver",
+    ":semanticCommits",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "timezone": "Europe/Kyiv",
+  "schedule": ["* * * * 1"],
+  "prHourlyLimit": 0,
+  "minimumReleaseAge": "3 days",
+  "osvVulnerabilityAlerts": true,
+  "lockFileMaintenance": {
+    "description": "A lockfile has no release date of its own, so its release age check would stay pending forever. npm still gets the three-day limit.",
+    "enabled": true,
+    "schedule": ["* * 1-7 * 1"],
+    "minimumReleaseAgeBehaviour": "timestamp-optional"
+  },
+  "packageRules": [
+    {
+      "description": "Development tools: one pull request for all minor and patch updates.",
+      "matchDepTypes": ["devDependencies", "packageManager"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "development tools"
+    },
+    {
+      "description": "Playwright brings a new Chromium, which can move the layout audit, so it does not hold up the other tools.",
+      "matchPackageNames": ["@playwright/test"],
+      "groupName": null
+    },
+    {
+      "description": "CI runs the npm that comes with Node.js, not the packageManager version, so it cannot test a new npm major.",
+      "matchDepTypes": ["packageManager"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Workflow changes use the ci commit type.",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["action"],
+      "semanticCommitType": "ci"
+    },
+    {
+      "description": "GitHub Actions: one pull request for everything but majors. Pull requests never run the deploy actions, so majors are not mixed in.",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["action"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Pinning a version already in use has no release date, so its release age check would stay pending forever.",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["pinDigest"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "Angular packages require matching versions of each other, so they move together.",
+      "matchPackageNames": ["@angular/**"],
+      "groupName": "Angular"
+    },
+    {
+      "description": "A new Angular major needs the migrations of `ng update`, which Renovate does not run. angular-eslint follows the Angular major.",
+      "matchPackageNames": ["@angular/**", "angular-eslint"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "Angular",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Angular 22 and typescript-eslint require TypeScript below 6.1. Raise this with the Angular major.",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<6.1"
+    },
+    {
+      "description": "The Node.js major is chosen by hand, and CI and the Node.js types move to it together. Matched by dependency name: the package behind node-version in the workflows is actions/node-versions.",
+      "matchDepNames": ["node", "@types/node"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "Node.js {{newMajor}}",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Offer every Node.js LTS major, not only the newest. Renovate does not allow this next to matchUpdateTypes.",
+      "matchDepNames": ["node", "@types/node"],
+      "separateMultipleMajor": true
+    }
+  ]
+}
