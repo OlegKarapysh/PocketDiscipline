@@ -11,8 +11,10 @@
   "minimumReleaseAge": "3 days",
   "osvVulnerabilityAlerts": true,
   "lockFileMaintenance": {
+    "description": "A lockfile has no release date of its own, so its release age check would stay pending forever. npm still gets the three-day limit.",
     "enabled": true,
-    "schedule": ["* * 1-7 * 1"]
+    "schedule": ["* * 1-7 * 1"],
+    "minimumReleaseAgeBehaviour": "timestamp-optional"
   },
   "packageRules": [
     {
