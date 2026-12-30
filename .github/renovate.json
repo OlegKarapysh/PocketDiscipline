@@ -29,6 +29,11 @@
       "groupName": "development tools"
     },
     {
+      "description": "Playwright brings a new Chromium, which can move the layout audit, so it does not hold up the other tools.",
+      "matchPackageNames": ["@playwright/test"],
+      "groupName": null
+    },
+    {
       "description": "CI runs the npm that comes with Node.js, not the packageManager version, so it cannot test a new npm major.",
       "matchDepTypes": ["packageManager"],
       "matchUpdateTypes": ["major"],
@@ -55,13 +60,14 @@
     },
     {
       "description": "Angular packages require matching versions of each other, so they move together.",
-      "matchPackageNames": ["@angular/**", "angular-eslint"],
+      "matchPackageNames": ["@angular/**"],
       "groupName": "Angular"
     },
     {
-      "description": "A new Angular major needs the migrations of `ng update`, which Renovate does not run.",
+      "description": "A new Angular major needs the migrations of `ng update`, which Renovate does not run. angular-eslint follows the Angular major.",
       "matchPackageNames": ["@angular/**", "angular-eslint"],
       "matchUpdateTypes": ["major"],
+      "groupName": "Angular",
       "dependencyDashboardApproval": true
     },
     {
